@@ -13,6 +13,12 @@ import bld10 from "../../assets/ui/town/bld10.webp";
 import bld11 from "../../assets/ui/town/bld11.webp";
 import bld12 from "../../assets/ui/town/bld12.webp";
 import bld13 from "../../assets/ui/town/bld13.webp";
+import bld14 from "../../assets/ui/town/bld14.webp";
+import bld15 from "../../assets/ui/town/bld15.webp";
+import bld16 from "../../assets/ui/town/bld16.webp";
+import bld17 from "../../assets/ui/town/bld17.webp";
+import bld18 from "../../assets/ui/town/bld18.webp";
+import bld19 from "../../assets/ui/town/bld19.webp";
 import { FONT } from "../theme";
 import { Text } from "./AppText";
 import { GoldButton } from "./PanelKit";
@@ -33,6 +39,12 @@ export const BUILDING_ART: Record<string, ImageSourcePropType> = {
   farm: bld11,
   inn: bld12,
   mansion: bld13,
+  shop: bld14,
+  mill: bld15,
+  library: bld16,
+  port: bld17,
+  mint: bld18,
+  palace: bld19,
 };
 
 export const INK = "#3d2415";
@@ -201,7 +213,15 @@ export function BuildingPic({
   style?: StyleProp<ImageStyle>;
 }) {
   const art = BUILDING_ART[id];
-  if (art) return <Image source={art} style={style} resizeMode="contain" />;
+  // The picture sits in a box of its own: on the web an Image takes its height
+  // from the file (a tall painting would stretch its whole row), so the box sets
+  // the size and the picture fills it.
+  if (art)
+    return (
+      <View style={[{ aspectRatio: 1 }, style as ViewStyle]}>
+        <Image source={art} style={{ width: "100%", height: "100%" }} resizeMode="contain" />
+      </View>
+    );
   return (
     <View style={[{ alignItems: "center", justifyContent: "center", aspectRatio: 1 }, style as ViewStyle]}>
       <View
