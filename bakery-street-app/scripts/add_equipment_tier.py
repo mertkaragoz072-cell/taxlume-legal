@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 INTERIOR = os.path.join(HERE, '..', 'assets', 'game', 'interior')
 LINES = ('oven', 'coffee', 'showcase', 'storage', 'counter')
 
-def cut(rgb, lo=14, hi=44):
+def cut(rgb, lo=14, hi=44, holes=False):
     """Alpha from distance to black, but only for the background that touches the border (dark parts inside the object stay opaque)."""
     a = rgb.astype(np.float32)
     mx = a.max(axis=2)
@@ -26,6 +26,9 @@ def cut(rgb, lo=14, hi=44):
     lab, n = ndi.label(bg)
     edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     outside = np.isin(lab, list(edge))
+    if holes:                                                                            # big black gaps closed in by the object (a rack's frame) are background too
+        sizes = ndi.sum(bg, lab, range(1, n + 1))
+        outside |= np.isin(lab, [i + 1 for i, sz in enumerate(sizes) if sz > 600])
     alpha = np.where(outside, np.clip((mx - lo) / (hi - lo), 0, 1), 1.0)
     alpha = ndi.binary_opening(alpha > 0.5, iterations=1) * alpha                      # specks of the background
     col = a / np.maximum(alpha[..., None], 0.2)                                         # un-premultiply the dark fringe
@@ -36,11 +39,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('line', choices=LINES); ap.add_argument('tier', choices=('2', '3', '4', '5', 'sheet', 'sheet5')); ap.add_argument('source')
     ap.add_argument('--fit', choices=('height', 'width'), default='height'); ap.add_argument('--out', default=INTERIOR)
+    ap.add_argument('--holes', action='store_true', help='also clear big black gaps enclosed by the object')
     ap.add_argument('--hard', action='store_true', help='keep the picture as it is (no tone matching, no softening)')
     ap.add_argument('--ground', type=int, default=0, help='extra transparent pixels kept under the object (shadow), default 0')
     a = ap.parse_args()
     base = Image.open(os.path.join(INTERIOR, f'{a.line}.webp')); bw, bh = base.size
-    rgba = Image.fromarray(cut(np.array(Image.open(a.source).convert('RGB'))), 'RGBA')
+    rgba = Image.fromarray(cut(np.array(Image.open(a.source).convert('RGB')), holes=a.holes), 'RGBA')
     if a.tier in ('sheet', 'sheet5'):
         sys.path.insert(0, HERE)
         from add_item_level import split_sheet
