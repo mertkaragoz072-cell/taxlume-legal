@@ -6,7 +6,7 @@ import { EQUIPMENT_ART } from '../data/economy.js';
 import { getImage } from '../assets.js';
 import { clamp, shadow, glowAt, label } from '../util.js';
 import { PAL } from '../palette.js';
-const TIER_SCALE = 0.9;                                          // a station's tier picture is drawn this much smaller than its frame (it fills it more)
+const TIER_SCALE = 0.92;                                         // a station's tier picture is drawn this much smaller than its frame (it fills it more)
 
 const AREA_OF_LINE = { oven: 'oven', coffee: 'coffee', counter: 'counter', showcase: 'showcase', storage: 'storage' };
 const LINE_OF_AREA = Object.fromEntries(Object.entries(AREA_OF_LINE).map(([l, a]) => [a, l]));
@@ -97,7 +97,10 @@ export class DecorLayer {
    * the plain picture is kept as it is, and the level shows on the small badge below it. Nothing is tinted, scaled or invented.
    */
   /** Where a tier picture stands: on the plain picture's ground line and centre, a little smaller (the new pictures fill their frame more). */
-  tierRect(art, dx, dy, w, h) { const h2 = h * TIER_SCALE, w2 = art.naturalWidth * (h2 / art.naturalHeight); return { x: dx + (w - w2) / 2, y: dy + h - h2, w: w2, h: h2 }; }
+  tierRect(art, dx, dy, w, h) {        // by width (a cabinet stays as wide as the plain one; steam or a crest may rise above), never much taller
+    const k = Math.min((w * TIER_SCALE) / art.naturalWidth, (h * 1.15) / art.naturalHeight), w2 = art.naturalWidth * k, h2 = art.naturalHeight * k;
+    return { x: dx + (w - w2) / 2, y: dy + h - h2, w: w2, h: h2 };
+  }
   tierOf(a) { const line = LINE_OF_AREA[a.id]; return line && this.shop ? this.shop.tier(line) : 1; }
   tierArtOf(a) { const t = this.tierOf(a); return t > 1 ? this.tierImage(LINE_OF_AREA[a.id], t) : null; }
 
