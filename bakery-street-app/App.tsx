@@ -1,4 +1,4 @@
-// Fırın & Kafe: the native app. Scenes are drawn with Skia (src/scene, src/engine); everything else is React Native (src/ui).
+// Cats & Bakery: the native app. Scenes are drawn with Skia (src/scene, src/engine); everything else is React Native (src/ui).
 import { useFonts } from "expo-font";
 import { Nunito_700Bold } from "@expo-google-fonts/nunito/700Bold";
 import { Nunito_800ExtraBold } from "@expo-google-fonts/nunito/800ExtraBold";

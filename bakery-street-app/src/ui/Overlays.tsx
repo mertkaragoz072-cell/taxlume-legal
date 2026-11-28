@@ -1,5 +1,6 @@
 // Quest, daily reward, settings, town, research and exploration panels.
 import { weeklyProduct } from "../game/events.js";
+import { GAME_NAME } from "../config.js";
 import React, { useEffect, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { NAME_MAX } from "../game/profile.js";
@@ -181,7 +182,7 @@ export function SettingsPanel({ onReset }: { onReset: () => void }) {
   };
   useEffect(() => () => { if (dirty.current) world.game.setCafeName(nameRef.current); }, [world]);
   const [, bump] = useState(0);
-  const toggle = (key: string) => { settings.toggle(key); act.sfx("tap"); bump((n) => n + 1); if (key === "notify" && settings.values.notify) void askPermission().then((ok) => { if (!ok) act.warn("Bildirim izni verilmedi. Telefonun Ayarlar › Fırın & Kafe › Bildirimler bölümünden açabilirsin.", 3600); }); };
+  const toggle = (key: string) => { settings.toggle(key); act.sfx("tap"); bump((n) => n + 1); if (key === "notify" && settings.values.notify) void askPermission().then((ok) => { if (!ok) act.warn(`Bildirim izni verilmedi. Telefonun Ayarlar › ${GAME_NAME} › Bildirimler bölümünden açabilirsin.`, 3600); }); };
   const row = (key: string, icon: string, label: string) => (
     <Card key={key} left={<Text allowFontScaling={false} style={{ fontSize: u * 5 }}>{icon}</Text>} right={<Btn label={settings.values[key] ? "Açık" : "Kapalı"} variant={settings.values[key] ? "go" : "busy"} onPress={() => toggle(key)} />}>
       <Title name={label} />

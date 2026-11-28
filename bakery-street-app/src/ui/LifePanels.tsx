@@ -1,6 +1,7 @@
 // Café-life panels: the dish of the day and the special order (both shown in Görevler), guest letters and achievements (menu entries).
 // The rules live in game/life.js and game/achievements.js; these only show state and forward taps.
 import React from "react";
+import { GAME_NAME } from "../config.js";
 import { Pressable, Share, Text, View } from "react-native";
 import { useRefresh, useWorld } from "../runtime/context";
 import { Bar, Btn, Card, Meta, Sheet, Title } from "./kit";
@@ -322,7 +323,7 @@ export function ShareCard() {
   const { game, life, shop, cafe, album } = world, u = useU();
   const share = async () => {
     const name = game.profile?.name || shop.stage().name, t = life?.popTitle(), r = cafe.rating();
-    const message = [`☕🥐 ${name}`, `${t ? `${t.name} · ` : ""}★ ${r.stars.toFixed(1).replace(".", ",")} · Seviye ${world.progression.level}`, `${game.stats.soldTotal} ürün sattım, ${album.count()}/${album.looks.length} kedi müşteriyle tanıştım.`, "Fırın & Kafe'de seni de bekliyoruz! 🐾"].join("\n");
+    const message = [`☕🥐 ${name}`, `${t ? `${t.name} · ` : ""}★ ${r.stars.toFixed(1).replace(".", ",")} · Seviye ${world.progression.level}`, `${game.stats.soldTotal} ürün sattım, ${album.count()}/${album.looks.length} kedi müşteriyle tanıştım.`, `${GAME_NAME}'de seni de bekliyoruz! 🐾`].join("\n");
     try { await Share.share({ message }); } catch { act.warn("Paylaşım açılamadı.", 2000); }
   };
   return (

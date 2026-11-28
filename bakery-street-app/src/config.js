@@ -1,3 +1,6 @@
+/** The game's name: the same in every language (never translated). */
+export const GAME_NAME = 'Cats & Bakery';
+
 // Design space: every scene module draws in a 1400 x 800 coordinate system.
 // The renderer scales it to the screen and reveals extra sky / filler houses on wider phones.
 export const DESIGN = {
