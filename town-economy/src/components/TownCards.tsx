@@ -17,6 +17,7 @@ import bld14 from "../../assets/ui/town/bld14.webp";
 import bld15 from "../../assets/ui/town/bld15.webp";
 import bld16 from "../../assets/ui/town/bld16.webp";
 import bld17 from "../../assets/ui/town/bld17.webp";
+import bld18 from "../../assets/ui/town/bld18.webp";
 import { FONT } from "../theme";
 import { Text } from "./AppText";
 import { GoldButton } from "./PanelKit";
@@ -41,6 +42,7 @@ export const BUILDING_ART: Record<string, ImageSourcePropType> = {
   mill: bld15,
   library: bld16,
   port: bld17,
+  mint: bld18,
 };
 
 export const INK = "#3d2415";
