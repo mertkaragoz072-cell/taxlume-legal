@@ -1,3 +1,7 @@
+import { de } from "./strings.de";
+import { es } from "./strings.es";
+import { fr } from "./strings.fr";
+
 export const STRINGS = {
   tr: {
     season: {
@@ -352,6 +356,14 @@ export const STRINGS = {
       happinessLabel: "Halk Memnuniyeti",
       outOf100: "/ 100",
       squareLabel: "KASABA MEYDANI",
+      estate: {
+        title: "MÜLKLERİM",
+        none: "Henüz mülkün yok. Aşağıdan ilk mülkünü satın al.",
+        summary: "{owned}/{total} mülk sende · Toplam değer {value}",
+        deed: "TAPU",
+        value: "Değeri: {value}",
+        seal: "SENİN MÜLKÜN",
+      },
       plan: {
         title: "KASABA PLANI",
         empty: "Boş arsa",
@@ -1271,6 +1283,10 @@ export const STRINGS = {
     asset: {
       gold: { name: "Altın", description: "Güvenli liman — yavaş ama istikrarlı değer kazanır." },
       oil: { name: "Petrol", description: "Yüksek oynaklık — sert iniş çıkışlar yaşar." },
+      bond: { name: "Devlet Tahvili", description: "Çok düşük risk — küçük ama düzenli getiri." },
+      realEstate: { name: "Gayrimenkul Fonu", description: "Orta risk — kira gelirleriyle yavaşça büyür." },
+      grain: { name: "Tahıl Vadelisi", description: "Hasada bağlı iniş çıkışlar — mevsime göre oynar." },
+      crypto: { name: "Kripto Para", description: "Aşırı oynak — bir günde ikiye katlanır ya da erir." },
       techStock: {
         name: "Teknoloji Hissesi",
         description: "Yüksek risk, yüksek getiri potansiyeli olan büyüme hissesi.",
@@ -1409,6 +1425,36 @@ export const STRINGS = {
         name: "Malikane",
         description: "Kasabanın gururu; halkın mutluluğunu kalıcı olarak yükseltir.",
         effect: "+{amount} mutluluk hedefi",
+      },
+      shop: {
+        name: "Dükkan",
+        description: "Kasabalıya mal satar; her gün düzenli kira geliri getirir.",
+        effect: "+{amount} nakit / gün",
+      },
+      mill: {
+        name: "Değirmen",
+        description: "Buğdayı una çevirir; gıda üretimini hızlandırır.",
+        effect: "+%{pct} gıda üretimi",
+      },
+      library: {
+        name: "Kütüphane",
+        description: "Halk okur, öğrenir ve daha huzurlu yaşar.",
+        effect: "+{amount} mutluluk hedefi",
+      },
+      port: {
+        name: "Liman",
+        description: "Gemiler kasabana uğrar; gümrük masraflarını düşürür.",
+        effect: "-%{pct} gümrük oranı",
+      },
+      mint: {
+        name: "Darphane",
+        description: "Kendi paranı bastırırsın; büyük ve düzenli gelir sağlar.",
+        effect: "+{amount} nakit / gün",
+      },
+      palace: {
+        name: "Saray",
+        description: "Kasabanın tacı; tüm üretimi kalıcı olarak artırır.",
+        effect: "+%{pct} tüm üretim",
       },
     },
     prestige: {
@@ -1587,7 +1633,7 @@ export const STRINGS = {
     },
     invest: {
       sectionNote:
-        "Altın, petrol ve hisselere yatırım yap. Fiyatlar arzdan bağımsız dalgalanır — kâr da edebilirsin, zarar da.",
+        "Altın, tahvil, gayrimenkul, petrol, tahıl, hisse ve kriptoya yatırım yap. Fiyatlar arzdan bağımsız dalgalanır — kâr da edebilirsin, zarar da.",
       portfolioLabel: "Yatırım Değeri",
       holdingLabel: "Elinde: {qty}",
       avgCostLabel: "Ort. maliyet {price} 🪙",
@@ -2313,6 +2359,14 @@ export const STRINGS = {
       happinessLabel: "Public Happiness",
       outOf100: "/ 100",
       squareLabel: "TOWN SQUARE",
+      estate: {
+        title: "MY ESTATE",
+        none: "You own no property yet. Buy your first one below.",
+        summary: "{owned}/{total} properties owned · Total value {value}",
+        deed: "TITLE DEED",
+        value: "Worth: {value}",
+        seal: "YOURS",
+      },
       plan: {
         title: "TOWN PLAN",
         empty: "Empty plot",
@@ -3231,6 +3285,10 @@ export const STRINGS = {
     asset: {
       gold: { name: "Gold", description: "A safe haven — slow but steady value growth." },
       oil: { name: "Oil", description: "High volatility — sharp swings up and down." },
+      bond: { name: "Government Bond", description: "Very low risk — small but steady returns." },
+      realEstate: { name: "Real Estate Fund", description: "Medium risk — grows slowly on rental income." },
+      grain: { name: "Grain Futures", description: "Swings with the harvest — moves with the seasons." },
+      crypto: { name: "Crypto Coin", description: "Extremely volatile — can double or crash in a day." },
       techStock: { name: "Tech Stock", description: "A high-risk, high-reward growth stock." },
       bankStock: { name: "Bank Stock", description: "Moderate volatility, steady returns." },
     },
@@ -3367,6 +3425,36 @@ export const STRINGS = {
         name: "Mansion",
         description: "The town's pride; permanently raises the villagers' happiness target.",
         effect: "+{amount} happiness target",
+      },
+      shop: {
+        name: "Shop",
+        description: "Sells to the villagers; pays steady rent every day.",
+        effect: "+{amount} cash / day",
+      },
+      mill: {
+        name: "Windmill",
+        description: "Grinds grain into flour; speeds up food production.",
+        effect: "+{pct}% food production",
+      },
+      library: {
+        name: "Library",
+        description: "The villagers read, learn and live more peacefully.",
+        effect: "+{amount} happiness target",
+      },
+      port: {
+        name: "Harbor",
+        description: "Ships call at your town; lowers customs costs.",
+        effect: "-{pct}% tariff rate",
+      },
+      mint: {
+        name: "Mint",
+        description: "Strike your own coins; a large, steady income.",
+        effect: "+{amount} cash / day",
+      },
+      palace: {
+        name: "Palace",
+        description: "The crown of the town; permanently boosts all production.",
+        effect: "+{pct}% all production",
       },
     },
     prestige: {
@@ -3524,7 +3612,7 @@ export const STRINGS = {
     },
     invest: {
       sectionNote:
-        "Invest in gold, oil, and stocks. Prices move independently of supply — you can profit, or you can lose.",
+        "Invest in gold, bonds, real estate, oil, grain, stocks and crypto. Prices move independently of supply — you can profit, or you can lose.",
       portfolioLabel: "Investment Value",
       holdingLabel: "You own: {qty}",
       avgCostLabel: "Avg. cost {price} 🪙",
@@ -3902,4 +3990,7 @@ export const STRINGS = {
       selling: "selling",
     },
   },
+  de,
+  es,
+  fr,
 } as const;
