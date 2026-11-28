@@ -6,6 +6,7 @@ import { EQUIPMENT_ART } from '../data/economy.js';
 import { getImage } from '../assets.js';
 import { clamp, shadow, glowAt, label } from '../util.js';
 import { PAL } from '../palette.js';
+const TIER_SCALE = 0.9;                                          // a station's tier picture is drawn this much smaller than its frame (it fills it more)
 
 const AREA_OF_LINE = { oven: 'oven', coffee: 'coffee', counter: 'counter', showcase: 'showcase', storage: 'storage' };
 const LINE_OF_AREA = Object.fromEntries(Object.entries(AREA_OF_LINE).map(([l, a]) => [a, l]));
@@ -95,6 +96,8 @@ export class DecorLayer {
    * A station in the look of its owned tier. Only real pictures change its look (EQUIPMENT_ART); when the picture of a tier does not exist yet
    * the plain picture is kept as it is, and the level shows on the small badge below it. Nothing is tinted, scaled or invented.
    */
+  /** Where a tier picture stands: on the plain picture's ground line and centre, a little smaller (the new pictures fill their frame more). */
+  tierRect(art, dx, dy, w, h) { const h2 = h * TIER_SCALE, w2 = art.naturalWidth * (h2 / art.naturalHeight); return { x: dx + (w - w2) / 2, y: dy + h - h2, w: w2, h: h2 }; }
   tierOf(a) { const line = LINE_OF_AREA[a.id]; return line && this.shop ? this.shop.tier(line) : 1; }
   tierArtOf(a) { const t = this.tierOf(a); return t > 1 ? this.tierImage(LINE_OF_AREA[a.id], t) : null; }
 
@@ -105,8 +108,8 @@ export class DecorLayer {
     ctx.save();
     if (born !== 1) { ctx.translate(dx + w / 2, dy + h); ctx.scale(born, born); ctx.translate(-(dx + w / 2), -(dy + h)); }     // pops in when just bought
     if (art) {                                                    // the tier's own picture: same ground line and centre as the plain one, its own proportions
-      const k = h / art.naturalHeight, w2 = art.naturalWidth * k;
-      ctx.drawImage(art, dx + (w - w2) / 2, dy, w2, h);
+      const r = this.tierRect(art, dx, dy, w, h);
+      ctx.drawImage(art, r.x, r.y, r.w, r.h);
     } else ctx.drawImage(img, dx, dy, w, h);
     ctx.restore();
     if (tier > 1 && !art) this.plaque(ctx, dx + w / 2, dy + h - 6, tier);      // the stars only while the tier has no picture of its own

@@ -36,7 +36,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('line', choices=LINES); ap.add_argument('tier', choices=('2', '3', '4', '5', 'sheet', 'sheet5')); ap.add_argument('source')
     ap.add_argument('--fit', choices=('height', 'width'), default='height'); ap.add_argument('--out', default=INTERIOR)
-    ap.add_argument('--hard', action='store_true', help='keep the hard outlines (no softening)')
+    ap.add_argument('--hard', action='store_true', help='keep the picture as it is (no tone matching, no softening)')
     ap.add_argument('--ground', type=int, default=0, help='extra transparent pixels kept under the object (shadow), default 0')
     a = ap.parse_args()
     base = Image.open(os.path.join(INTERIOR, f'{a.line}.webp')); bw, bh = base.size
@@ -59,7 +59,9 @@ def save_tier(a, rgba, tier, bw, bh):
     out = os.path.join(a.out, f'{a.line}-t{tier}.webp')
     sys.path.insert(0, HERE)
     from importlib import import_module
-    canvas = import_module('soften-edges').soften(canvas) if not a.hard else canvas    # soft outlines like the café's other pictures (it sits in the room)
+    if not a.hard:                                                                       # into the room's light: the plain station's tone, then soft outlines
+        canvas = import_module('match_tone').match(canvas, Image.open(os.path.join(INTERIOR, f'{a.line}.webp')), 0.75)
+        canvas = import_module('soften-edges').soften(canvas)
     canvas.save(out, 'WEBP', quality=92, method=6)
     print(f'wrote {out} ({canvas.width}x{canvas.height}; plain picture {bw}x{bh})')
 
