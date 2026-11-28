@@ -477,7 +477,8 @@ export class InteriorScene {
     }
     // grounding: the object's own silhouette thrown across the floor (see castShadow; tables and chairs cast their own), plus a
     // tight dark line where the base touches the floor and a faint wider pool of occlusion
-    if (!isTable) this.castShadow(ctx, a.id, img, dx, dy, w, h);
+    const tierArt = !isTable && !a.flip ? this.shopDecor.tierArtOf(a) : null;      // an upgraded station throws the shadow of its own picture
+    if (!isTable) { if (tierArt) { const w2 = tierArt.naturalWidth * (h / tierArt.naturalHeight); this.castShadow(ctx, `${a.id}-t${this.shopDecor.tierOf(a)}`, tierArt, dx + (w - w2) / 2, dy, w2, h); } else this.castShadow(ctx, a.id, img, dx, dy, w, h); }
     if (!isTable) this.grounding(ctx, a.x + a.w / 2, a.y + a.h, w * 0.94);
     this.rects[a.id] = { x: dx, y: dy, w, h };
     if (isTable) this.tableSet(ctx, a, img, dx, dy, w, h);

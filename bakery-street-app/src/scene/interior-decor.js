@@ -95,6 +95,9 @@ export class DecorLayer {
    * A station in the look of its owned tier. Only real pictures change its look (EQUIPMENT_ART); when the picture of a tier does not exist yet
    * the plain picture is kept as it is, and the level shows on the small badge below it. Nothing is tinted, scaled or invented.
    */
+  tierOf(a) { const line = LINE_OF_AREA[a.id]; return line && this.shop ? this.shop.tier(line) : 1; }
+  tierArtOf(a) { const t = this.tierOf(a); return t > 1 ? this.tierImage(LINE_OF_AREA[a.id], t) : null; }
+
   drawTiered(ctx, a, img, dx, dy, w, h) {
     const line = LINE_OF_AREA[a.id], tier = line && this.shop ? this.shop.tier(line) : 1;
     const art = tier > 1 ? this.tierImage(line, tier) : null;
@@ -106,7 +109,7 @@ export class DecorLayer {
       ctx.drawImage(art, dx + (w - w2) / 2, dy, w2, h);
     } else ctx.drawImage(img, dx, dy, w, h);
     ctx.restore();
-    if (tier > 1) this.plaque(ctx, dx + w / 2, dy + h - 6, tier);
+    if (tier > 1 && !art) this.plaque(ctx, dx + w / 2, dy + h - 6, tier);      // the stars only while the tier has no picture of its own
   }
 
   /** Tier pictures that exist (loaded) and the ones still missing, for the dev tools and tests: [{ line, tier, name, ok }]. */

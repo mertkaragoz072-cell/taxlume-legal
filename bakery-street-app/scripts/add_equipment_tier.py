@@ -36,6 +36,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('line', choices=LINES); ap.add_argument('tier', choices=('2', '3', '4', '5', 'sheet', 'sheet5')); ap.add_argument('source')
     ap.add_argument('--fit', choices=('height', 'width'), default='height'); ap.add_argument('--out', default=INTERIOR)
+    ap.add_argument('--hard', action='store_true', help='keep the hard outlines (no softening)')
     ap.add_argument('--ground', type=int, default=0, help='extra transparent pixels kept under the object (shadow), default 0')
     a = ap.parse_args()
     base = Image.open(os.path.join(INTERIOR, f'{a.line}.webp')); bw, bh = base.size
@@ -56,6 +57,9 @@ def save_tier(a, rgba, tier, bw, bh):
     obj = obj.resize((max(1, round(obj.width * k)), max(1, round(obj.height * k))), Image.LANCZOS)
     canvas = Image.new('RGBA', (obj.width, obj.height + a.ground), (0, 0, 0, 0)); canvas.paste(obj, (0, 0))
     out = os.path.join(a.out, f'{a.line}-t{tier}.webp')
+    sys.path.insert(0, HERE)
+    from importlib import import_module
+    canvas = import_module('soften-edges').soften(canvas) if not a.hard else canvas    # soft outlines like the café's other pictures (it sits in the room)
     canvas.save(out, 'WEBP', quality=92, method=6)
     print(f'wrote {out} ({canvas.width}x{canvas.height}; plain picture {bw}x{bh})')
 
