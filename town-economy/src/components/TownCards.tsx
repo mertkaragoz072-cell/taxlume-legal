@@ -14,6 +14,7 @@ import bld11 from "../../assets/ui/town/bld11.webp";
 import bld12 from "../../assets/ui/town/bld12.webp";
 import bld13 from "../../assets/ui/town/bld13.webp";
 import bld14 from "../../assets/ui/town/bld14.webp";
+import bld15 from "../../assets/ui/town/bld15.webp";
 import { FONT } from "../theme";
 import { Text } from "./AppText";
 import { GoldButton } from "./PanelKit";
@@ -35,6 +36,7 @@ export const BUILDING_ART: Record<string, ImageSourcePropType> = {
   inn: bld12,
   mansion: bld13,
   shop: bld14,
+  mill: bld15,
 };
 
 export const INK = "#3d2415";
