@@ -233,8 +233,8 @@ export function TownPanel({ onVisit }: { onVisit: (scene: any) => void }) {
   useRefresh();
   const list = (town.list() as any[]).filter((s) => !s.def.hidden);
   const open = list.filter((s) => s.status === "open").length;
-  const reqs = (n: any) => <><Req ok={!n.missingLevel} text={`Seviye ${n.minLevel} (şu an ${town.playerLevel})`} /><Req ok={!n.missingGold} text={`${fmt(n.gold)} altın`} /></>;
-  const opened = (r: any) => { act.toast(`${r.building.icon} ${r.building.name} açıldı! −${fmt(r.cost)} altın${r.xp ? ` · +${fmt(r.xp)} XP` : ""}`, 3200); act.sfx("claim"); act.buzz([30, 40, 30]); };
+  const reqs = (n: any) => <>{n.after ? <Req ok={!n.missingAfter} text={`Önce ${town.def(n.after)?.name ?? n.after} açılmalı`} /> : null}{n.served ? <Req ok={!n.missingServed} text={`${n.served} müşteriye servis (${n.haveServed}/${n.served})`} /> : null}{n.minLevel > 1 ? <Req ok={!n.missingLevel} text={`Seviye ${n.minLevel} (şu an ${town.playerLevel})`} /> : null}<Req ok={!n.missingGold} text={`${fmt(n.gold)} altın`} /></>;
+  const opened = (r: any) => { act.toast(`${r.building.icon} ${r.building.name} yeniden açıldı! −${fmt(r.cost)} altın${r.xp ? ` · +${fmt(r.xp)} XP` : ""}`, 3200); act.sfx("claim"); act.buzz([30, 40, 30]); act.openOverlay(null); act.go("town"); };   // the square shows the boards coming off
   return (
     <Sheet title="Kasaba" hint={`${open}/${list.length} bina açık · Seviye ${town.playerLevel} · 💰 ${fmt(game.gold)}`} onClose={() => act.openOverlay(null)}>
       {list.map((s) => {
@@ -242,7 +242,7 @@ export function TownPanel({ onVisit }: { onVisit: (scene: any) => void }) {
         let body: React.ReactNode, btn: React.ReactNode;
         if (s.status === "open") {
           body = <Meta text={d.note} />;
-          if (d.starter) btn = <Btn label="Git" onPress={() => onVisit(d.scene)} />;
+          if (d.starter || !d.levels) btn = <Btn label="Git" onPress={() => onVisit(d.scene ?? id)} />;
           else {
             const lv = s.level, max = s.maxLevel, stepName = lv ? d.levels[lv - 1] : "Yeni açıldı";
             const lack = s.next && (s.next.missingGold || s.next.missingLevel);
@@ -253,7 +253,7 @@ export function TownPanel({ onVisit }: { onVisit: (scene: any) => void }) {
         } else if (d.comingSoon) { body = <Meta text={d.note} />; btn = <Btn label="Yakında" disabled />; }
         else {
           const n = s.unlock, reward = town.rewards[id]?.open?.xp;
-          body = <><Meta text={d.note} />{reqs(n)}{reward ? <Meta tone="reward" text={`Açılış ödülü: ✨ ${reward} XP`} /> : null}</>;
+          body = <><Meta text={d.closedNote ?? d.note} />{reqs(n)}{reward ? <Meta tone="reward" text={`Açılış ödülü: ✨ ${reward} XP`} /> : null}</>;
           const open = <Btn small={id === "bookshop"} variant={s.status === "locked" || n.missingGold ? "lack" : "alt"} label={s.status === "locked" ? "🔒 Kilitli" : "Aç"} sub={s.status === "locked" ? undefined : `💰 ${fmt(n.gold)}`}
             onPress={() => { const r = town.open(id); if (r.ok) opened(r); else act.warn(r.message); }} />;
           btn = id === "bookshop" ? <View style={{ gap: u * 0.6 }}><Btn small label="Görüntüle" onPress={() => onVisit("bookshop")} />{open}</View> : open;

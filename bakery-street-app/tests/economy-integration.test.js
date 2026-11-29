@@ -1,4 +1,5 @@
 // Integrated check of the whole gold loop, with every system attached the way the app builds them (src/runtime/world.ts):
+const marketOpen = (t) => { t.opened.add('market'); return t; };   // these tests are not about the first minutes: the Market is open
 // selling, spending, what a purchase opens, equipment effects, persistence, goals, and the ways gold could be duplicated or made negative.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +31,7 @@ function make({ gold = 54320, level = 1, storage = new FakeStorage(), clock = { 
   const player = { gold, gems: 0 };
   const game = new Game(player, {}, () => clock.now);
   const progression = new Progression(game);
-  const town = new Town(game), research = new Research(game);
+  const town = marketOpen(new Town(game)), research = new Research(game);
   const exploration = new Exploration(game, { rng: () => 0.999 });
   const shop = new Shop(game);
   const quests = new Quests(game);

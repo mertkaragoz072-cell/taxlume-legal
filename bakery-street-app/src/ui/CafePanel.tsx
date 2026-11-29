@@ -169,6 +169,7 @@ function Storage() {
   const game = world.game, u = useU();
   return (
     <>
+      {world.town && !world.town.isOpen("market") ? <Meta tone="bad" text="Market henüz kapalı: ilk 5 müşterine servis et, sonra Kasaba'dan Market'i aç. O zamana kadar başlangıç malzemelerinle üret." /> : null}
       {(Object.entries(game.ingredientsDef) as [string, any][]).map(([id, d]) => (
         <Card key={id} left={<EmojiIcon emoji={d.icon} size={u * 7} />}
           right={<View style={{ gap: u * 0.6 }}>{(BUY_AMOUNTS as number[]).map((q) => <Btn key={q} small label={`+${q}`} sub={`${fmt(game.ingredientPrice(id) * q)}`} onPress={() => { const r = game.buyIngredient(id, q); if (!r.ok) act.warn(r.message); }} />)}</View>}>

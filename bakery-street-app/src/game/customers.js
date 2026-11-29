@@ -280,6 +280,7 @@ export class Cafe {
     const name = order.extra ? `${def.name} + ${this.game.productsDef[order.extra].name} seti` : def.name;
     this.game.earn(income + tip, 'sale', `${name} satışı${tip ? ` (+${tip} bahşiş)` : ''}${extra ? ` (+${extra} servis bonusu)` : ''}`);
     for (const id of items) this.game.recordSold(id, 1);
+    this.game.stats.served = (this.game.stats.served ?? 0) + 1;            // guests served (the Market opens after the first few)
     this.game.meta?.addStaffXp('waiter', items.length);                  // the waiter learns with every plate
     this.game.album?.record(c.look, bonus.favorite);
     const critic = c.critic ? this.game.life?.criticServed(c.look, bonus.fast) ?? null : null;

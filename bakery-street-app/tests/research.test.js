@@ -8,6 +8,7 @@ import { Town } from '../src/game/town.js';
 import { Research, validateResearch } from '../src/game/research.js';
 import { SaveManager, SAVE_KEY, SAVE_VERSION } from '../src/game/save.js';
 import { RESEARCH, PRODUCTS, UPGRADES, INGREDIENTS, XP } from '../src/data/economy.js';
+const marketOpen = (t) => { t.opened.add('market'); return t; };   // these tests are not about the first minutes: the Market is open
 
 class FakeStorage {
   constructor() { this.m = new Map(); }
@@ -22,7 +23,7 @@ function make({ gold = 1_000_000, opened = true, shopLevel = 0, cfg } = {}) {
   const game = new Game(player, {}, () => clock.now);
   const quests = new Quests(game);
   const prog = new Progression(game);
-  const town = new Town(game);
+  const town = marketOpen(new Town(game));
   const research = new Research(game, cfg);
   const cafe = new Cafe(game, { rng: () => 0.5, config: { tables: 3, queueMax: 3, firstSpawnSec: 999, spawnEverySec: [999, 999], queuePatienceSec: 999, orderPatienceSec: 999, maxStepSec: 2, history: 20, orderWeights: { bread: 1, croissant: 0, cake: 0, coffee: 0 } } });
   cafe.setActive(true);

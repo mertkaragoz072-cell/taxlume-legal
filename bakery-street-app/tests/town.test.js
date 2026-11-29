@@ -13,12 +13,13 @@ class FakeStorage {
   setItem(k, v) { this.m.set(k, String(v)); }
   removeItem(k) { this.m.delete(k); }
 }
-function make({ gold = 100_000, level = 1, cfg } = {}) {
+function make({ gold = 100_000, level = 1, cfg, market = true } = {}) {   // market: the Market already opened (most tests are about the Bookshop)
   const player = { gold, gems: 0 };
   const game = new Game(player, {}, () => 1_700_000_000_000);
   const quests = new Quests(game);
   const prog = new Progression(game);
   const town = new Town(game, cfg);
+  if (market) town.opened.add('market');
   prog.level = level;
   return { game, player, prog, town, quests };
 }
@@ -133,8 +134,8 @@ test('persistence: opened buildings and development survive a reload; starters n
   sa.save();
   const saved = JSON.parse(st.getItem(SAVE_KEY));
   assert.equal(saved.version, SAVE_VERSION);
-  assert.deepEqual(saved.town, { opened: ['bookshop'], levels: { bookshop: 1 } });
-  const b = make({ level: 1 });
+  assert.deepEqual(saved.town, { opened: ['market', 'bookshop'], levels: { bookshop: 1 }, marketShut: true });
+  const b = make({ level: 1, market: false });
   new SaveManager(b.game, st).load();
   assert.equal(b.town.isOpen('bookshop'), true);
   assert.equal(b.town.level('bookshop'), 1);
@@ -142,10 +143,10 @@ test('persistence: opened buildings and development survive a reload; starters n
   assert.equal(b.town.open('bookshop').ok, false);       // still cannot be bought twice
 });
 
-test('old saves without town data open with only the starter buildings', () => {
+test('old saves without town data: the café is open, and the Market too for anyone who already sold (it was always open then)', () => {
   const st = new FakeStorage();
-  st.setItem(SAVE_KEY, JSON.stringify({ version: 6, gold: 1234, ingredients: {}, products: {}, jobs: {}, upgrades: {}, stats: {}, progression: { level: 4, xp: 3, rewardedLevel: 4 } }));
-  const a = make();
+  st.setItem(SAVE_KEY, JSON.stringify({ version: 6, gold: 1234, ingredients: {}, products: {}, jobs: {}, upgrades: {}, stats: { soldTotal: 40 }, progression: { level: 4, xp: 3, rewardedLevel: 4 } }));
+  const a = make({ market: false });
   assert.equal(new SaveManager(a.game, st).load().status, 'loaded');
   assert.equal(a.player.gold, 1234);
   assert.equal(a.town.isOpen('bookshop'), false);
@@ -157,9 +158,11 @@ test('invalid saved town data is repaired, never trusted', () => {
   const v = validateTown({ opened: ['bookshop', 'bakery', 'ghost', 'plot'], levels: { bookshop: 99, ghost: 2 } }, town);
   assert.deepEqual(v.opened, ['bookshop']);
   assert.deepEqual(v.levels, { bookshop: 2 });
-  assert.deepEqual(validateTown(undefined, town), { opened: [], levels: {} });
-  assert.deepEqual(validateTown({ opened: 'x', levels: { bookshop: -1 } }, town), { opened: [], levels: {} });
-  assert.deepEqual(validateTown({ levels: { bookshop: 1.5 } }, town), { opened: [], levels: {} });
+  const none = { opened: [], levels: {}, marketShut: true };
+  assert.deepEqual(validateTown(undefined, town), none);
+  assert.deepEqual(validateTown({ opened: 'x', levels: { bookshop: -1 } }, town), none);
+  assert.deepEqual(validateTown({ levels: { bookshop: 1.5 } }, town), none);
+  assert.deepEqual(validateTown({ opened: [], levels: {}, marketShut: true }, town, { soldTotal: 99 }).opened, [], 'a closed Market of this version stays closed');
   assert.deepEqual(validateTown({ levels: { bookshop: 1 } }, town).opened, ['bookshop']);   // developed implies open
 });
 
@@ -177,5 +180,37 @@ test('conditions and rewards are separate, configurable tables', () => {
   const cfg = { unlocks: { bookshop: { gold: 10, minLevel: 1, levels: [] } }, rewards: {} };
   const { town, player } = make({ gold: 10, cfg });
   assert.ok(town.open('bookshop').ok);
+  assert.equal(player.gold, 0);
+});
+
+test('the Market: closed at first; opens after the first 5 guests for a little gold; ingredients only from an open Market; the Bookshop comes after it', () => {
+  const { game, town, player } = make({ gold: 0, market: false, level: 5 });
+  const M = TOWN_UNLOCKS.market;
+  assert.equal(town.isOpen('market'), false);
+  assert.equal(town.status('market'), 'locked');
+  assert.equal(game.buyIngredient('flour', 1).reason, 'market');
+  assert.equal(town.status('bookshop'), 'locked');
+  assert.match(town.open('bookshop').message, /Market/);
+  game.stats.served = M.served - 1;
+  assert.match(town.open('market').message, /müşteri/);
+  game.stats.served = M.served;
+  assert.equal(town.status('market'), 'available');
+  assert.equal(town.open('market').reason, 'gold');
+  player.gold = M.gold + 20;
+  const r = town.open('market');
+  assert.equal(r.ok, true);
+  assert.equal(player.gold, 20);
+  assert.equal(game.buyIngredient('flour', 1).ok, true);
+  assert.equal(town.status('bookshop'), 'available');
+});
+
+test('the Market can never be a dead end: with no stock and nothing to bake, it opens for what the player has', () => {
+  const { game, town, player } = make({ gold: 0, market: false });
+  game.stats.served = 5;
+  player.gold = 40;
+  for (const k of Object.keys(game.ingredients)) game.ingredients[k] = 0;
+  for (const k of Object.keys(game.products)) game.products[k] = 0;
+  assert.equal(town.need(TOWN_UNLOCKS.market).gold, 40);
+  assert.equal(town.open('market').ok, true);
   assert.equal(player.gold, 0);
 });

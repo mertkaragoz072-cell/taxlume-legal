@@ -12,6 +12,7 @@ import { DailyGoals } from '../src/game/goals.js';
 import { Cafe } from '../src/game/customers.js';
 import { Album } from '../src/game/album.js';
 import { CAFE } from '../src/data/economy.js';
+const marketOpen = (t) => { t.opened.add('market'); return t; };   // these tests are not about the first minutes: the Market is open
 
 
 /** Plays `days` days of `minutes` minutes each and returns one row per day: { day, sold, gold, stage, level, income:{source:gold}, total }. */
@@ -22,7 +23,7 @@ const clock = { now: new Date(2025, 2, 10, 12, 0).getTime() };
 
 const player = { gold: 0, gems: 0 };
 const game = new Game(player, {}, () => clock.now);
-new Progression(game); new Town(game); new Exploration(game, { rng }); new Research(game);
+new Progression(game); marketOpen(new Town(game)); new Exploration(game, { rng }); new Research(game);
 const shop = new Shop(game), quests = new Quests(game), daily = new DailyReward(game), till = new Till(game), goals = new DailyGoals(game);
 const cafe = new Cafe(game, { rng, config: bonuses ? CAFE : { ...CAFE, bonuses: null } });
 new Album(game, cafe.looks);

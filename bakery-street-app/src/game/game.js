@@ -7,7 +7,7 @@ const fmtGold = (n) => n.toLocaleString('tr-TR');
 /** Lifetime counters that quests read. Persisted with the rest of the game state. */
 export function blankStats(productsDef) {
   const per = () => Object.fromEntries(Object.keys(productsDef).map((id) => [id, 0]));
-  return { produced: per(), sold: per(), producedTotal: 0, soldTotal: 0, marketPurchases: 0, upgradesBought: 0, researchBought: 0, explorationsDone: 0, buildingsOpened: 0, buildingUpgrades: 0, goldSpent: 0, goldEarned: 0, shopBought: 0, bestCombo: 0, favoritesServed: 0, playSec: 0, handMade: 0 };
+  return { produced: per(), sold: per(), producedTotal: 0, soldTotal: 0, marketPurchases: 0, upgradesBought: 0, researchBought: 0, explorationsDone: 0, buildingsOpened: 0, buildingUpgrades: 0, goldSpent: 0, goldEarned: 0, shopBought: 0, bestCombo: 0, favoritesServed: 0, playSec: 0, handMade: 0, served: 0 };
 }
 
 export class Game {
@@ -508,7 +508,7 @@ export class Game {
       quests: { claimed: [] },
       daily: { lastDate: null, day: 0 },
       progression: { level: 1, xp: 0, rewardedLevel: 1 },
-      town: { opened: [], levels: {} },
+      town: { opened: [], levels: {}, marketShut: true },
       research: { levels: {} },
       exploration: { active: null, done: {} },
       shop: { owned: [], placed: {}, stored: [], introduced: [], stage: 1 },
@@ -527,6 +527,7 @@ export class Game {
   buyIngredient(id, qty = 1, fromMarket = false) {
     const def = this.ingredientsDef[id];
     if (!def || !Number.isSafeInteger(qty) || qty < 1) return { ok: false, reason: 'unknown', message: 'Geçersiz satın alma.' };
+    if (this.town && !this.town.isOpen('market')) return { ok: false, reason: 'market', message: 'Market henüz kapalı: ilk müşterilerine servis et, sonra Kasaba\'dan Market\'i aç.' };
     const cost = this.ingredientPrice(id) * qty;                 // the Market's deal of the day is applied here
     const room = this.ingredientCap() - this.ingredients[id];
     if (qty > room) return { ok: false, reason: 'storage', message: room > 0 ? `Depoda ${def.name} için ${room} adetlik yer var. Depoyu genişlet.` : `Depo dolu: ${def.name} ${this.ingredients[id]}/${this.ingredientCap()}. Depoyu genişlet.` };

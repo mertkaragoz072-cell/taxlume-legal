@@ -8,11 +8,12 @@ import { TownScene, TOWN_SPOTS } from '../src/scene/town-scene.js';
 
 const mockCtx = () => { const grad = { addColorStop() {} }; const t = { canvas: { width: 786, height: 1704 }, measureText: (s) => ({ width: String(s).length * 12 }), createLinearGradient: () => grad, createRadialGradient: () => grad }; return new Proxy(t, { get(o, k) { return k in o ? o[k] : () => {}; }, set(o, k, v) { o[k] = v; return true; } }); };
 
-function make(level = 1, gold = 0) {
+function make(level = 1, gold = 0, market = true) {
   setCanvasFactory(() => ({ width: 1, height: 1, getContext: () => mockCtx() }));
   const game = new Game({ gold }, {}, () => new Date(2025, 5, 10, 12).getTime());
   const prog = new Progression(game); prog.level = level; prog.rewardedLevel = level;
   const town = new Town(game);
+  if (market) town.opened.add('market');
   const scene = new TownScene({ town, game });
   scene.resize({ W: 393, H: 852, dpr: 2, scale: 393 / 800, vw: 800, vh: 852 * 800 / 393, ox: 0, oy: 0, portrait: true });
   return { game, town, scene };
@@ -44,6 +45,15 @@ test('town square: a cat on the plaza can be petted: it stops and hearts float u
 });
 
 test('town square: a closed building shows what it needs, an open one shows nothing; the scene runs and draws', () => {
+  const z = make(1, 0, false);
+  assert.deepEqual(z.scene.plateFor('market'), { text: '0/5 müşteri', tone: 'locked' });
+  assert.deepEqual(z.scene.plateFor('bookshop'), { text: 'Önce Market', tone: 'locked' });
+  assert.equal(z.scene.ruinTarget('market'), 1);
+  assert.equal(z.scene.nextProject(), null, 'the repairs wait for the Market');
+  z.game.stats.served = 5; z.game.player.gold = 500;
+  assert.ok(z.town.open('market').ok);
+  assert.equal(z.scene.ruinTarget('market'), 0);
+  assert.ok(z.scene.sparks.length > 0, 'the boards come off with sparkles');
   const a = make(1, 0);
   assert.deepEqual(a.scene.plateFor('bookshop'), { text: 'Seviye 3', tone: 'locked' });
   assert.equal(a.scene.plateFor('bakery'), null);

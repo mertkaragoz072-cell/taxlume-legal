@@ -306,15 +306,17 @@ export const LEVEL_REWARD = {
  */
 export const TOWN = [
   { id: 'bakery', name: 'Fırın & Kafe', icon: '🥐', starter: true, scene: 'interior', note: 'Üretim, müşteriler ve satış' },
-  { id: 'market', name: 'Market', icon: '🛒', starter: true, scene: 'market', note: 'Malzeme alışverişi' },
-  { id: 'bookshop', name: 'Kitapçı', icon: '📚', note: 'Araştırma merkezi: kalıcı bonuslar', levels: ['Raflar', 'Okuma Köşesi'] },
+  { id: 'market', name: 'Market', icon: '🛒', scene: 'market', note: 'Malzeme alışverişi', closedNote: 'Yıllardır kapalı: ilk müşterilerinden kazandığın altınla yeniden aç, malzemeler buradan gelir!' },   // the first thing the player opens (the town starts run-down)
+  { id: 'bookshop', name: 'Kitapçı', icon: '📚', note: 'Araştırma merkezi: kalıcı bonuslar', closedNote: 'Tozlu rafları seni bekliyor: açınca kalıcı araştırmalar yapabilirsin.', levels: ['Raflar', 'Okuma Köşesi'] },
   { id: 'plot', name: 'Boş Arsa', icon: '🏗️', note: 'Yeni işletme yakında', comingSoon: true, hidden: true },   // hidden until the building exists
 ];
 export const TOWN_UNLOCKS = {
-  bookshop: { gold: 5000, minLevel: 3, levels: [{ gold: 3000, minLevel: 5 }, { gold: 8000, minLevel: 8 }] },
+  market: { gold: 100, minLevel: 1, served: 5, rescue: true },        // after the first 5 guests; `rescue`: never a dead end (see Town.need)
+  bookshop: { gold: 5000, minLevel: 3, after: 'market', levels: [{ gold: 3000, minLevel: 5 }, { gold: 8000, minLevel: 8 }] },
   plot: { gold: 25000, minLevel: 10 },
 };
 export const TOWN_REWARDS = {
+  market: { open: { xp: 40 } },
   bookshop: { open: { xp: 150 }, levels: [{ xp: 100 }, { xp: 200 }] },
 };
 

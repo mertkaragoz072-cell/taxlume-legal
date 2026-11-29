@@ -26,9 +26,11 @@ REGIONS = {
                ('rect', 828, 690, 1024, 835), ('rect', 925, 1095, 1024, 1267), ('rect', 300, 500, 380, 592), ('rect', 505, 500, 580, 592), ('rect', 735, 500, 805, 592)],
     'lamps': [('rect', 0, 172, 78, 642), ('rect', 42, 382, 88, 455), ('rect', 682, 400, 728, 480), ('rect', 820, 420, 852, 470), ('rect', 962, 368, 1024, 668)],
     'signs': [('rect', 0, 692, 158, 888), ('rect', 876, 636, 1012, 852), ('rect', 935, 428, 1012, 595), ('rect', 222, 500, 304, 588), ('rect', 640, 495, 730, 600)],
+    'market': [('rect', 52, 158, 308, 598)],              # the two closed buildings (Town opens them; the scene shows them run-down until then)
+    'bookshop': [('rect', 732, 158, 962, 602)],
     'plaza': [('poly', [(95, 650), (180, 600), (500, 588), (880, 600), (950, 640), (860, 760), (790, 840), (770, 1110), (740, 1267), (250, 1267), (215, 1120), (170, 900), (150, 760)])],
 }
-ORDER = ['fountain', 'garden', 'lamps', 'signs', 'plaza']        # later masks give way to earlier ones (the plaza goes around the rest)
+ORDER = ['fountain', 'garden', 'lamps', 'signs', 'market', 'bookshop', 'plaza']        # later masks give way to earlier ones (the plaza goes around the rest)
 FEATHER = 14
 
 
@@ -81,6 +83,9 @@ def ruin_from_clean(img, seed=7):
     sat = (np.max(a, -1) - np.min(a, -1)) / 255
     dry = np.stack([lum * 0.5 + 75, lum * 0.42 + 55, lum * 0.3 + 30], -1)
     out = blend(out, blend(worn, dry, np.clip(sat * 1.6, 0, 1)), mk['garden'])
+    # the closed buildings: faded, dusty, the warm light gone from every window
+    shut = blend(worn * 0.8, dead, np.clip((r - b - 60) / 60, 0, 1) * np.clip((lum - 130) / 60, 0, 1))
+    out = blend(out, shut, np.maximum(mk['market'], mk['bookshop']))
     # signs and the plaza: worn
     out = blend(out, worn * 0.92, mk['signs'])
     out = blend(out, worn * 0.94, mk['plaza'])
@@ -121,6 +126,33 @@ def ruin_from_clean(img, seed=7):
     for x, y in [(60, 1160), (170, 1210), (40, 690), (900, 780), (980, 1180), (120, 650)]: weeds(x, y, 1.3)
     # lamps: cracked glass
     for x, y in [(36, 245), (705, 440), (1000, 205), (66, 415)]: d.line([(x - 10, y - 14), (x + 3, y), (x - 6, y + 14)], fill=(30, 30, 34, 255), width=3); d.line([(x + 3, y), (x + 13, y - 8)], fill=(30, 30, 34, 255), width=2)
+    # closed buildings: boards over the doors and windows, a torn awning, cobwebs, a KAPALI plank
+    def plank(x0, y0, x1, y1, w=16):
+        ang = math.atan2(y1 - y0, x1 - x0); nx, ny = -math.sin(ang) * w / 2, math.cos(ang) * w / 2
+        poly = [(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)]
+        d.polygon(poly, fill=(128, 92, 60, 255)); d.line(poly + [poly[0]], fill=(66, 44, 28, 255), width=3)
+        d.line([(x0 + nx * 0.2, y0 + ny * 0.2), (x1 + nx * 0.2, y1 + ny * 0.2)], fill=(104, 74, 48, 255), width=2)
+        for t in (0.08, 0.92): cx, cy = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t; d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=(48, 40, 36, 255))
+    def awning(x0, x1, y):
+        for i in range(5):
+            cx = rng.uniform(x0 + 15, x1 - 15); w = rng.uniform(14, 26)
+            d.polygon([(cx - w, y), (cx + w, y), (cx + rng.uniform(-6, 6), y - rng.uniform(22, 40))], fill=(78, 58, 42, 255))
+    def web(x, y, k, flip=1):
+        for a in np.linspace(0, math.pi / 2, 5): d.line([(x, y), (x + flip * math.cos(a) * 38 * k, y + math.sin(a) * 38 * k)], fill=(235, 230, 220, 170), width=1)
+        for rr in (12, 22, 32): d.arc([x - rr * k, y - rr * k, x + rr * k, y + rr * k], 0 if flip > 0 else 90, 90 if flip > 0 else 180, fill=(235, 230, 220, 160), width=1)
+    try: from PIL import ImageFont; font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf', 17)
+    except Exception: font = None
+    def closed(cx, cy):
+        d.line([(cx - 28, cy - 30), (cx, cy - 46), (cx + 28, cy - 30)], fill=(60, 44, 32, 255), width=2)
+        d.rounded_rectangle([cx - 44, cy - 30, cx + 44, cy - 2], 4, fill=(176, 136, 92, 255), outline=(70, 48, 30, 255), width=3)
+        if font: d.text((cx, cy - 16), 'KAPALI', fill=(70, 38, 26, 255), font=font, anchor='mm')
+    # market: door, shelf window, upper window, awning
+    plank(206, 440, 282, 560); plank(206, 560, 282, 440); plank(94, 452, 198, 446); plank(94, 492, 198, 500)
+    plank(162, 226, 224, 248, 12); awning(78, 304, 420); web(98, 430, 0.9); web(300, 430, 0.9, -1); closed(244, 436)
+    # bookshop: shelves, door, upper window, awning
+    plank(764, 455, 826, 448); plank(764, 515, 826, 522); plank(818, 440, 868, 565); plank(868, 440, 818, 565)
+    plank(858, 450, 936, 458); plank(858, 500, 936, 492); plank(834, 228, 892, 246, 12); awning(738, 958, 420); web(766, 430, 0.9); web(956, 430, 0.9, -1); closed(844, 436)
+    for x, y in [(70, 290), (900, 290), (300, 300), (760, 300)]: crack(x, y, 3, rng.uniform(0, 6.28), (8, 12), 2)
     # signs: torn notes, a scrape
     d.polygon([(30, 760), (70, 752), (64, 800), (40, 808)], fill=(150, 128, 104, 255))
     for x, y in [(60, 830), (940, 700), (965, 520)]: crack(x, y, 3, 0.4, (8, 12), 2)

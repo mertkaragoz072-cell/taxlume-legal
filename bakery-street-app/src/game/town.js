@@ -23,12 +23,25 @@ export class Town {
   level(id) { return this.levels[id] ?? 0; }
   maxLevel(id) { return this.def(id)?.levels?.length ?? 0; }
 
-  /** What a step costs: { gold, minLevel } plus which of the two are still missing. */
+  /**
+   * What a step costs: { gold, minLevel, served (guests served so far), after (a building that must be open first) } plus what is
+   * still missing. A `rescue` step costs only what the player has when nothing else could earn the rest (no stock, nothing to bake):
+   * the first building can never become a dead end.
+   */
   need(cond) {
-    const gold = cond?.gold ?? 0, minLevel = cond?.minLevel ?? 1;
+    let gold = cond?.gold ?? 0;
+    const minLevel = cond?.minLevel ?? 1, served = cond?.served ?? 0, after = cond?.after ?? null, have = this.game.stats.served ?? 0;
+    if (cond?.rescue && gold > this.game.player.gold && have >= served && this.stuck()) gold = Math.max(0, Math.floor(this.game.player.gold));
     const missingGold = Math.max(0, gold - this.game.player.gold);
     const missingLevel = Math.max(0, minLevel - this.playerLevel);
-    return { gold, minLevel, missingGold, missingLevel, ok: !missingGold && !missingLevel };
+    const missingServed = Math.max(0, served - have);
+    const missingAfter = after && !this.isOpen(after) ? after : null;
+    return { gold, minLevel, served, haveServed: Math.min(have, served), after, missingGold, missingLevel, missingServed, missingAfter, ok: !missingGold && !missingLevel && !missingServed && !missingAfter };
+  }
+  /** Nothing in the showcase and nothing that can be made: the player could not earn another coin. */
+  stuck() {
+    const g = this.game, ids = Object.keys(g.productsDef).filter((id) => g.isUnlocked?.(id) ?? true);
+    return !ids.some((id) => g.products[id] > 0) && ids.every((id) => (g.missingFor?.(id) ?? []).length > 0) && !Object.keys(g.jobs ?? {}).length;
   }
 
   /** 'open' | 'available' (player level reached) | 'locked' (level too low or not purchasable yet). */
@@ -37,12 +50,15 @@ export class Town {
     if (!d) return null;
     if (this.isOpen(id)) return 'open';
     if (d.comingSoon) return 'locked';
-    return this.need(this.unlocks[id]).missingLevel ? 'locked' : 'available';
+    const n = this.need(this.unlocks[id]);
+    return n.missingLevel || n.missingServed || n.missingAfter ? 'locked' : 'available';
   }
 
   /** Human readable list of what is still missing, e.g. "Seviye 3 gerekli (şu an 1) · 1.200 altın eksik". */
   missingText(n) {
     const parts = [];
+    if (n.missingAfter) parts.push(`önce ${this.def(n.missingAfter)?.name ?? n.missingAfter} açılmalı`);
+    if (n.missingServed) parts.push(`${n.served} müşteriye servis et (${n.haveServed}/${n.served})`);
     if (n.missingLevel) parts.push(`Seviye ${n.minLevel} gerekli (şu an ${this.playerLevel})`);
     if (n.missingGold) parts.push(`${fmt(n.missingGold)} altın eksik`);
     return parts.join(' · ');
@@ -64,8 +80,8 @@ export class Town {
     if (this.isOpen(id)) return fail('owned', `${d.name} zaten açık.`);
     if (d.comingSoon) return fail('soon', `${d.name} henüz açılamıyor.`);
     const n = this.need(this.unlocks[id]);
-    if (!n.ok) return fail(n.missingLevel ? 'level' : 'gold', `${d.name} açılamadı: ${this.missingText(n)}.`);
-    this.game.spend(n.gold, d.name);
+    if (!n.ok) return fail(n.missingAfter ? 'after' : n.missingServed ? 'served' : n.missingLevel ? 'level' : 'gold', `${d.name} açılamadı: ${this.missingText(n)}.`);
+    if (n.gold) this.game.spend(n.gold, d.name);
     this.opened.add(id);
     this.game.stats.buildingsOpened += 1;
     const xp = this.rewards[id]?.open?.xp ?? 0;
@@ -94,24 +110,25 @@ export class Town {
     return { ok: true, cost: n.gold, xp, level: level + 1, building: d };
   }
 
-  exportState() { return { opened: [...this.opened], levels: { ...this.levels } }; }
+  exportState() { return { opened: [...this.opened], levels: { ...this.levels }, marketShut: true }; }   // marketShut: this save knows the Market can be closed
 
   importState(state) {
-    const v = validateTown(state, this);
+    const v = validateTown(state, this, { soldTotal: this.game.stats?.soldTotal ?? 0 });
     this.opened = new Set(v.opened);
     this.levels = { ...v.levels };
   }
 }
 
 /** Sanitizes saved town data (never throws): unknown / starter ids are dropped, levels are clamped, a developed building counts as open. */
-export function validateTown(raw, town) {
+export function validateTown(raw, town, { soldTotal = 0 } = {}) {
   const known = town.defs.filter((d) => !d.starter && !d.comingSoon);
   const opened = new Set(), levels = {};
-  const list = Array.isArray(raw?.opened) ? raw.opened : [];
+  const list = Array.isArray(raw?.opened) ? raw.opened.slice() : [];
+  if (!raw?.marketShut && soldTotal >= 5 && !list.includes('market')) list.push('market');   // saves from when the Market was always open keep it open
   for (const d of known) if (list.includes(d.id)) opened.add(d.id);
   for (const d of known) {
     const v = raw?.levels?.[d.id];
     if (Number.isInteger(v) && v > 0) { levels[d.id] = Math.min(v, d.levels?.length ?? 0); if (levels[d.id]) opened.add(d.id); }
   }
-  return { opened: [...opened], levels };
+  return { opened: [...opened], levels, marketShut: true };
 }

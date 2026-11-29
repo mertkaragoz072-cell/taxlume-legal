@@ -16,13 +16,14 @@ import { SaveManager, SAVE_KEY } from '../src/game/save.js';
 import { Life } from '../src/game/life.js';
 import { Achievements } from '../src/game/achievements.js';
 import { Branch } from '../src/game/branch.js';
+const marketOpen = (t) => { t.opened.add('market'); return t; };   // these tests are not about the first minutes: the Market is open
 
 class FakeStorage { constructor() { this.m = new Map(); } getItem(k) { return this.m.has(k) ? this.m.get(k) : null; } setItem(k, v) { this.m.set(k, String(v)); } removeItem(k) { this.m.delete(k); } }
 
 /** The whole game wired the way src/runtime/world.ts does it. */
 function world(storage, clock, rng) {
   const game = new Game({ gold: 0, gems: 0 }, {}, () => clock.now);
-  const parts = { progression: new Progression(game), town: new Town(game), exploration: new Exploration(game, { rng }), research: new Research(game) };
+  const parts = { progression: new Progression(game), town: marketOpen(new Town(game)), exploration: new Exploration(game, { rng }), research: new Research(game) };
   parts.shop = new Shop(game); parts.quests = new Quests(game); parts.daily = new DailyReward(game); parts.till = new Till(game); parts.goals = new DailyGoals(game);
   parts.cafe = new Cafe(game, { rng }); parts.album = new Album(game, parts.cafe.looks); parts.life = new Life(game, undefined, rng); parts.achievements = new Achievements(game); parts.branch = new Branch(game);
   const saves = new SaveManager(game, storage); saves.attach();

@@ -49,7 +49,7 @@ export function validate(raw, game) {
   const rs = raw.stats;
   if (rs !== undefined) {
     if (!rs || typeof rs !== 'object') throw new Error('istatistikler geçersiz');
-    for (const k of ['producedTotal', 'soldTotal', 'marketPurchases', 'upgradesBought', 'buildingsOpened', 'buildingUpgrades', 'researchBought', 'explorationsDone', 'goldSpent', 'goldEarned', 'shopBought', 'bestCombo', 'favoritesServed', 'playSec', 'handMade']) {
+    for (const k of ['producedTotal', 'soldTotal', 'marketPurchases', 'upgradesBought', 'buildingsOpened', 'buildingUpgrades', 'researchBought', 'explorationsDone', 'goldSpent', 'goldEarned', 'shopBought', 'bestCombo', 'favoritesServed', 'playSec', 'handMade', 'served']) {
       if (rs[k] === undefined) continue;
       if (!isCount(rs[k])) throw new Error(`istatistik geçersiz (${k})`);
       stats[k] = rs[k];
@@ -67,7 +67,7 @@ export function validate(raw, game) {
   const gems = raw.gems ?? game.initial.gems;
   const daily = game.daily ? validateDaily(raw.daily, game.daily.defs) : undefined;
   const progression = game.progression ? validateProgression(raw.progression, game.progression) : undefined;
-  const town = game.town ? validateTown(raw.town, game.town) : undefined;
+  const town = game.town ? validateTown(raw.town, game.town, { soldTotal: raw.stats?.soldTotal ?? 0 }) : undefined;
   const research = game.research ? validateResearch(raw.research, game.research) : undefined;
   const exploration = game.exploration ? validateExploration(raw.exploration, game.exploration) : undefined;
   const shop = game.shop ? validateShop(raw.shop, game.shop) : undefined;

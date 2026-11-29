@@ -8,6 +8,7 @@ import { Town } from '../src/game/town.js';
 import { Exploration, validateExploration } from '../src/game/exploration.js';
 import { SaveManager, SAVE_KEY, SAVE_VERSION } from '../src/game/save.js';
 import { EXPLORE, INGREDIENTS } from '../src/data/economy.js';
+const marketOpen = (t) => { t.opened.add('market'); return t; };   // these tests are not about the first minutes: the Market is open
 
 class FakeStorage {
   constructor() { this.m = new Map(); }
@@ -24,7 +25,7 @@ function make({ level = 1, rng = lowRng, clock } = {}) {
   const game = new Game(player, {}, () => c.now);
   const quests = new Quests(game);
   const prog = new Progression(game);
-  new Town(game); new Research(game);
+  marketOpen(new Town(game)); new Research(game);
   const ex = new Exploration(game, { rng });
   prog.level = level; prog.rewardedLevel = level;
   return { game, player, prog, ex, quests, c, advance: (s) => { c.now += s * 1000; game.tick(); } };

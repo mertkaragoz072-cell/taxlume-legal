@@ -57,6 +57,7 @@ export function playthrough({ days = 30, minutes = 30, seed: s0 = 1 } = {}) {
   };
   const spend = () => {                                     // a sensible player: keep a small reserve for ingredients, buy what opens next
     const reserve = 400;
+    if (!town.isOpen('market') && town.open('market').ok) mile('open:market', `Market açıldı (${game.stats.served} müşteri, ${Math.round(curMin)}. dakika)`);   // the first thing to open
     const ready = shop.items.filter((x) => x.category !== 'ingredients' && shop.status(x.id) === 'ready').sort((x, y) => shop.priceOf(x.id) - shop.priceOf(y.id));   // what the shop shows as buyable, cheapest first
     for (const x of ready) { if (game.gold - shop.priceOf(x.id) < reserve) break; shop.buy(x.id); }
     for (const pid of Object.keys(game.productsDef)) { const n = shop.nextRecipeLevel(pid); if (n?.ok && game.gold - n.cost > reserve * 4) shop.upgradeRecipe(pid); }   // recipe levels pay back through every sale

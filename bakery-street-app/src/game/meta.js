@@ -234,7 +234,12 @@ export class Meta {
   // ---- "what next?" ------------------------------------------------------------------------------------------------
   /** The one most useful next step, as { icon, text } (null when there is nothing to say). */
   hint() {
-    const g = this.game, life = g.life;
+    const g = this.game, life = g.life, t = g.town;
+    if (t && !t.isOpen('market')) {                          // the first minutes: serve the first guests, then open the Market
+      const n = t.need(t.unlocks.market);
+      if (n.missingServed) return { icon: '🛒', text: `${n.served} müşteriye servis et, Market'i açalım (${n.haveServed}/${n.served}).` };
+      return { icon: '🛒', text: n.missingGold ? `Market'i açmak için ${n.missingGold} altın daha kazan.` : 'Kasaba\'ya git ve Market\'i yeniden aç!' };
+    }
     const st = this.story(); if (!st.done && st.complete) return { icon: '📖', text: `Hikâyenin ${st.chapter.id}. bölümü bitti: ödülünü al!` };
     if (this.calendarReady()) return { icon: '📅', text: 'Giriş takviminde bugünkü işaretini al.' };
     if (life?.luckReady()) return { icon: '🎁', text: 'Bugünün sürpriz kutusu seni bekliyor.' };

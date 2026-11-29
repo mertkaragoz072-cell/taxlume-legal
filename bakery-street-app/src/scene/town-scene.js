@@ -36,6 +36,7 @@ const PLAZA = { x0: 200, x1: 820, y0: 760 - TOP, y1: 1180 - TOP };     // where 
 const PAW = P(512, 892);
 const LAMPS = [P(36, 360), P(995, 470), P(707, 535)];
 const SIDE_CROP = 36, BOTTOM_HIDE = 50, BOTTOM_BAR = 200;    // portrait: backdrop px left out at each side / under the bar's top edge; the bottom bar's height in world units (it scales with the width, plus the home indicator)
+const BUILDINGS = ['market', 'bookshop'];     // closed town buildings are drawn run-down (boarded up) until they open
 const CLOUDS = [[0.1, 0.25, 1.1, 6], [0.55, 0.12, 0.8, 4], [0.8, 0.45, 1.3, 7], [0.3, 0.62, 0.9, 5], [0.68, 0.82, 0.7, 3]];
 
 export class TownScene {
@@ -57,15 +58,21 @@ export class TownScene {
     this.sparks = [];
     this.shown = {};                     // project id -> the ruin's drawn strength, eased toward its target (a donation visibly lightens it)
     world.game?.on?.('project', ({ def }) => this.celebrate(def));
+    world.game?.on?.('change', (e) => {                    // a building opened: its boards come off
+      if (e?.type !== 'town') return;
+      const sp = TOWN_SPOTS.find((s) => s.id === e.building), d = this.town.def(e.building);
+      if (sp && d) this.celebrate({ id: e.building, spot: { box: sp.box }, done: `${d.name} yeniden açıldı!` });
+    });
   }
 
   get meta() { return this.w.game?.meta ?? null; }
   /** Whether a corner of the square is repaired (no meta: the square is shown whole, as before). */
-  fixed(id) { const m = this.meta; return !m || !!m.projects[id]?.done; }
+  fixed(id) { if (BUILDINGS.includes(id)) return this.town.isOpen(id); const m = this.meta; return !m || !!m.projects[id]?.done; }
   /** The unfinished project whose plate shows on the square: the first one in the list. */
-  nextProject() { const m = this.meta; return m ? PROJECTS.find((p) => !m.projects[p.id]?.done) ?? null : null; }
+  nextProject() { const m = this.meta; return m && this.town.isOpen('market') ? PROJECTS.find((p) => !m.projects[p.id]?.done) ?? null : null; }   // the repairs start once the Market is open (the first minutes are about the Market)
   /** How strongly a ruin is drawn: full when nothing was given, lighter as donations come in, gone when repaired. */
   ruinTarget(id) {
+    if (BUILDINGS.includes(id)) return this.town.isOpen(id) ? 0 : 1;
     const m = this.meta; if (!m) return 0;
     const s = m.project(id); if (s.done) return 0;
     return 1 - 0.4 * (s.frac ?? 0);
@@ -179,6 +186,8 @@ export class TownScene {
   plateFor(id) {
     if (this.town.isOpen(id)) return null;
     const n = this.town.need(this.town.unlocks[id]);
+    if (n.missingAfter) return { text: `Önce ${this.town.def(n.missingAfter)?.name ?? ''}`, tone: 'locked' };
+    if (n.missingServed) return { text: `${n.haveServed}/${n.served} müşteri`, tone: 'locked' };
     if (this.town.status(id) === 'available') return { text: n.missingGold ? `${n.gold.toLocaleString('tr-TR')} altın` : 'Açılabilir', tone: n.missingGold ? 'locked' : 'ready' };
     return { text: `Seviye ${n.minLevel}`, tone: 'locked' };
   }
