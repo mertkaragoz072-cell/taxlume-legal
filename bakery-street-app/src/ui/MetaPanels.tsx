@@ -400,9 +400,12 @@ export function GazettePanel() {
           <Text allowFontScaling={false} style={{ color: INK, fontFamily: SERIF, fontWeight: "700", fontSize: t(4.6), textAlign: "center" }}>Kasabadan Sesler</Text>
           <Text allowFontScaling={false} style={{ color: INK_SOFT, fontFamily: SERIF, fontStyle: "italic", fontSize: t(2.9), textAlign: "center", marginBottom: k * 2 }}>{`${met.length}/${album?.looks.length ?? 0} sakinle tanıştın`}</Text>
           {met.length ? met.map((look: string, i: number) => { const v = tl.talk(look, i); return (
-            <View key={look} style={{ marginBottom: k * 3, paddingLeft: k * 3, borderLeftWidth: 2, borderLeftColor: RULE }}>
+            <View key={look} style={{ flexDirection: "row", gap: k * 2.4, marginBottom: k * 3, alignItems: "flex-start" }}>
+              <Image source={icon(`face-${look}`)} style={{ width: k * 13, height: k * 13, resizeMode: "contain" }} />
+              <View style={{ flex: 1, paddingLeft: k * 2.4, borderLeftWidth: 2, borderLeftColor: RULE }}>
               <Text allowFontScaling={false} style={{ color: INK, fontFamily: SERIF, fontStyle: "italic", fontSize: t(3.5), lineHeight: t(4.9) }}>{`“${v.text}”`}</Text>
               <Text allowFontScaling={false} style={{ color: INK_SOFT, fontFamily: SERIF, fontWeight: "700", fontSize: t(3), marginTop: k * 0.6 }}>{`— ${v.name}, ${v.role.toLocaleLowerCase("tr-TR")}`}</Text>
+              </View>
             </View>
           ); }) : <Text allowFontScaling={false} style={{ color: INK_SOFT, fontFamily: SERIF, fontStyle: "italic", fontSize: t(3.4), textAlign: "center" }}>Kafene gelen her müşteri bu kasabanın bir sakini. Tanıştıkça sözleri bu sayfaya yazılacak.</Text>}
         </ScrollView>
