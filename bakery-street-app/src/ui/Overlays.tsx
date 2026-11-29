@@ -11,6 +11,7 @@ import { useRefresh, useWorld } from "../runtime/context";
 import { Bar, Btn, Card, Chip, Meta, Pips, Sheet, Title } from "./kit";
 import { EmojiIcon, GameIcon, Rich } from "./icons";
 import { C, FONT, fmt, fs, useU, TYPE } from "./theme";
+import { CalendarCard, HintBar, ProjectsSection, SeasonCard, StoryCard, metaClaimable } from "./MetaPanels";
 import { BranchCard, CollectAll, DeliveryCard, LuckCard, PopularityCard, DishCard, SpecialOrderCard, ThemeCard, WeekendCard } from "./LifePanels";
 import { askPermission } from "../runtime/notify";
 
@@ -82,13 +83,14 @@ export function QuestPanel() {
   const list = (quests.list() as any[]).slice().sort((a, b) => rank(a) - rank(b));
   const done = list.filter((s) => s.claimed).length;
   const life = world.life, theme = life?.weekTheme(), del = life?.deliveryState();
-  const badgeToday = [life?.luckReady(), life?.special()?.ready, theme?.complete && !theme.claimed, del?.state === "back"].filter(Boolean).length;
+  const badgeToday = [life?.luckReady(), life?.special()?.ready, theme?.complete && !theme.claimed, del?.state === "back"].filter(Boolean).length + metaClaimable(world.meta);
   const badgeGoals = (goals.claimable() as any[]).length;
   const badgeQuests = quests.claimable().length;
   const rewardText = (r: any) => [r.gold ? `💰 ${fmt(r.gold)}` : "", ...Object.entries(r.ingredients ?? {}).map(([id, n]) => `${game.ingredientsDef[id].icon} ${game.ingredientsDef[id].name} ×${n}`)].filter(Boolean).join(" · ");
   return (
     <Sheet title="Görevler" full onClose={() => act.openOverlay(null)} header={
       <View style={{ paddingHorizontal: u * 1.6, gap: u * 1.1, paddingBottom: u * 0.4 }}>
+        <HintBar />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: u * 0.6 }}>
           <InfoPill text={rainy ? "🌧 Yağmurlu" : "☀ Hava açık"} />
           <InfoPill text={`★ ${rating.stars.toFixed(1).replace(".", ",")}`} />
@@ -112,6 +114,8 @@ export function QuestPanel() {
     }>
       <CollectAll />
       {tab === "today" ? <>
+      <StoryCard />
+      <CalendarCard />
       <PopularityCard />
       <LuckCard />
       <DishCard />
@@ -119,6 +123,7 @@ export function QuestPanel() {
       <SpecialOrderCard />
       <DeliveryCard />
       <WeekendCard />
+      <SeasonCard />
       </> : null}
       {tab === "goals" ? <>
       <Section title="Bugünün hedefleri" note={`${todays.filter((g) => g.claimed).length}/${todays.length} alındı`} />
@@ -260,6 +265,7 @@ export function TownPanel({ onVisit }: { onVisit: (scene: any) => void }) {
           </Card>
         );
       })}
+      <ProjectsSection />
     </Sheet>
   );
 }

@@ -6,6 +6,7 @@ import { Pressable, Share, Text, View } from "react-native";
 import { useRefresh, useWorld } from "../runtime/context";
 import { Bar, Btn, Card, Meta, Sheet, Title } from "./kit";
 import { EmojiIcon } from "./icons";
+import { collectMeta, metaClaimable } from "./MetaPanels";
 import { C, FONT, fmt, fs, TYPE, useU } from "./theme";
 
 const hm = (ms: number) => { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)} sa ${m % 60} dk` : `${m} dk`; };
@@ -148,11 +149,12 @@ export function WeekendCard() {
 /** One button that collects every finished quest, daily / weekly goal, theme and achievement. */
 export function CollectAll() {
   const { world, act } = useWorld();
-  const { quests, goals, life, achievements } = world;
-  const n = quests.claimable().length + goals.claimable().length + (life?.weekTheme()?.complete && !life.weekTheme().claimed ? 1 : 0) + (achievements?.claimable().length ?? 0);
+  const { quests, goals, life, achievements, meta } = world;
+  const n = metaClaimable(meta) + quests.claimable().length + goals.claimable().length + (life?.weekTheme()?.complete && !life.weekTheme().claimed ? 1 : 0) + (achievements?.claimable().length ?? 0);
   if (n < 2) return null;
   return <Btn label={`🎁 Hazır ödüllerin hepsini al (${n})`} onPress={() => {
-    let gold = 0, gems = 0;
+    const m = collectMeta(meta);
+    let gold = m.gold, gems = m.gems;
     for (const q of quests.claimable()) { const r = quests.claim(q.def.id); if (r.ok) gold += r.reward?.gold ?? 0; }
     for (const g of goals.claimable()) { const r = g.id.startsWith("w") ? goals.claimWeekly() : goals.claim(g.id); if (r.ok) gold += r.gold ?? 0; }
     const t = life?.weekTheme(); if (t?.complete && !t.claimed) { const r = life.claimTheme(); if (r.ok) gold += r.gold; }
@@ -175,7 +177,7 @@ export function BranchCard() {
         : <Btn label="Yeni Şube Aç" onPress={() => setAsk(true)} />}>
       <Title name="Yeni Şube" note={branch.count ? `${branch.count} şube · satışlar +%${branch.count * share}` : undefined} />
       <Meta text={ask ? "Emin misin? Altın, stok, makineler, geliştirmeler, tarifler, kasaba, araştırma ve seviye baştan başlar. Eski kayıt yedeklenir." : `Kafeni büyüttün! Yeni bir şubede baştan başla: her şube bütün satışlara kalıcı +%${share} katar (en çok ${branch.cfg.max} şube).`} />
-      <Meta tone="muted" text="Korunanlar: dekorasyon (seviyeleriyle), müşteri dostlukları ve hikâyeleri, mektuplar, anı defteri, başarımlar, elmaslar ve kafenin adı." />
+      <Meta tone="muted" text="Korunanlar: dekorasyon (seviyeleriyle), müşteri dostlukları ve hikâyeleri, mektuplar, anı defteri, başarımlar, elmaslar ve elmas ayrıcalıkları, kafenin hikâyesi, kasaba projeleri, personel tecrübesi, tarif ustalığı, takvim, rozetler ve kafenin adı." />
       {miss.length ? <Meta tone="bad" text={`Gerekli: ${miss.join(" · ")}`} /> : null}
     </Card>
   );
@@ -232,6 +234,12 @@ const HELP: [string, string, string][] = [
   ["🛍", "Mağaza", "Ekipman, dekorasyon, tarif ve genişleme al. Dekorasyonu 5 seviyeye kadar yükselt; kafe daha çekici olur, daha çok müşteri gelir."],
   ["🗺", "Keşif ve Kasaba", "Keşfe kedi gönder, dönünce ödülünü al. Kasaba'da binaları aç; meydandaki kedileri sevmeyi unutma."],
   ["🏡", "Yeni şube", "Son aşamaya ve en üst seviyeye ulaşınca yeni bir şube açıp baştan başlayabilirsin; her şube satışlara kalıcı bonus katar."],
+  ["📖", "Kafenin Hikâyesi", "Görevler › Bugün'ün en üstünde kafenin hikâyesi var: 12 bölüm, her bölümde 3 hedef. Bölüm bitince altın, elmas ve kasaba gazetesinden bir haber gelir."],
+  ["📅", "Giriş Takvimi", "Oynadığın her gün takvime bir işaret koy. 7., 14., 21. ve 30. günlerde elmaslı büyük ödüller var; gün kaçırırsan ilerlemen kaybolmaz."],
+  ["💎", "Elmas Dükkânı", "Menü › Elmas Dükkânı: elmaslarınla kalıcı ayrıcalıklar (uzun sıra, sabırlı müşteri, ünlü menü, büyük kasa) ya da yardımcılar (ekstra sürpriz kutusu, eleştirmen daveti, hızlı fırın) al."],
+  ["⭐", "Ustalık ve Personel", "Bir ürünü ne kadar çok yaparsan o kadar ustalaşırsın: her yıldız o ürünün satışına kalıcı +%3 katar. Garson kedi satışla hızlanır, fırıncı kedi tecrübeyle bazen bir tane fazla yapar."],
+  ["⛲", "Kasaba Projeleri", "Kasaba panelinin altında: vitrindeki ürünlerden ve altından bağış yap. Biten proje kafene kalıcı bonus verir."],
+  ["🍂", "Mevsimler", "Her mevsimin kendi ürünleri var: daha sık istenir ve %10 daha çok kazandırır. Yeterince satarsan mevsim rozetini kazanırsın. Seviye sınırı 50: 30'dan sonra her 5 seviyede elmas gelir."],
 ];
 
 /** "Nasıl Oynanır": every system in one short paragraph. */

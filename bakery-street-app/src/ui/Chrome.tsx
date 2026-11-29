@@ -74,7 +74,7 @@ function MenuPop({ u, top, children }: { u: number; top: number; children: React
 }
 
 /** Portrait top bar: cat-ear level badge, gold and XP counters, and a menu button (Görevler / Günlük Ödül / Ayarlar open from it). */
-export function Hud({ onOpen, badges }: { onOpen: (id: "quests" | "daily" | "album" | "stats" | "photo" | "settings" | "letters" | "achievements" | "memories" | "help") => void; badges: { quests: boolean; daily: boolean; letters?: boolean; achievements?: boolean; album?: boolean } }) {
+export function Hud({ onOpen, badges }: { onOpen: (id: "quests" | "daily" | "album" | "stats" | "photo" | "settings" | "letters" | "achievements" | "memories" | "help" | "gems" | "mastery") => void; badges: { quests: boolean; daily: boolean; letters?: boolean; achievements?: boolean; album?: boolean } }) {
   const { world, act } = useWorld();
   const { game, progression } = world, u = useU();
   useRefresh();
@@ -106,7 +106,7 @@ export function Hud({ onOpen, badges }: { onOpen: (id: "quests" | "daily" | "alb
     lastLevel.current = progression.level;
   }, [progression.level, progression.xp, progression.isMax, xpAnim, badgePop]);   // eslint-disable-line react-hooks/exhaustive-deps
   const bh = u * 11, bw = bh * (192 / 170), mh = Math.max(44, u * 11.4);
-  const entry = (id: "quests" | "daily" | "album" | "stats" | "photo" | "settings" | "letters" | "achievements" | "memories" | "help", icon: string, label: string, badge: boolean) => (
+  const entry = (id: "quests" | "daily" | "album" | "stats" | "photo" | "settings" | "letters" | "achievements" | "memories" | "help" | "gems" | "mastery", icon: string, label: string, badge: boolean) => (
     <Pressable key={id} onPress={() => { act.sfx("tap"); setMenu(false); onOpen(id); }} accessibilityLabel={label} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: u * 1.6, height: Math.max(44, u * 9.6), paddingHorizontal: u * 1.8, borderRadius: u * 2, backgroundColor: pressed ? C.vanilla : C.paper })}>
       {icon.startsWith("emoji:") ? <EmojiIcon emoji={icon.slice(6)} size={u * 6.4} /> : <GameIcon id={icon} size={u * 6.4} />}
       <Text allowFontScaling={false} style={{ flex: 1, color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.heading) }} numberOfLines={1}>{label}</Text>
@@ -151,6 +151,8 @@ export function Hud({ onOpen, badges }: { onOpen: (id: "quests" | "daily" | "alb
           {entry("letters", "emoji:💌", "Mektuplar", !!badges.letters)}
           {entry("achievements", "emoji:🏅", "Başarımlar", !!badges.achievements)}
           {entry("album", "q-explorer", "Müşteri Albümü", !!badges.album)}
+          {entry("gems", "emoji:💎", `Elmas Dükkânı · ${fmt(game.player.gems ?? 0)}`, false)}
+          {entry("mastery", "emoji:⭐", "Ustalık ve Personel", false)}
           {entry("memories", "emoji:📔", "Anı Defteri", false)}
           {entry("stats", "xp", "İstatistikler", false)}
           {entry("photo", "gift", "Fotoğraf Modu", false)}

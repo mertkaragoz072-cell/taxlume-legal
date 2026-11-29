@@ -22,6 +22,7 @@ import { CafePanel } from "./src/ui/CafePanel";
 import { Present } from "./src/ui/kit";
 import { MOTION } from "./src/ui/motion";
 import { PanelBoundary, StageCard, saleNotes } from "./src/ui/Celebration";
+import { GemShopPanel, MasteryPanel } from "./src/ui/MetaPanels";
 import { AchievementsPanel, HelpPanel, LettersPanel, MemoriesPanel, summaryLines } from "./src/ui/LifePanels";
 import { KitchenPanel } from "./src/ui/KitchenPanel";
 import { askPermission, clearReminders, scheduleReminders } from "./src/runtime/notify";
@@ -105,7 +106,7 @@ function App() {
   );
 }
 
-type Overlay = "quests" | "daily" | "album" | "stats" | "photo" | "settings" | "town" | "shop" | "letters" | "achievements" | "memories" | "help" | "kitchen";
+type Overlay = "quests" | "daily" | "album" | "stats" | "photo" | "settings" | "town" | "shop" | "letters" | "achievements" | "memories" | "help" | "kitchen" | "gems" | "mastery";
 
 function Shell({ world, storage, problems }: { world: World; storage: NativeStorage; problems: string[] }) {
   TEXT.k = world.settings.values.bigText ? 1.15 : 1;                     // Ayarlar › Büyük yazı
@@ -216,6 +217,9 @@ function Shell({ world, storage, problems }: { world: World; storage: NativeStor
       else showToast(`Popülerlik biraz düştü: ${title.name}. Müşterileri bekletmemeye çalış.`, 2600);
     }));
     offs.push(game.on("secret", ({ def }: any) => setCelebrate((prev) => prev ?? { icon: def.icon, title: `Gizli tarif: ${def.name}!`, lines: ["Kendi karışımınla yeni bir tarif buldun.", "Artık müşteriler de bunu isteyebilir."] })));
+    offs.push(game.on("chapter", (e: any) => { setCelebrate((prev) => prev ?? { icon: "📖", title: `Bölüm ${e.chapter.id} bitti!`, lines: [e.chapter.title, e.chapter.letter, `Ödül: +${fmt(e.chapter.gold)} altın · +${e.chapter.gems} 💎`] }); feedback.sfx("claim"); feedback.buzz([40, 40, 80]); rewardCoins(); }));
+    offs.push(game.on("project", (e: any) => { setCelebrate((prev) => prev ?? { icon: e.def.icon, title: `${e.def.name} tamamlandı!`, lines: [e.def.desc, `Kalıcı bonus: ${e.def.bonusText}`] }); feedback.sfx("claim"); feedback.buzz([40, 40, 80]); }));
+    offs.push(game.on("staffLevel", (e: any) => { showToast(`${e.who === "waiter" ? "🐱 Garson Kedi" : "👩‍🍳 Fırıncı Kedi"} ${e.level}. seviyeye yükseldi!`, 2600); }));
     offs.push(game.on("critic", (e: any) => { setCelebrate((prev) => prev ?? { icon: "🎩", title: "Gizemli eleştirmendi!", lines: [e.fast ? "Hızlı ve sıcak servisine bayıldı." : "Lezzetini çok beğendi.", `Ödül: +${fmt(e.gold)} altın${e.gems ? ` · +${e.gems} 💎` : ""}`, "Yorumu Mektuplar'da."] }); feedback.sfx("claim"); feedback.buzz([40, 40, 80]); rewardCoins(); }));
     offs.push(game.on("album", (e: any) => { if (e.gold) rewardCoins(); }));
     offs.push(game.on("collection", (e: any) => { showToast(`🏅 Koleksiyon: ${e.group}${e.kind === "max" ? " (hepsi en üst seviyede)" : " tamamlandı"} · +${fmt(e.reward.gold)} altın`, 3400); feedback.sfx("claim"); feedback.buzz([40, 40, 80]); }));
@@ -374,6 +378,8 @@ function Shell({ world, storage, problems }: { world: World; storage: NativeStor
           <Present show={overlay === "letters"}><PanelBoundary onFail={failPanel}><LettersPanel /></PanelBoundary></Present>
           <Present show={overlay === "achievements"}><PanelBoundary onFail={failPanel}><AchievementsPanel /></PanelBoundary></Present>
           <Present show={overlay === "memories"}><PanelBoundary onFail={failPanel}><MemoriesPanel /></PanelBoundary></Present>
+          <Present show={overlay === "gems"}><PanelBoundary onFail={failPanel}><GemShopPanel /></PanelBoundary></Present>
+          <Present show={overlay === "mastery"}><PanelBoundary onFail={failPanel}><MasteryPanel /></PanelBoundary></Present>
           <Present show={overlay === "help"}><PanelBoundary onFail={failPanel}><HelpPanel /></PanelBoundary></Present>
           <Present show={overlay === "kitchen"}><PanelBoundary onFail={failPanel}><KitchenPanel onRecipes={() => { setOverlay(null); setPanel({ id: "counter", side: "right" }); }} /></PanelBoundary></Present>
           <Present show={overlay === "stats"}><PanelBoundary onFail={failPanel}><StatsPanel /></PanelBoundary></Present>

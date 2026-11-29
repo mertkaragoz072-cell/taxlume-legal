@@ -1,0 +1,211 @@
+// Long-term play on screen: the "what next?" hint, the café's story, the 30-day calendar, the season, the gem shop, recipe mastery and
+// staff, and the town projects. The rules live in game/meta.js; these only show state and forward taps.
+import React from "react";
+import { Text, View } from "react-native";
+import { useRefresh, useWorld } from "../runtime/context";
+import { Bar, Btn, Card, Meta, Sheet, Title } from "./kit";
+import { EmojiIcon } from "./icons";
+import { C, FONT, fmt, fs, TYPE, useU } from "./theme";
+import { CALENDAR, GEM_SHOP, MASTERY, PROJECTS, SEASON_CFG, STAFF } from "../game/meta.js";
+
+/** One line on top of Görevler: the single most useful next step. */
+export function HintBar() {
+  const { world } = useWorld();
+  const u = useU();
+  const h = world.meta?.hint() as { icon: string; text: string } | null;
+  if (!h) return null;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1, paddingVertical: u * 0.9, paddingHorizontal: u * 1.4, borderRadius: u * 2, backgroundColor: "#FFF4D6", borderWidth: u * 0.3, borderColor: C.honey }}>
+      <EmojiIcon emoji={h.icon} size={u * 5} />
+      <View style={{ flex: 1 }}>
+        <Text allowFontScaling={false} style={{ color: C.honeyDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.tiny) }}>ŞİMDİ NE YAPSAM?</Text>
+        <Text allowFontScaling={false} numberOfLines={2} style={{ color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{h.text}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** The café's story: the chapter being played, its three goals and the reward. */
+export function StoryCard() {
+  const { world, act } = useWorld();
+  const { meta } = world, u = useU();
+  if (!meta) return null;
+  const s = meta.story() as any;
+  if (s.done) return (
+    <Card tone="locked" left={<EmojiIcon emoji="📖" size={u * 7} />}><Title name="Kafenin Hikâyesi" note={`${s.total}/${s.total}`} /><Meta text="Bütün bölümleri bitirdin. Kafen artık bir efsane!" /></Card>
+  );
+  const c = s.chapter;
+  return (
+    <Card tone={s.complete ? "ready" : undefined} left={<EmojiIcon emoji="📖" size={u * 7} />}
+      right={s.complete ? <Btn label="Bölümü Bitir" onPress={() => { const r = meta.claimChapter(); if (r.ok) { act.sfx("claim"); act.toast(`📖 Bölüm ${c.id} bitti: +${fmt(r.gold)} altın · +${r.gems} 💎 · Mektuplar'da bir haber var`, 3200); } else act.warn(r.message); }} /> : undefined}>
+      <Title name={`Bölüm ${c.id}: ${c.title}`} note={`${c.id}/${s.total}`} />
+      {s.goals.map((g: any) => (
+        <View key={g.text} style={{ gap: u * 0.3 }}>
+          <Meta tone={g.ok ? "ok" : undefined} text={`${g.ok ? "✓" : "•"} ${g.text}`} />
+          {g.ok ? null : <Bar value={g.have / g.target} color={C.honey} text={`${fmt(g.have)}/${fmt(g.target)}`} />}
+        </View>
+      ))}
+      <Meta tone="reward" text={`Ödül: 💰 ${fmt(c.gold)} · 💎 ${c.gems}`} />
+    </Card>
+  );
+}
+
+/** The 30-day calendar: a mark for every day you play; days 7, 14, 21 and 30 are the big ones. */
+export function CalendarCard() {
+  const { world, act } = useWorld();
+  const { meta } = world, u = useU();
+  if (!meta) return null;
+  const ready = meta.calendarReady() as boolean, day = meta.calendar.day as number;
+  const next = day >= CALENDAR.days ? 1 : day + 1, shown = ready && day >= CALENDAR.days ? 0 : day;
+  const r = meta.calendarReward(next) as any;
+  const cell = (u * 72) / 10 - u * 0.5;
+  return (
+    <Card tone={ready ? "ready" : undefined} left={<EmojiIcon emoji="📅" size={u * 7} />}
+      right={ready ? <Btn label="İşaretle" sub={`${next}. gün`} onPress={() => { const x = meta.claimCalendar(); if (x.ok) { act.sfx("claim"); act.toast(`📅 ${x.day}. gün: +${fmt(x.gold)} altın${x.gems ? ` · +${x.gems} 💎` : ""}`, 2600); } else act.warn(x.message); }} /> : undefined}>
+      <Title name="Giriş Takvimi" note={`${shown}/${CALENDAR.days}`} />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: u * 0.5 }}>
+        {Array.from({ length: CALENDAR.days }, (_, i) => {
+          const d = i + 1, done = d <= shown, big = !!(CALENDAR.big as any)[d], today = ready && d === next;
+          return (
+            <View key={d} style={{ width: cell, height: cell, borderRadius: u * 1, alignItems: "center", justifyContent: "center", backgroundColor: done ? C.green : big ? "#FFE3A3" : C.cream, borderWidth: u * (today ? 0.45 : 0.2), borderColor: today ? C.terracotta : big ? C.honey : "rgba(201,154,97,.45)" }}>
+              <Text allowFontScaling={false} style={{ color: done ? "#FFF" : C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, big && !done ? TYPE.small : TYPE.tiny) }}>{done ? "✓" : big ? "💎" : d}</Text>
+            </View>
+          );
+        })}
+      </View>
+      <Meta tone="reward" text={ready ? `Bugün: ${r.gold ? `💰 ${fmt(r.gold)}` : ""}${r.gems ? ` · 💎 ${r.gems}` : ""}` : "Bugünün işaretini aldın. Yarın yine gel!"} />
+    </Card>
+  );
+}
+
+/** The season: its products are ordered more and pay more; selling enough of them wins the season's badge. */
+export function SeasonCard() {
+  const { world, act } = useWorld();
+  const { meta, game } = world, u = useU();
+  if (!meta) return null;
+  const s = meta.seasonState() as any;
+  const names = s.products.filter((id: string) => game.isUnlocked(id)).map((id: string) => `${game.productsDef[id].icon} ${game.productsDef[id].name}`).join(", ") || "henüz açılmadı";
+  return (
+    <Card tone={s.won ? "locked" : s.complete ? "ready" : undefined} left={<EmojiIcon emoji={s.icon} size={u * 7} />}
+      right={s.won ? <Btn small label="✓ Rozet" disabled /> : s.complete ? <Btn label="Rozeti Al" onPress={() => { const r = meta.claimSeason(); if (r.ok) { act.sfx("claim"); act.toast(`${s.icon} ${s.name} rozeti: +${fmt(r.gold)} altın · +${r.gems} 💎`, 3000); } else act.warn(r.message); }} /> : undefined}>
+      <Title name={s.name} note="Mevsim" />
+      <Meta text={`Mevsim ürünleri daha sık istenir ve +%${Math.round(SEASON_CFG.share * 100)} kazandırır: ${names}.`} />
+      <Bar value={s.progress / s.target} color={s.complete ? C.green : C.honey} text={`${fmt(s.progress)}/${fmt(s.target)} mevsim ürünü`} />
+      <Meta tone="reward" text={s.won ? "Bu mevsimin rozeti senin. Yeni mevsimde yeni rozet!" : `Rozet ödülü: 💰 ${fmt(SEASON_CFG.gold)} · 💎 ${SEASON_CFG.gems}`} />
+    </Card>
+  );
+}
+
+/** Gem shop: lasting perks and handy one-off helps, paid with the gems the game gives. */
+export function GemShopPanel() {
+  const { world, act } = useWorld();
+  const { meta, game } = world, u = useU();
+  useRefresh();
+  if (!meta) return null;
+  const gems = game.player.gems ?? 0;
+  const item = (d: any) => {
+    const owned = d.kind === "perk" && meta.has(d.id), lack = gems < d.gems;
+    return (
+      <Card key={d.id} tone={owned ? "open" : undefined} left={<EmojiIcon emoji={d.icon} size={u * 7} />}
+        right={owned ? <Btn small label="✓ Senin" disabled /> : <Btn variant={lack ? "lack" : "alt"} label="Al" sub={`💎 ${d.gems}`} onPress={() => { const r = meta.buy(d.id); if (r.ok) { act.sfx("claim"); act.buzz([30, 40, 30]); act.toast(`${d.icon} ${d.name}${d.kind === "perk" ? " artık senin!" : " kullanıldı!"}`, 2600); } else act.warn(r.message); }} />}>
+        <Title name={d.name} note={d.kind === "perk" ? "Kalıcı" : "Tek kullanım"} />
+        <Meta text={d.desc} />
+      </Card>
+    );
+  };
+  return (
+    <Sheet title="💎 Elmas Dükkânı" hint={`${fmt(gems)} elmasın var · Elmaslar başarımlardan, keşiflerden, eleştirmenden, takvimden, hikâyeden ve mevsim rozetlerinden gelir`} onClose={() => act.openOverlay(null)}>
+      <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body) }}>Kalıcı ayrıcalıklar</Text>
+      {GEM_SHOP.filter((d) => d.kind === "perk").map(item)}
+      <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body), marginTop: u }}>Yardımcılar</Text>
+      {GEM_SHOP.filter((d) => d.kind === "use").map(item)}
+    </Sheet>
+  );
+}
+
+const Stars = ({ n, u }: { n: number; u: number }) => (
+  <Text allowFontScaling={false} style={{ color: C.honey, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body), letterSpacing: u * 0.2 }}>{"★".repeat(n)}<Text style={{ color: "rgba(201,154,97,.4)" }}>{"★".repeat(MASTERY.stars.length - n)}</Text></Text>
+);
+
+/** Recipe mastery and the staff: every star is a lasting extra on that product; the waiter and the baker grow with work. */
+export function MasteryPanel() {
+  const { world, act } = useWorld();
+  const { meta, game } = world, u = useU();
+  useRefresh();
+  if (!meta) return null;
+  const ids = (Object.keys(game.productsDef) as string[]).filter((id) => game.isUnlocked(id)).sort((a, b) => meta.stars(b) - meta.stars(a) || meta.made(b) - meta.made(a));
+  const staff = (who: "waiter" | "chef", icon: string, name: string, perk: string) => {
+    const lv = meta.staffLevel(who), next = meta.staffNext(who);
+    return (
+      <Card key={who} left={<EmojiIcon emoji={icon} size={u * 7} />}>
+        <Title name={name} note={`Seviye ${lv}/${STAFF.xp.length + 1}`} />
+        <Meta text={perk} />
+        {next ? <Bar value={next.have / next.need} color={C.honey} text={`${fmt(next.have)}/${fmt(next.need)} tecrübe`} /> : <Meta tone="ok" text="En yüksek seviyede!" />}
+      </Card>
+    );
+  };
+  return (
+    <Sheet title="⭐ Ustalık" hint="Bir ürünü ne kadar çok yaparsan o kadar ustalaşırsın: her yıldız o ürünün satışına kalıcı bonus katar" onClose={() => act.openOverlay(null)}>
+      <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body) }}>Personel</Text>
+      {staff("waiter", "🐱", "Garson Kedi", `Her satışta tecrübe kazanır. Şu an %${Math.round((meta.waiterSpeed() - 1) * 100)} daha hızlı yürüyor.`)}
+      {staff("chef", "👩‍🍳", "Fırıncı Kedi", `Makinelerde pişen her üründe tecrübe kazanır. %${(meta.chefExtraChance() * 100).toFixed(1).replace(".", ",")} ihtimalle bir tane fazla yapar.`)}
+      <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body), marginTop: u }}>Tarif ustalığı</Text>
+      {ids.map((id) => {
+        const d = game.productsDef[id], st = meta.stars(id), next = meta.nextStar(id);
+        return (
+          <Card key={id} left={<EmojiIcon emoji={d.icon} size={u * 6.4} />}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: u }}>
+              <Text allowFontScaling={false} numberOfLines={1} style={{ flex: 1, color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body) }}>{d.name}</Text>
+              <Stars n={st} u={u} />
+            </View>
+            {next ? <Bar value={next.have / next.need} color={C.honey} text={`${fmt(next.have)}/${fmt(next.need)} yapıldı`} /> : <Meta tone="ok" text={`Usta! ${fmt(meta.made(id))} yapıldı`} />}
+            <Meta tone="reward" text={st ? `Satış bonusu: +%${Math.round(st * MASTERY.share * 100)}` : `İlk yıldız: satışa +%${Math.round(MASTERY.share * 100)}`} />
+          </Card>
+        );
+      })}
+    </Sheet>
+  );
+}
+
+/** Town projects (in the Kasaba panel): give products and gold over time; a finished project helps the café for good. */
+export function ProjectsSection() {
+  const { world, act } = useWorld();
+  const { meta, game } = world, u = useU();
+  if (!meta) return null;
+  return (
+    <>
+      <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body), marginTop: u }}>{`Kasaba projeleri · ${meta.projectsDone()}/${PROJECTS.length}`}</Text>
+      <Meta tone="muted" text="Vitrindeki ürünlerden ve altından bağış yap (kasada 300 altın kalır). Bitince kafen kalıcı bonus kazanır." />
+      {PROJECTS.map((p) => {
+        const s = meta.project(p.id) as any;
+        return (
+          <Card key={p.id} tone={s.done ? "open" : undefined} left={<EmojiIcon emoji={p.icon} size={u * 7} />}
+            right={s.done ? <Btn small label="✓ Bitti" disabled /> : <Btn label="Bağış Yap" onPress={() => { const r = meta.donate(p.id); if (r.ok) { act.sfx(r.done ? "claim" : "tap"); act.toast(r.done ? `${p.icon} ${p.name} tamamlandı! ${p.bonusText}` : `${p.icon} Bağış yapıldı, teşekkürler!`, r.done ? 3400 : 1800); } else act.warn(r.message, 3000); }} />}>
+            <Title name={p.name} note={s.done ? "Tamamlandı" : `%${Math.round(s.frac * 100)}`} />
+            <Meta text={p.desc} />
+            {s.done ? null : s.parts.map((x: any) => {
+              const label = x.k === "gold" ? "💰 Altın" : `${game.productsDef[x.k]?.icon ?? ""} ${game.productsDef[x.k]?.name ?? x.k}`;
+              return <Bar key={x.k} value={x.have / x.need} color={x.have >= x.need ? C.green : C.honey} text={`${label} ${fmt(x.have)}/${fmt(x.need)}`} />;
+            })}
+            <Meta tone="reward" text={`Bonus: ${p.bonusText}`} />
+          </Card>
+        );
+      })}
+    </>
+  );
+}
+
+/** Small claim buttons the "collect all" button also takes: the chapter, the calendar mark, the season badge. Returns { gold, gems, n }. */
+export function collectMeta(meta: any) {
+  let gold = 0, gems = 0, n = 0;
+  if (!meta) return { gold, gems, n };
+  if (meta.calendarReady()) { const r = meta.claimCalendar(); if (r.ok) { gold += r.gold; gems += r.gems; n++; } }
+  const st = meta.story(); if (!st.done && st.complete) { const r = meta.claimChapter(); if (r.ok) { gold += r.gold; gems += r.gems; n++; } }
+  if (meta.seasonState().complete && !meta.seasonState().won) { const r = meta.claimSeason(); if (r.ok) { gold += r.gold; gems += r.gems; n++; } }
+  return { gold, gems, n };
+}
+export function metaClaimable(meta: any) {
+  if (!meta) return 0;
+  const st = meta.story(), se = meta.seasonState();
+  return (meta.calendarReady() ? 1 : 0) + (!st.done && st.complete ? 1 : 0) + (se.complete && !se.won ? 1 : 0);
+}
