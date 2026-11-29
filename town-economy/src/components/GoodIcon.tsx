@@ -1,5 +1,5 @@
 import React from "react";
-import { Image } from "react-native";
+import { Image, ImageSourcePropType } from "react-native";
 import { Text } from "./AppText";
 import { GOOD_IMAGES } from "../economy/goodImages";
 import { GoodId } from "../economy/types";
@@ -19,10 +19,13 @@ interface Props {
    * picture would spoil what's behind the lock the same way spelling out
    * its name would. */
   locked?: boolean;
+  /** A picture to use instead of the goods lookup (investment assets: their ids
+   * can clash with a good's, e.g. grain). */
+  source?: ImageSourcePropType;
 }
 
-export function GoodIcon({ id, fallback, size, style, locked }: Props) {
-  const source = locked ? undefined : GOOD_IMAGES[id as GoodId];
+export function GoodIcon({ id, fallback, size, style, locked, source: given }: Props) {
+  const source = locked ? undefined : (given ?? GOOD_IMAGES[id as GoodId]);
   if (source) {
     return (
       <Image

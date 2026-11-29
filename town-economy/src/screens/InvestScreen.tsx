@@ -4,6 +4,7 @@ import { Text } from "../components/AppText";
 import { useSoundEffects } from "../audio/useSoundEffects";
 import { useEconomyContext } from "../economy/EconomyContext";
 import { ASSETS, AssetId } from "../economy/assets";
+import { ASSET_IMAGES } from "../economy/assetImages";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { AssetChartPanel, PortfolioPanel } from "../components/InvestPanels";
 import { BeamTitle } from "../components/ImagePanels";
@@ -116,7 +117,7 @@ export function InvestScreen({ sounds }: Props) {
         {ASSETS.map((a) => (
           <GoodCard
             key={a.id}
-            good={a}
+            good={{ ...a, id: undefined, art: ASSET_IMAGES[a.id] }}
             state={state.assets[a.id]}
             selected={a.id === selectedId}
             onPress={() => setSelectedId(a.id)}
