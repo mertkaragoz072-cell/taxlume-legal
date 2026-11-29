@@ -1,14 +1,15 @@
 // Long-term play on screen: the "what next?" hint, the café's story, the 30-day calendar, the season, the gem shop, recipe mastery and
 // staff, and the town projects. The rules live in game/meta.js; these only show state and forward taps.
 import React from "react";
-import { Image, Text, View } from "react-native";
+import { Image, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ASSET_MODULES } from "../generated/assetModules";
 import { NINE, RESCUE_GIFT } from "../game/rescue.js";
 import { INGREDIENTS } from "../data/economy.js";
 import { useRefresh, useWorld } from "../runtime/context";
 import { Bar, Btn, Card, Meta, Sheet, Title } from "./kit";
 import { EmojiIcon } from "./icons";
-import { C, FONT, fmt, fs, TYPE, useU } from "./theme";
+import { C, FONT, fmt, fs, navHeight, TYPE, useU } from "./theme";
 import { CALENDAR, GEM_SHOP, MASTERY, PROJECTS, SEASON_CFG, STAFF } from "../game/meta.js";
 
 /** One line on top of Görevler: the single most useful next step. */
@@ -334,30 +335,81 @@ export function TownVitalityCard({ more }: { more?: boolean }) {
   );
 }
 
-/** Kasaba Gazetesi: today's edition, the town's state and what the townsfolk are saying. */
+/** Kasaba Gazetesi: today's edition printed on an old newspaper sheet — the town's state as the front-page story, the day's pieces with
+ *  their little engravings, and what the townsfolk are saying. Opens from the notice board on the square. */
+const NEWS_ART: Record<string, string> = { market: "news-market", bookshop: "news-bookshop", fountain: "news-fountain", cafe: "news-cafe", season: "news-season", townsfolk: "news-townsfolk", town: "news-fountain" };
+const SERIF = Platform.select({ ios: "Georgia", android: "serif", default: "Georgia, 'Times New Roman', serif" });
+const INK = "#4A2E1A", INK_SOFT = "#7A5536", RULE = "rgba(110,70,40,0.45)";
+const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const DAYS = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+const icon = (id: string) => ASSET_MODULES[`assets/icons/${id}.webp`];
+
+function Rule({ u, double }: { u: number; double?: boolean }) {
+  return <View style={{ marginVertical: u * 1.1, gap: u * 0.35 }}><View style={{ height: 1.5, backgroundColor: RULE }} />{double ? <View style={{ height: 1, backgroundColor: RULE }} /> : null}</View>;
+}
+
 export function GazettePanel() {
   const { world, act } = useWorld();
-  const tl = world.townLife, { album } = world, u = useU();
+  const tl = world.townLife, { album, game } = world, u = useU();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   useRefresh();
   if (!tl) return null;
-  const paper = tl.news(), met = (album?.looks ?? []).filter((l: string) => album.entry?.(l));
-  const [d, m, y] = [paper.date.slice(8, 10), paper.date.slice(5, 7), paper.date.slice(0, 4)];
+  const paper = tl.news(), st = tl.state(), met = (album?.looks ?? []).filter((l: string) => album.entry?.(l));
+  const day = new Date(game.clock());
+  const dateText = `${DAYS[day.getDay()]}, ${day.getDate()} ${MONTHS[day.getMonth()]} ${day.getFullYear()}`;
+  const top = insets.top + u * 2, bottom = navHeight(u) + u * 1.6, avail = height - top - bottom;
+  const pw = Math.min(width - u * 2, avail / 1.5, u * 130), ph = pw * 1.5, k = pw / 100;   // k: one hundredth of the paper's width
+  const close = () => act.openOverlay(null);
+  const [lead, ...rest] = paper.items;
+  const t = (size: number) => Math.max(11, size * k);
   return (
-    <Sheet title="📰 Kasaba Gazetesi" hint={`${d}.${m}.${y} · her gün yeni sayı`} onClose={() => act.openOverlay(null)}>
-      <TownVitalityCard />
-      {paper.items.slice(1).map((it: any, i: number) => (   // the lead story is the town's state, shown in the card above
-        <View key={i} style={{ padding: u * 1.4, gap: u * 0.5, borderRadius: u * 1.8, backgroundColor: i === 0 ? "#FFF4D6" : "#FFFBF2", borderWidth: u * 0.25, borderColor: "#E3C08E" }}>
-          <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, i === 0 ? TYPE.heading : TYPE.body) }}>{`${it.icon}  ${it.title}`}</Text>
-          <Text allowFontScaling={false} style={{ color: C.brownDark, fontFamily: FONT.regular, fontSize: fs(u, TYPE.body), lineHeight: fs(u, TYPE.body) * 1.35 }}>{it.text}</Text>
+    <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}>
+      <Pressable onPress={close} accessibilityLabel="Gazeteyi kapat" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(40,24,12,0.5)" }} />
+      <View style={{ position: "absolute", top: top + (avail - ph) / 2, left: (width - pw) / 2, width: pw, height: ph }}>
+        <Image source={icon("gazette-paper")} style={{ position: "absolute", width: pw, height: ph, resizeMode: "stretch" }} />
+        {/* the masthead, on the paper's ribbon */}
+        <View pointerEvents="none" style={{ position: "absolute", top: ph * 0.105, left: pw * 0.22, width: pw * 0.56, height: ph * 0.06, alignItems: "center", justifyContent: "center" }}>
+          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={{ color: INK, fontFamily: SERIF, fontWeight: "700", fontSize: t(6.4), letterSpacing: k * 0.2 }}>Kasaba Gazetesi</Text>
         </View>
-      ))}
-      <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body), marginTop: u }}>{`Kasaba sakinleri · ${met.length}/${album?.looks.length ?? 0}`}</Text>
-      {met.length ? met.map((look: string, i: number) => { const t = tl.talk(look, i); return (
-        <Card key={look} left={<EmojiIcon emoji="🐱" size={u * 6} />}>
-          <Title name={t.name} note={t.role} />
-          <Meta text={`“${t.text}”`} />
-        </Card>
-      ); }) : <Meta tone="muted" text="Kafene gelen her müşteri bu kasabanın bir sakini. Tanıştıkça burada onları da göreceksin." />}
-    </Sheet>
+        <Text allowFontScaling={false} numberOfLines={1} style={{ position: "absolute", top: ph * 0.228, left: pw * 0.08, right: pw * 0.08, textAlign: "center", color: INK_SOFT, fontFamily: SERIF, fontStyle: "italic", fontSize: t(3) }}>{`${dateText} · Her sabah meydanda`}</Text>
+        <ScrollView style={{ position: "absolute", top: ph * 0.262, bottom: ph * 0.115, left: pw * 0.075, right: pw * 0.075 }} contentContainerStyle={{ paddingBottom: u * 3 }} showsVerticalScrollIndicator={false}>
+          {/* front page: the town's state */}
+          <Text allowFontScaling={false} style={{ color: INK_SOFT, fontFamily: SERIF, fontSize: t(2.8), letterSpacing: k * 0.4, textAlign: "center" }}>MANŞET</Text>
+          <Text allowFontScaling={false} style={{ color: INK, fontFamily: SERIF, fontWeight: "700", fontSize: t(7), textAlign: "center", lineHeight: t(8) }}>{`${lead.title}${st.stars ? ` ${"★".repeat(Math.min(st.stars, 5))}` : ""}`}</Text>
+          <Text allowFontScaling={false} style={{ color: INK, fontFamily: SERIF, fontStyle: "italic", fontSize: t(3.7), lineHeight: t(5), textAlign: "center", marginTop: u * 0.6 }}>{lead.text}</Text>
+          <View style={{ marginTop: u * 1.2, height: k * 2.4, borderRadius: 99, borderWidth: 1.5, borderColor: INK_SOFT, overflow: "hidden" }}>
+            <View style={{ width: `${Math.round(st.frac * 100)}%`, height: "100%", backgroundColor: "rgba(122,85,54,0.55)" }} />
+          </View>
+          <Text allowFontScaling={false} style={{ color: INK_SOFT, fontFamily: SERIF, fontSize: t(2.9), textAlign: "center", marginTop: u * 0.5 }}>{st.next ? `Kasabanın bir sonraki hâli: ${st.next.name} · ${fmt(st.toNext)} puan` : `Bir sonraki yıldıza ${fmt(st.toNext)} puan`}</Text>
+          <Rule u={u} double />
+          {/* the day's pieces, each with its engraving */}
+          {rest.map((it: any, i: number) => (
+            <View key={i}>
+              <View style={{ flexDirection: i % 2 ? "row-reverse" : "row", gap: k * 3, alignItems: "flex-start" }}>
+                <Image source={icon(NEWS_ART[it.kind] ?? "news-cafe")} style={{ width: k * 22, height: k * 22, resizeMode: "contain", marginTop: k * 0.6 }} />
+                <View style={{ flex: 1 }}>
+                  <Text allowFontScaling={false} style={{ color: INK, fontFamily: SERIF, fontWeight: "700", fontSize: t(4.4), lineHeight: t(5.4) }}>{it.title}</Text>
+                  <Text allowFontScaling={false} style={{ color: INK, fontFamily: SERIF, fontSize: t(3.5), lineHeight: t(4.9), marginTop: k * 0.8 }}>{it.text}</Text>
+                </View>
+              </View>
+              <Rule u={u} />
+            </View>
+          ))}
+          {/* the townsfolk */}
+          <Text allowFontScaling={false} style={{ color: INK, fontFamily: SERIF, fontWeight: "700", fontSize: t(4.6), textAlign: "center" }}>Kasabadan Sesler</Text>
+          <Text allowFontScaling={false} style={{ color: INK_SOFT, fontFamily: SERIF, fontStyle: "italic", fontSize: t(2.9), textAlign: "center", marginBottom: k * 2 }}>{`${met.length}/${album?.looks.length ?? 0} sakinle tanıştın`}</Text>
+          {met.length ? met.map((look: string, i: number) => { const v = tl.talk(look, i); return (
+            <View key={look} style={{ marginBottom: k * 3, paddingLeft: k * 3, borderLeftWidth: 2, borderLeftColor: RULE }}>
+              <Text allowFontScaling={false} style={{ color: INK, fontFamily: SERIF, fontStyle: "italic", fontSize: t(3.5), lineHeight: t(4.9) }}>{`“${v.text}”`}</Text>
+              <Text allowFontScaling={false} style={{ color: INK_SOFT, fontFamily: SERIF, fontWeight: "700", fontSize: t(3), marginTop: k * 0.6 }}>{`— ${v.name}, ${v.role.toLocaleLowerCase("tr-TR")}`}</Text>
+            </View>
+          ); }) : <Text allowFontScaling={false} style={{ color: INK_SOFT, fontFamily: SERIF, fontStyle: "italic", fontSize: t(3.4), textAlign: "center" }}>Kafene gelen her müşteri bu kasabanın bir sakini. Tanıştıkça sözleri bu sayfaya yazılacak.</Text>}
+        </ScrollView>
+        <Pressable onPress={close} accessibilityLabel="Kapat" hitSlop={10} style={({ pressed }) => ({ position: "absolute", top: -k * 2, right: -k * 1, width: k * 10, height: k * 10, minWidth: 40, minHeight: 40, borderRadius: 99, backgroundColor: "#FFF4DE", borderWidth: 2.5, borderColor: "#8A5A36", alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+          <Text allowFontScaling={false} style={{ color: "#B0452E", fontFamily: FONT.bold, fontSize: t(4.6) }}>✕</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }

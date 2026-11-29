@@ -120,21 +120,21 @@ export class TownLife {
   /** Today's Kasaba Gazetesi: three short pieces chosen from what is happening (the same all day). */
   news() {
     const g = this.game, day = dateKey(g.clock()), seed = [...day].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-    const items = [], add = (icon, title, text) => items.push({ icon, title, text });
+    const items = [], add = (icon, title, text, kind) => items.push({ icon, title, text, kind });   // kind: which picture the gazette prints beside it
     const s = this.state();
-    add('🏡', s.stage.name, s.stage.text);
-    const y = g.life?.summary; if (y && y.sold > 0) add('☕', 'Dün kafede', `${y.sold} sipariş servis edildi${y.best ? `; en çok ${g.productsDef[y.best]?.name ?? ''} istendi` : ''}. Kasa ${y.earned.toLocaleString('tr-TR')} altınla kapandı.`);
-    if (!g.town?.isOpen('market')) add('🛒', 'Market hâlâ kapalı', 'Fındık Nine her sabah kepenklerinin önünde duruyor. Kasabada, birinin ona el uzatacağı konuşuluyor.');
-    else if (!g.town?.isOpen('bookshop')) add('📚', 'Kitapçının kaderi', 'Leyla, tozlu vitrine her gün biraz daha uzun bakıyor. Kitapçının yeniden açılması için kafeden destek bekleniyor.');
-    else add('📚', 'Kitapçıda akşamlar', 'Okuma saatleri her hafta biraz daha kalabalık. Leyla bu ay şiir okuyacak.');
+    add('🏡', s.stage.name, s.stage.text, 'town');
+    const y = g.life?.summary; if (y && y.sold > 0) add('☕', 'Dün kafede', `${y.sold} sipariş servis edildi${y.best ? `; en çok ${g.productsDef[y.best]?.name ?? ''} istendi` : ''}. Kasa ${y.earned.toLocaleString('tr-TR')} altınla kapandı.`, 'cafe');
+    if (!g.town?.isOpen('market')) add('🛒', 'Market hâlâ kapalı', 'Fındık Nine her sabah kepenklerinin önünde duruyor. Kasabada, birinin ona el uzatacağı konuşuluyor.', 'market');
+    else if (!g.town?.isOpen('bookshop')) add('📚', 'Kitapçının kaderi', 'Leyla, tozlu vitrine her gün biraz daha uzun bakıyor. Kitapçının yeniden açılması için kafeden destek bekleniyor.', 'bookshop');
+    else add('📚', 'Kitapçıda akşamlar', 'Okuma saatleri her hafta biraz daha kalabalık. Leyla bu ay şiir okuyacak.', 'bookshop');
     const next = PROJECTS.find((p) => !g.meta?.projects?.[p.id]?.done);
-    if (next && g.town?.isOpen('market')) { const pr = g.meta.project(next.id); add(next.icon, `Belediyeden: ${next.name}`, `${next.desc} Bağışların %${Math.round((pr.frac ?? 0) * 100)}'i toplandı.`); }
+    if (next && g.town?.isOpen('market')) { const pr = g.meta.project(next.id); add(next.icon, `Belediyeden: ${next.name}`, `${next.desc} Bağışların %${Math.round((pr.frac ?? 0) * 100)}'i toplandı.`, 'fountain'); }
     const done = PROJECTS.filter((p) => g.meta?.projects?.[p.id]?.done);
-    if (done.length) { const p = done[seed % done.length]; add(p.icon, 'Meydandan', p.done); }
-    const se = g.meta?.seasonState?.(); if (se) add(se.icon, se.name, `${se.products.map((id) => g.productsDef[id]?.name).filter(Boolean).slice(0, 3).join(', ')} bu mevsim tezgâhların gözdesi.`);
-    const ch = g.meta ? CHAPTERS.find((c) => c.id === g.meta.chapter - 1) : null; if (ch) add('📖', ch.title, ch.letter);
+    if (done.length) { const p = done[seed % done.length]; add(p.icon, 'Meydandan', p.done, 'fountain'); }
+    const se = g.meta?.seasonState?.(); if (se) add(se.icon, se.name, `${se.products.map((id) => g.productsDef[id]?.name).filter(Boolean).slice(0, 3).join(', ')} bu mevsim tezgâhların gözdesi.`, 'season');
+    const ch = g.meta ? CHAPTERS.find((c) => c.id === g.meta.chapter - 1) : null; if (ch) add('📖', ch.title, ch.letter, 'cafe');
     const looks = g.album?.looks.filter((l) => g.album.entry?.(l)) ?? [];
-    if (looks.length) { const l = looks[seed % looks.length], t = this.talk(l, seed); add('🗨', `${t.name} anlatıyor`, `“${t.text}”`); }
+    if (looks.length) { const l = looks[seed % looks.length], t = this.talk(l, seed); add('🗨', `${t.name} anlatıyor`, `“${t.text}”`, 'townsfolk'); }
     // the lead story stays first, the rest rotate with the day
     const rest = items.slice(1), out = [items[0]];
     for (let i = 0; out.length < 4 && rest.length; i++) out.push(rest.splice((seed + i * 7) % rest.length, 1)[0]);
