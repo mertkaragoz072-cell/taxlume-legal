@@ -1,6 +1,7 @@
 import { ImageSourcePropType } from "react-native";
 import goldArt from "../../assets/ui/invest/asset_gold.webp";
 import oilArt from "../../assets/ui/invest/asset_oil.webp";
+import techStockArt from "../../assets/ui/invest/asset_techStock.webp";
 import { AssetId } from "./assets";
 
 // Painted icons for the investment assets. Like goodImages.ts this is a lookup,
@@ -17,4 +18,5 @@ export interface AssetImage {
 export const ASSET_IMAGES: Partial<Record<AssetId, AssetImage>> = {
   gold: { source: goldArt, scale: 1.3 },
   oil: { source: oilArt, scale: 1.1 },
+  techStock: { source: techStockArt, scale: 1.1 },
 };
