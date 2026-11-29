@@ -365,7 +365,7 @@ export function GazettePanel() {
   const t = (size: number) => Math.max(11, size * k);
   return (
     <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}>
-      <Pressable onPress={close} accessibilityLabel="Gazeteyi kapat" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(40,24,12,0.5)" }} />
+      <Pressable onPress={close} accessible={false} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(40,24,12,0.5)" }} />
       <View style={{ position: "absolute", top: top + (avail - ph) / 2, left: (width - pw) / 2, width: pw, height: ph }}>
         <Image source={icon("gazette-paper")} style={{ position: "absolute", width: pw, height: ph, resizeMode: "stretch" }} />
         {/* the masthead, on the paper's ribbon */}
