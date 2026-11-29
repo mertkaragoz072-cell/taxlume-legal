@@ -2,12 +2,14 @@
 // The rules live in game/life.js and game/achievements.js; these only show state and forward taps.
 import React from "react";
 import { GAME_NAME } from "../config.js";
-import { Pressable, Share, Text, View } from "react-native";
+import { Image, Platform, Pressable, ScrollView, Share, Text, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ASSET_MODULES } from "../generated/assetModules";
 import { useRefresh, useWorld } from "../runtime/context";
 import { Bar, Btn, Card, Meta, Sheet, Title } from "./kit";
 import { EmojiIcon } from "./icons";
 import { collectMeta, metaClaimable } from "./MetaPanels";
-import { C, FONT, fmt, fs, TYPE, useU } from "./theme";
+import { C, FONT, fmt, fs, navHeight, TYPE, useU } from "./theme";
 
 const hm = (ms: number) => { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)} sa ${m % 60} dk` : `${m} dk`; };
 
@@ -65,21 +67,84 @@ export function SpecialOrderCard() {
 export function LettersPanel() {
   const { world, act } = useWorld();
   const { life } = world, u = useU();
+  const [openId, setOpenId] = React.useState<number | null>(null);
   useRefresh();
   const list = (life?.letters ?? []) as any[];
+  const letter = list.find((l) => l.id === openId) ?? null;
+  const open = (l: any) => {
+    const gift = l.gift && !l.claimed;
+    const r = life.open(l.id);
+    act.sfx(gift ? "claim" : "tap");
+    if (r.ok && r.gold) act.toast(`🎁 ${l.from} bir hediye bırakmış: +${fmt(r.gold)} altın`, 2400);
+    setOpenId(l.id);
+  };
+  if (letter) return <LetterPaper letter={letter} onClose={() => setOpenId(null)} />;   // reading: only the paper
   return (
-    <Sheet title="Mektuplar" hint={list.length ? `${life.unread()} yeni · müşterilerin sana yazdıkları` : "Henüz mektup yok. Müşterilerin bazen kısa bir not bırakır."} onClose={() => act.openOverlay(null)}>
-      {list.map((l) => {
-        const fresh = !l.read || (l.gift && !l.claimed);
-        return (
-          <Card key={l.id} tone={fresh ? "ready" : undefined} left={<EmojiIcon emoji={l.gift && !l.claimed ? "🎁" : fresh ? "💌" : "✉"} size={u * 7} />}
-            right={fresh ? <Btn small label={l.gift && !l.claimed ? "Hediyeyi Al" : "Okudum"} sub={l.gift && !l.claimed ? `💰 ${fmt(l.gift)}` : undefined} onPress={() => { const r = life.open(l.id); if (r.ok && r.gold) act.toast(`🎁 ${l.from}: +${fmt(r.gold)} altın`, 2000); }} /> : undefined}>
-            <Title name={l.from} />
-            <Text allowFontScaling={false} style={{ color: C.brownDark, fontFamily: FONT.regular, fontSize: fs(u, TYPE.body), fontStyle: "italic" }}>“{l.text}”</Text>
-          </Card>
-        );
-      })}
-    </Sheet>
+    <>
+      <Sheet title="💌 Mektuplar" hint={list.length ? `${life.unread()} yeni mektup · kasabanın sana yazdıkları` : "Henüz mektup yok. Kasabalılar bazen kafene kısa bir not bırakır."} onClose={() => act.openOverlay(null)}>
+        {list.map((l) => {
+          const fresh = !l.read, gift = l.gift && !l.claimed;
+          return (
+            <Pressable key={l.id} onPress={() => open(l)} accessibilityRole="button" accessibilityLabel={`${l.from} mektubunu aç`}
+              style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: u * 1.6, padding: u * 1.2, borderRadius: u * 2, backgroundColor: fresh ? "#FFF6E2" : "rgba(255,250,240,0.7)", borderWidth: u * 0.3, borderColor: fresh ? C.honey : "rgba(201,154,97,.35)", transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+              <View>
+                <Image source={ICON(fresh ? "envelope-closed" : "envelope-open")} style={{ width: u * 13, height: u * 11, resizeMode: "contain", opacity: fresh ? 1 : 0.85 }} />
+                {fresh ? <View style={{ position: "absolute", right: -u * 0.4, top: -u * 0.4, width: u * 2.6, height: u * 2.6, borderRadius: 99, backgroundColor: C.terracotta, borderWidth: 2, borderColor: "#FFF" }} /> : null}
+              </View>
+              <View style={{ flex: 1, gap: u * 0.3 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: u * 0.8 }}>
+                  <Text allowFontScaling={false} numberOfLines={1} style={{ flexShrink: 1, color: "#4A2E1A", fontFamily: SERIF, fontWeight: "700", fontSize: fs(u, TYPE.body) }}>{l.from}</Text>
+                  {gift ? <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.tiny) }}>{`🎁 hediye`}</Text> : null}
+                  <Text allowFontScaling={false} style={{ marginLeft: "auto", color: C.honeyDark, fontFamily: SERIF, fontStyle: "italic", fontSize: fs(u, TYPE.tiny) }}>{when(world.game.clock(), l.t)}</Text>
+                </View>
+                <Text allowFontScaling={false} numberOfLines={2} style={{ color: "#6A4A30", fontFamily: SERIF, fontStyle: "italic", fontSize: fs(u, TYPE.small), lineHeight: fs(u, TYPE.small) * 1.35 }}>{l.text}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </Sheet>
+    </>
+  );
+}
+
+const SERIF = Platform.select({ ios: "Georgia", android: "serif", default: "Georgia, 'Times New Roman', serif" });
+const ICON = (id: string) => ASSET_MODULES[`assets/icons/${id}.webp`];
+/** "bugün", "dün", "3 gün önce" for a letter's date. */
+function when(now: number, t?: number) {
+  if (!t) return "";
+  const d = Math.floor((new Date(now).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86400000);
+  return d <= 0 ? "bugün" : d === 1 ? "dün" : d < 7 ? `${d} gün önce` : d < 30 ? `${Math.floor(d / 7)} hafta önce` : "uzun zaman önce";
+}
+
+/** One letter, read on its paper: the writing sits on the ruled lines, the sender signs above the seal. */
+function LetterPaper({ letter, onClose }: { letter: any; onClose: () => void }) {
+  const u = useU();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const top = insets.top + u * 2, bottom = navHeight(u) + u * 1.6, avail = height - top - bottom;
+  const pw = Math.min(width - u * 2, avail / (860 / 726), u * 130), ph = pw * (860 / 726), k = pw / 100;
+  const line = ph * 0.0547, size = Math.max(12, Math.min(line * 0.62, k * 4.4));
+  const body = String(letter.text).replace(/^[♥\s]+/, "");
+  const hearts = (String(letter.text).match(/^♥+/) ?? [""])[0];
+  return (
+    <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}>
+      <Pressable onPress={onClose} accessible={false} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(40,24,12,0.5)" }} />
+      <View style={{ position: "absolute", top: top + (avail - ph) / 2, left: (width - pw) / 2, width: pw, height: ph }}>
+        <Image source={ICON("letter-paper")} style={{ position: "absolute", width: pw, height: ph, resizeMode: "stretch" }} />
+        <ScrollView style={{ position: "absolute", top: ph * (0.299 - 0.0547 * 0.82), bottom: ph * 0.2, left: pw * 0.12, right: pw * 0.1 }} showsVerticalScrollIndicator={false}>
+          {hearts ? <Text allowFontScaling={false} style={{ color: "#B0452E", fontSize: size, lineHeight: line }}>{hearts}</Text> : null}
+          <Text allowFontScaling={false} style={{ color: "#3E2A1A", fontFamily: SERIF, fontStyle: "italic", fontSize: size * 0.95, lineHeight: line }}>{"Sevgili fırıncı,"}</Text>
+          <Text allowFontScaling={false} style={{ color: "#3E2A1A", fontFamily: SERIF, fontStyle: "italic", fontSize: size, lineHeight: line, textIndent: 0 } as any}>{`      ${body}`}</Text>
+          <Text allowFontScaling={false} style={{ color: "#5A3A22", fontFamily: SERIF, fontStyle: "italic", fontWeight: "700", fontSize: size, lineHeight: line, textAlign: "right", marginTop: line * 0.5 }}>{`— ${letter.from}`}</Text>
+        </ScrollView>
+        {letter.gift ? <View style={{ position: "absolute", left: pw * 0.1, bottom: ph * 0.085, paddingHorizontal: k * 3, paddingVertical: k * 1.4, borderRadius: 99, backgroundColor: "rgba(255,244,214,0.95)", borderWidth: 1.5, borderColor: C.honey }}>
+          <Text allowFontScaling={false} style={{ color: "#5A3A22", fontFamily: FONT.bold, fontSize: Math.max(11, k * 3.4) }}>{`🎁 Zarfın içinden ${fmt(letter.gift)} altın çıktı`}</Text>
+        </View> : null}
+        <Pressable onPress={onClose} accessibilityLabel="Mektubu kapat" hitSlop={10} style={({ pressed }) => ({ position: "absolute", top: -k * 2, right: -k * 1, width: k * 10, height: k * 10, minWidth: 40, minHeight: 40, borderRadius: 99, backgroundColor: "#FFF4DE", borderWidth: 2.5, borderColor: "#8A5A36", alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+          <Text allowFontScaling={false} style={{ color: "#B0452E", fontFamily: FONT.bold, fontSize: Math.max(14, k * 4.6) }}>✕</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
