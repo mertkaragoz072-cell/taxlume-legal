@@ -36,7 +36,8 @@ export class Town {
     const missingLevel = Math.max(0, minLevel - this.playerLevel);
     const missingServed = Math.max(0, served - have);
     const missingAfter = after && !this.isOpen(after) ? after : null;
-    return { gold, minLevel, served, haveServed: Math.min(have, served), after, missingGold, missingLevel, missingServed, missingAfter, ok: !missingGold && !missingLevel && !missingServed && !missingAfter };
+    const r = this.game.rescue, missingQuest = !!cond?.quest && !!r && !(r.read && r.gave);     // Fındık Nine's letter and loaf
+    return { gold, minLevel, served, haveServed: Math.min(have, served), after, missingGold, missingLevel, missingServed, missingAfter, missingQuest, ok: !missingGold && !missingLevel && !missingServed && !missingAfter && !missingQuest };
   }
   /** Nothing in the showcase and nothing that can be made: the player could not earn another coin. */
   stuck() {
@@ -51,13 +52,14 @@ export class Town {
     if (this.isOpen(id)) return 'open';
     if (d.comingSoon) return 'locked';
     const n = this.need(this.unlocks[id]);
-    return n.missingLevel || n.missingServed || n.missingAfter ? 'locked' : 'available';
+    return n.missingLevel || n.missingServed || n.missingAfter || n.missingQuest ? 'locked' : 'available';
   }
 
   /** Human readable list of what is still missing, e.g. "Seviye 3 gerekli (şu an 1) · 1.200 altın eksik". */
   missingText(n) {
     const parts = [];
     if (n.missingAfter) parts.push(`önce ${this.def(n.missingAfter)?.name ?? n.missingAfter} açılmalı`);
+    if (n.missingQuest) parts.push('önce Fındık Nine\'ye yardım et');
     if (n.missingServed) parts.push(`${n.served} müşteriye servis et (${n.haveServed}/${n.served})`);
     if (n.missingLevel) parts.push(`Seviye ${n.minLevel} gerekli (şu an ${this.playerLevel})`);
     if (n.missingGold) parts.push(`${fmt(n.missingGold)} altın eksik`);
@@ -80,7 +82,7 @@ export class Town {
     if (this.isOpen(id)) return fail('owned', `${d.name} zaten açık.`);
     if (d.comingSoon) return fail('soon', `${d.name} henüz açılamıyor.`);
     const n = this.need(this.unlocks[id]);
-    if (!n.ok) return fail(n.missingAfter ? 'after' : n.missingServed ? 'served' : n.missingLevel ? 'level' : 'gold', `${d.name} açılamadı: ${this.missingText(n)}.`);
+    if (!n.ok) return fail(n.missingQuest ? 'quest' : n.missingAfter ? 'after' : n.missingServed ? 'served' : n.missingLevel ? 'level' : 'gold', `${d.name} açılamadı: ${this.missingText(n)}.`);
     if (n.gold) this.game.spend(n.gold, d.name);
     this.opened.add(id);
     this.game.stats.buildingsOpened += 1;

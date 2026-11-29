@@ -72,7 +72,7 @@ export class TownScene {
   nextProject() { const m = this.meta; return m && this.town.isOpen('market') ? PROJECTS.find((p) => !m.projects[p.id]?.done) ?? null : null; }   // the repairs start once the Market is open (the first minutes are about the Market)
   /** How strongly a ruin is drawn: full when nothing was given, lighter as donations come in, gone when repaired. */
   ruinTarget(id) {
-    if (BUILDINGS.includes(id)) return this.town.isOpen(id) ? 0 : 1;
+    if (BUILDINGS.includes(id)) { if (this.town.isOpen(id)) return 0; const r = id === 'market' ? this.w.game?.rescue : null; return r ? 1 - 0.14 * r.state().step : 1; }   // each of Nine's steps tidies the Market a little
     const m = this.meta; if (!m) return 0;
     const s = m.project(id); if (s.done) return 0;
     return 1 - 0.4 * (s.frac ?? 0);
@@ -185,6 +185,8 @@ export class TownScene {
   /** What a building's plate says: nothing for an open building, else what it still needs. */
   plateFor(id) {
     if (this.town.isOpen(id)) return null;
+    const r = id === 'market' ? this.w.game?.rescue : null;
+    if (r) { const s = r.state().current?.def.id; const text = { letter: 'Nine\'nin mektubu', bread: 'Nine\'ye ekmek', pay: 'Tamir zamanı!' }[s]; if (text) return { text, tone: s === 'pay' ? 'ready' : 'locked' }; }
     const n = this.town.need(this.town.unlocks[id]);
     if (n.missingAfter) return { text: `Önce ${this.town.def(n.missingAfter)?.name ?? ''}`, tone: 'locked' };
     if (n.missingServed) return { text: `${n.haveServed}/${n.served} müşteri`, tone: 'locked' };

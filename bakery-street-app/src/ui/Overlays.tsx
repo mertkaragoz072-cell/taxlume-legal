@@ -11,7 +11,7 @@ import { useRefresh, useWorld } from "../runtime/context";
 import { Bar, Btn, Card, Chip, Meta, Pips, Sheet, Title } from "./kit";
 import { EmojiIcon, GameIcon, Rich } from "./icons";
 import { C, FONT, fmt, fs, useU, TYPE } from "./theme";
-import { CalendarCard, HintBar, ProjectsSection, SeasonCard, StoryCard, metaClaimable } from "./MetaPanels";
+import { CalendarCard, HintBar, ProjectsSection, RescueCard, SeasonCard, StoryCard, metaClaimable } from "./MetaPanels";
 import { BranchCard, CollectAll, DeliveryCard, LuckCard, PopularityCard, DishCard, SpecialOrderCard, ThemeCard, WeekendCard } from "./LifePanels";
 import { askPermission } from "../runtime/notify";
 
@@ -114,6 +114,7 @@ export function QuestPanel() {
     }>
       <CollectAll />
       {tab === "today" ? <>
+      <RescueCard />
       <StoryCard />
       <CalendarCard />
       <PopularityCard />
@@ -254,9 +255,12 @@ export function TownPanel({ onVisit }: { onVisit: (scene: any) => void }) {
         else {
           const n = s.unlock, reward = town.rewards[id]?.open?.xp;
           body = <><Meta text={d.closedNote ?? d.note} />{reqs(n)}{reward ? <Meta tone="reward" text={`Açılış ödülü: ✨ ${reward} XP`} /> : null}</>;
+          if (id === "market" && world.rescue && !world.rescue.done) { body = <><Meta text={d.closedNote ?? d.note} /><Meta tone="next" text={`Fındık Nine'nin dükkânı. Sıradaki adım: ${world.rescue.state().current.def.task}`} /></>; btn = <Btn label="Nine'ye Yardım Et" onPress={() => act.openOverlay("rescue")} />; }
+          else {
           const open = <Btn small={id === "bookshop"} variant={s.status === "locked" || n.missingGold ? "lack" : "alt"} label={s.status === "locked" ? "🔒 Kilitli" : "Aç"} sub={s.status === "locked" ? undefined : `💰 ${fmt(n.gold)}`}
             onPress={() => { const r = town.open(id); if (r.ok) opened(r); else act.warn(r.message); }} />;
           btn = id === "bookshop" ? <View style={{ gap: u * 0.6 }}><Btn small label="Görüntüle" onPress={() => onVisit("bookshop")} />{open}</View> : open;
+          }
         }
         return (
           <Card key={id} tone={s.status === "open" ? "open" : s.status === "locked" ? "locked" : undefined} left={<GameIcon id={`b-${id}`} size={u * 7} />} right={btn}>

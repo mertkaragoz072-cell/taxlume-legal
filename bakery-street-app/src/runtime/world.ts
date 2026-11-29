@@ -18,6 +18,7 @@ import { Life } from "../game/life.js";
 import { Achievements } from "../game/achievements.js";
 import { Branch } from "../game/branch.js";
 import { Meta } from "../game/meta.js";
+import { Rescue } from "../game/rescue.js";
 import { StreetScene } from "../scene/street-scene.js";
 import { TownScene } from "../scene/town-scene.js";
 import { InteriorScene } from "../scene/interior-scene.js";
@@ -33,7 +34,7 @@ export type SceneId = "town" | "street" | "interior" | "market" | "bookshop" | "
 
 export interface World {
   storage: NativeStorage;
-  settings: any; game: any; progression: any; town: any; exploration: any; research: any; shop: any; quests: any; daily: any; till: any; goals: any; album: any; life: any; achievements: any; branch: any; meta: any; cafe: any; saves: any;
+  settings: any; game: any; progression: any; town: any; exploration: any; research: any; shop: any; quests: any; daily: any; till: any; goals: any; album: any; life: any; achievements: any; branch: any; meta: any; rescue: any; cafe: any; saves: any;
   scenes: Record<SceneId, any>;
   /** problems reported by the save code, shown to the player */
   problems: string[];
@@ -63,6 +64,7 @@ export function createWorld(storage: NativeStorage, onProblem: (msg: string) => 
   const achievements = new Achievements(game);
   const branch = new Branch(game);
   const meta = new Meta(game);
+  const rescue = new Rescue(game);
   const saves = new SaveManager(game, store, { onProblem: ({ message }: { message: string }) => report(message), onRecover: () => {} });
   saves.attach();
   const scenes = {
@@ -82,5 +84,5 @@ export function createWorld(storage: NativeStorage, onProblem: (msg: string) => 
   bakery.configure();
   bookshop.configure();
   market.configure();
-  return { storage, settings, game, progression, town, exploration, research, shop, quests, daily, till, goals, album, life, achievements, branch, meta, cafe, saves, scenes, problems, loadResult: { status: loaded.status, summary } };
+  return { storage, settings, game, progression, town, exploration, research, shop, quests, daily, till, goals, album, life, achievements, branch, meta, rescue, cafe, saves, scenes, problems, loadResult: { status: loaded.status, summary } };
 }

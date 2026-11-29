@@ -311,7 +311,7 @@ export const TOWN = [
   { id: 'plot', name: 'Boş Arsa', icon: '🏗️', note: 'Yeni işletme yakında', comingSoon: true, hidden: true },   // hidden until the building exists
 ];
 export const TOWN_UNLOCKS = {
-  market: { gold: 100, minLevel: 1, served: 5, rescue: true },        // after the first 5 guests; `rescue`: never a dead end (see Town.need)
+  market: { gold: 100, minLevel: 1, served: 5, rescue: true, quest: true },   // quest: Fındık Nine's steps (rescue.js) come first        // after the first 5 guests; `rescue`: never a dead end (see Town.need)
   bookshop: { gold: 5000, minLevel: 3, after: 'market', levels: [{ gold: 3000, minLevel: 5 }, { gold: 8000, minLevel: 8 }] },
   plot: { gold: 25000, minLevel: 10 },
 };

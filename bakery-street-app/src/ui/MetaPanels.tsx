@@ -1,7 +1,10 @@
 // Long-term play on screen: the "what next?" hint, the café's story, the 30-day calendar, the season, the gem shop, recipe mastery and
 // staff, and the town projects. The rules live in game/meta.js; these only show state and forward taps.
 import React from "react";
-import { Text, View } from "react-native";
+import { Image, Text, View } from "react-native";
+import { ASSET_MODULES } from "../generated/assetModules";
+import { NINE, RESCUE_GIFT } from "../game/rescue.js";
+import { INGREDIENTS } from "../data/economy.js";
 import { useRefresh, useWorld } from "../runtime/context";
 import { Bar, Btn, Card, Meta, Sheet, Title } from "./kit";
 import { EmojiIcon } from "./icons";
@@ -221,4 +224,95 @@ export function metaClaimable(meta: any) {
   if (!meta) return 0;
   const st = meta.story(), se = meta.seasonState();
   return (meta.calendarReady() ? 1 : 0) + (!st.done && st.complete ? 1 : 0) + (se.complete && !se.won ? 1 : 0);
+}
+
+// ---------------------------------------------------------------------------------------------------------------- Market'i Kurtar
+const portrait = () => ASSET_MODULES["assets/icons/portrait-nine.webp"];
+
+/** Fındık Nine talking: her portrait and a speech bubble. */
+function NineSays({ text }: { text: string }) {
+  const u = useU();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: u * 1 }}>
+      <View style={{ width: u * 17, height: u * 17, borderRadius: u * 8.5, backgroundColor: "#FFE9C2", borderWidth: u * 0.45, borderColor: C.honey, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+        <Image source={portrait()} style={{ width: u * 15, height: u * 15, resizeMode: "contain", marginTop: u * 1.6 }} />
+      </View>
+      <View style={{ flex: 1, padding: u * 1.4, borderRadius: u * 2.2, borderBottomLeftRadius: u * 0.4, backgroundColor: "#FFF9EE", borderWidth: u * 0.35, borderColor: "#E3C08E" }}>
+        <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{NINE}</Text>
+        <Text allowFontScaling={false} style={{ color: C.brownDark, fontFamily: FONT.regular, fontSize: fs(u, TYPE.body), lineHeight: fs(u, TYPE.body) * 1.35 }}>{text}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** The current step's button: what the player can do about it right now. */
+function RescueAction() {
+  const { world, act } = useWorld();
+  const { rescue, game } = world;
+  const st = rescue.state(), id = st.current?.def.id;
+  if (id === "letter") return <Btn label="Yardım ederim, Nine!" onPress={() => { rescue.readLetter(); act.sfx("claim"); }} />;
+  if (id === "serve") return <Btn variant="alt" label="Kafeye dön ve servis et" onPress={() => { act.openOverlay(null); act.go("interior"); }} />;
+  if (id === "bread") {
+    const b = rescue.breadStatus();
+    if (b === "bake") return <Btn variant="alt" label="Fırında bir ekmek pişir" sub={`Vitrinde ${game.products.bread} ekmek`} onPress={() => { act.openOverlay(null); act.go("interior"); act.toast("🍞 Fırına dokun ve bir ekmek pişir, sonra Nine'ye götür.", 2600); }} />;
+    return <Btn label={b === "stuck" ? "Nine'den un iste" : "🍞 Ekmeği Nine'ye götür"} sub={b === "ready" ? `Vitrinde ${game.products.bread} ekmek` : undefined}
+      onPress={() => { const r = rescue.giveBread(); if (r.ok) { act.sfx("claim"); act.buzz(40); act.toast("🍞 Nine: \"Mmm, sıcacık! Ellerine sağlık evladım.\"", 2800); } else act.toast(r.message, 3000); }} />;
+  }
+  if (id === "pay") {
+    const n = world.town.need(world.town.unlocks.market);
+    return <Btn variant={n.missingGold ? "lack" : "go"} label="🔨 Bıyıklı Usta tamire başlasın" sub={n.missingGold ? `💰 ${fmt(n.gold)} · ${fmt(n.missingGold)} eksik` : `💰 ${fmt(n.gold)}`}
+      onPress={() => { const r = rescue.pay(); if (!r.ok) act.warn(n.missingGold ? `Tamir için ${fmt(n.missingGold)} altın daha lazım: kafende biraz daha servis et.` : r.message, 3000); }} />;
+  }
+  return null;
+}
+
+const giftText = () => `${Object.entries(RESCUE_GIFT.ingredients).map(([id, n]) => `${(INGREDIENTS as any)[id]?.icon ?? ""}${n}`).join("  ")}  💎${RESCUE_GIFT.gems}`;
+
+/** The rescue story itself: Nine, the four steps, the button for the current one and Nine's thank-you basket. */
+export function RescuePanel() {
+  const { world, act } = useWorld();
+  const { rescue } = world, u = useU();
+  useRefresh();
+  if (!rescue) return null;
+  const st = rescue.state();
+  const say = st.done ? "Market'im yeniden açık! Raflarım dolu, camlarım pırıl pırıl. Sana minnettarım evladım. Malzemen bitince hep buraya gel!" : st.current.def.say;
+  return (
+    <Sheet title="🛒 Market'i Kurtar" hint={st.done ? "Görev tamamlandı" : `Adım ${st.step + 1}/${st.steps.length}`} onClose={() => act.openOverlay(null)}>
+      <NineSays text={say} />
+      {st.done ? <Btn variant="alt" label="Market'e git" onPress={() => { act.openOverlay(null); act.go("market"); }} /> : <RescueAction />}
+      <View style={{ gap: u * 0.8, marginTop: u * 0.6 }}>
+        {st.steps.map((s: any, i: number) => (
+          <View key={s.def.id} style={{ flexDirection: "row", alignItems: "center", gap: u * 1.2, padding: u * 1.1, borderRadius: u * 1.8, backgroundColor: s.current ? "#FFF1D2" : s.done ? C.greenPale : C.cream, borderWidth: u * (s.current ? 0.45 : 0.25), borderColor: s.current ? C.terracotta : s.done ? C.green : "rgba(201,154,97,.45)", opacity: !s.done && !s.current ? 0.65 : 1 }}>
+            <View style={{ width: u * 6.4, height: u * 6.4, borderRadius: 99, alignItems: "center", justifyContent: "center", backgroundColor: s.done ? C.green : s.current ? C.honey : C.vanillaDark }}>
+              <Text allowFontScaling={false} style={{ color: "#FFF", fontFamily: FONT.bold, fontSize: fs(u, TYPE.body) }}>{s.done ? "✓" : i + 1}</Text>
+            </View>
+            <View style={{ flex: 1, gap: u * 0.4 }}>
+              <Text allowFontScaling={false} style={{ color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body) }}>{`${s.def.icon} ${s.def.task}`}</Text>
+              {s.need && !s.done ? <Bar value={s.have / s.need} color={C.honey} text={`${s.have}/${s.need} müşteri`} /> : null}
+            </View>
+          </View>
+        ))}
+      </View>
+      <Card tone={st.done ? "open" : undefined} left={<EmojiIcon emoji="🧺" size={u * 7} />}>
+        <Title name={st.done ? "Nine'nin hediye sepeti alındı" : "Nine'nin hediye sepeti"} />
+        <Meta tone="reward" text={giftText()} />
+        <Meta tone="muted" text="Market açılınca malzemeler de buradan gelir: un, süt, kahve çekirdeği…" />
+      </Card>
+    </Sheet>
+  );
+}
+
+/** A small card on top of Görevler while the Market is still shut. */
+export function RescueCard() {
+  const { world, act } = useWorld();
+  const { rescue } = world, u = useU();
+  if (!rescue || rescue.done) return null;
+  const st = rescue.state(), s = st.current;
+  return (
+    <Card tone="ready" left={<Image source={portrait()} style={{ width: u * 8, height: u * 8, resizeMode: "contain" }} />}
+      right={<Btn small label="Nine'ye git" onPress={() => act.openOverlay("rescue" as any)} />}>
+      <Title name="🛒 Market'i Kurtar" note={`${st.step}/${st.steps.length}`} />
+      <Meta text={`${s.def.icon} ${s.def.task}${s.need ? ` (${s.have}/${s.need})` : ""}`} />
+    </Card>
+  );
 }

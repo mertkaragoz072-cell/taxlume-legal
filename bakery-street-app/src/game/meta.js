@@ -236,7 +236,8 @@ export class Meta {
   hint() {
     const g = this.game, life = g.life, t = g.town;
     if (t && !t.isOpen('market')) {                          // the first minutes: serve the first guests, then open the Market
-      const n = t.need(t.unlocks.market);
+      const n = t.need(t.unlocks.market), rs = g.rescue?.state();
+      if (rs?.current) { const s = rs.current; return { icon: s.def.icon, text: `Market'i Kurtar: ${s.def.task}${s.need ? ` (${s.have}/${s.need})` : ''}.` }; }
       if (n.missingServed) return { icon: '🛒', text: `${n.served} müşteriye servis et, Market'i açalım (${n.haveServed}/${n.served}).` };
       return { icon: '🛒', text: n.missingGold ? `Market'i açmak için ${n.missingGold} altın daha kazan.` : 'Kasaba\'ya git ve Market\'i yeniden aç!' };
     }

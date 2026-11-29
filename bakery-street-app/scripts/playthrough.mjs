@@ -19,6 +19,7 @@ import { PLAYER } from '../src/config.js';
 import { Life } from '../src/game/life.js';
 import { Achievements } from '../src/game/achievements.js';
 import { Meta, PROJECTS, GEM_SHOP } from '../src/game/meta.js';
+import { Rescue } from '../src/game/rescue.js';
 import { Branch } from '../src/game/branch.js';
 
 export function playthrough({ days = 30, minutes = 30, seed: s0 = 1 } = {}) {
@@ -28,7 +29,7 @@ export function playthrough({ days = 30, minutes = 30, seed: s0 = 1 } = {}) {
   const game = new Game({ gold: PLAYER.gold, gems: 0 }, {}, () => clock.now);
   const prog = new Progression(game), town = new Town(game), ex = new Exploration(game, { rng }), research = new Research(game);
   const shop = new Shop(game), quests = new Quests(game), daily = new DailyReward(game), till = new Till(game), goals = new DailyGoals(game);
-  const cafe = new Cafe(game, { rng }); const album = new Album(game, cafe.looks); const life = new Life(game, undefined, rng); const ach = new Achievements(game); const branch = new Branch(game); const meta = new Meta(game, rng);
+  const cafe = new Cafe(game, { rng }); const album = new Album(game, cafe.looks); const life = new Life(game, undefined, rng); const ach = new Achievements(game); const branch = new Branch(game); const meta = new Meta(game, rng); const rescue = new Rescue(game);
   const log = [], seen = new Set();
   const mile = (key, text) => { if (!seen.has(key)) { seen.add(key); log.push({ day: curDay, min: Math.round(curMin), text }); } };
   let curDay = 0, curMin = 0;
@@ -57,7 +58,8 @@ export function playthrough({ days = 30, minutes = 30, seed: s0 = 1 } = {}) {
   };
   const spend = () => {                                     // a sensible player: keep a small reserve for ingredients, buy what opens next
     const reserve = 400;
-    if (!town.isOpen('market') && town.open('market').ok) mile('open:market', `Market açıldı (${game.stats.served} müşteri, ${Math.round(curMin)}. dakika)`);   // the first thing to open
+    if (!rescue.done) { rescue.readLetter(); if (rescue.state().current?.def.id === 'bread') rescue.giveBread(); }   // Fındık Nine's story
+    if (!town.isOpen('market') && rescue.state().current?.def.id === 'pay' && rescue.pay().ok) mile('open:market', `Market açıldı (${game.stats.served} müşteri, ${Math.round(curMin)}. dakika)`);   // the first thing to open
     const ready = shop.items.filter((x) => x.category !== 'ingredients' && shop.status(x.id) === 'ready').sort((x, y) => shop.priceOf(x.id) - shop.priceOf(y.id));   // what the shop shows as buyable, cheapest first
     for (const x of ready) { if (game.gold - shop.priceOf(x.id) < reserve) break; shop.buy(x.id); }
     for (const pid of Object.keys(game.productsDef)) { const n = shop.nextRecipeLevel(pid); if (n?.ok && game.gold - n.cost > reserve * 4) shop.upgradeRecipe(pid); }   // recipe levels pay back through every sale
