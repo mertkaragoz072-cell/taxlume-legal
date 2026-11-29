@@ -1,6 +1,8 @@
 import { ImageSourcePropType } from "react-native";
 import goldArt from "../../assets/ui/invest/asset_gold.webp";
 import oilArt from "../../assets/ui/invest/asset_oil.webp";
+import bondArt from "../../assets/ui/invest/asset_bond.webp";
+import realEstateArt from "../../assets/ui/invest/asset_realEstate.webp";
 import bankStockArt from "../../assets/ui/invest/asset_bankStock.webp";
 import techStockArt from "../../assets/ui/invest/asset_techStock.webp";
 import { AssetId } from "./assets";
@@ -21,4 +23,6 @@ export const ASSET_IMAGES: Partial<Record<AssetId, AssetImage>> = {
   oil: { source: oilArt, scale: 1.1 },
   techStock: { source: techStockArt, scale: 1.1 },
   bankStock: { source: bankStockArt, scale: 1.1 },
+  bond: { source: bondArt, scale: 1.1 },
+  realEstate: { source: realEstateArt, scale: 1.1 },
 };
