@@ -69,7 +69,7 @@ export class Cafe {
 
   /** The guest type's definition ({ patience?, share? }) or null. */
   typeDef(c) { return c?.type ? this.cfg.bonuses?.types?.[c.type] ?? null : null; }
-  patienceMult(c) { return this.typeDef(c)?.patience ?? 1; }
+  patienceMult(c) { return (this.typeDef(c)?.patience ?? 1) * (this.game.meta?.has('patience') ? 1.15 : 1); }
 
   // ---- simulation -----------------------------------------------------------------------------
   /**
@@ -213,7 +213,7 @@ export class Cafe {
     const star = this.cfg.bonuses?.event ? weeklyProduct(this.game) : null;                                  // the star product of the week is ordered more often
     const rainy = this.cfg.bonuses?.weather && this.weather() === 'rain';
     const dish = this.game.life?.dish(), dw = this.game.life?.cfg.menu?.weight ?? 1;                       // the dish of the day is ordered more often
-    const weights = ids.map((id) => !pool.includes(id) ? 0 : Math.max(0, this.cfg.orderWeights?.[id] ?? 1) * (id === star ? this.cfg.bonuses.event.weight : 1) * (rainy && this.game.productsDef[id].station === 'coffee' ? this.cfg.bonuses.weather.hotDrinkWeight : 1) * (id === dish ? dw : 1));
+    const weights = ids.map((id) => !pool.includes(id) ? 0 : Math.max(0, this.cfg.orderWeights?.[id] ?? 1) * (id === star ? this.cfg.bonuses.event.weight : 1) * (rainy && this.game.productsDef[id].station === 'coffee' ? this.cfg.bonuses.weather.hotDrinkWeight : 1) * (id === dish ? dw : 1) * (this.game.meta?.inSeason(id) ? this.game.meta.seasonWeight() : 1));   // + the season's products
     let r = this.rng() * weights.reduce((s, w) => s + w, 0), product = ids[ids.length - 1];
     for (let i = 0; i < ids.length; i++) { r -= weights[i]; if (r < 0) { product = ids[i]; break; } }
     return this.addOrder(c, product);
@@ -280,6 +280,7 @@ export class Cafe {
     const name = order.extra ? `${def.name} + ${this.game.productsDef[order.extra].name} seti` : def.name;
     this.game.earn(income + tip, 'sale', `${name} satışı${tip ? ` (+${tip} bahşiş)` : ''}${extra ? ` (+${extra} servis bonusu)` : ''}`);
     for (const id of items) this.game.recordSold(id, 1);
+    this.game.meta?.addStaffXp('waiter', items.length);                  // the waiter learns with every plate
     this.game.album?.record(c.look, bonus.favorite);
     const critic = c.critic ? this.game.life?.criticServed(c.look, bonus.fast) ?? null : null;
     if (!critic) this.game.life?.maybeLetter(c.look, order.product);
@@ -316,7 +317,7 @@ export class Cafe {
     const life = this.game.life, dish = !!life && order.product === life.dish(), set = !!order.extra && !!life;
     const friend = this.game.album?.friendShare?.(c.look) ?? 0;
     const noteOk = !!order.note && !!opts.noteOk && !!life, pamuk = life?.pamukShare() ?? 0;
-    const extraPct = (dish ? life.cfg.menu.share : 0) + (set ? life.cfg.set.share : 0) + friend + (noteOk ? life.cfg.requests.share : 0) + pamuk;   // + the guest's wish honoured, + a happy Pamuk      // dish of the day, set menu and the guest's friendship
+    const extraPct = (dish ? life.cfg.menu.share * (this.game.meta?.has('dish') ? 2 : 1) : 0) + (set ? life.cfg.set.share : 0) + friend + (noteOk ? life.cfg.requests.share : 0) + pamuk;   // + the guest's wish honoured, + a happy Pamuk      // dish of the day, set menu and the guest's friendship
     return { pct: steps * b.combo.step + (fast ? b.fast.share : 0) + (favorite ? b.favorite.share : 0) + (event ? b.event.share : 0) + (variety ? b.variety.share : 0) + typed + extraPct, combo: this.combo, fast, favorite, event, variety, guest: c.type ?? null, dish, set, friend, noteOk, pamuk: pamuk > 0 };
   }
 

@@ -21,15 +21,17 @@ export class Progression {
   /** XP needed to go from `level` to the next one (null at the maximum level). */
   xpToNext(level = this.level) {
     if (level >= this.maxLevel) return null;
-    const n = level - 1, { base, linear, quad } = this.levels;
-    return base + linear * n + quad * n * n;
+    const n = level - 1, { base, linear, quad, late } = this.levels;
+    const need = base + linear * n + quad * n * n;
+    return late && level >= late.from ? Math.round(need * late.mult) : need;     // levels 30-50 are the long road
   }
 
   /** Gold and ingredients given for reaching `level` (level 1 gives nothing). */
   rewardFor(level) {
     if (level < 2) return { gold: 0, ingredients: {} };
     const { gold, ingredientsEvery, ingredients } = this.rewardDef;
-    return { gold: gold.base + gold.perLevel * (level - 1), ingredients: level % ingredientsEvery === 0 ? { ...ingredients } : {} };
+    const g = this.rewardDef.gems, gems = g && level > g.from && level % g.every === 0 ? g.n : 0;   // past level 30 every fifth level also gives gems
+    return { gold: gold.base + gold.perLevel * (level - 1), ingredients: level % ingredientsEvery === 0 ? { ...ingredients } : {}, ...(gems ? { gems } : {}) };
   }
 
   /** XP value of an action: kind = 'produce' | 'sale' | 'upgrade' | 'quest'. */
@@ -70,6 +72,7 @@ export class Progression {
         const reward = this.rewardFor(this.level);
         this.game.earn(reward.gold, 'level', `Seviye ${this.level} ödülü`);
         for (const [id, n] of Object.entries(reward.ingredients)) this.game.ingredients[id] += n;
+        if (reward.gems) this.game.player.gems = (this.game.player.gems ?? 0) + reward.gems;
         this.rewardedLevel = this.level;
         result.levels.push({ level: this.level, reward });
       }

@@ -307,7 +307,7 @@ test('older saves (before levels existed) load safely as level 1 with 0 XP and k
 
 test('invalid level data in a save is rejected (backed up) instead of being used', () => {
   const bad = [{ level: 0, xp: 0 }, { level: 99, xp: 0 }, { level: 2.5, xp: 0 }, { level: 2, xp: -1 }, { level: 2, xp: 160 }, { level: 2, xp: 1.5 },
-    { level: 3, xp: 0, rewardedLevel: 4 }, { level: 3, xp: 0, rewardedLevel: 0 }, { level: 30, xp: 5 }, 'x', null];
+    { level: 3, xp: 0, rewardedLevel: 4 }, { level: 3, xp: 0, rewardedLevel: 0 }, { level: 50, xp: 5 }, 'x', null];
   for (const progression of bad) {
     const st = new FakeStorage();
     st.setItem(SAVE_KEY, JSON.stringify({ version: SAVE_VERSION, gold: 5, ingredients: {}, products: {}, jobs: {}, upgrades: {}, stats: {}, progression }));

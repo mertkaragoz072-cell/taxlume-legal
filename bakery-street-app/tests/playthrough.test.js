@@ -7,7 +7,7 @@ test('playthrough: from 0 gold, 65 days of 30 minutes (17 products, the head che
   for (const seed of [1, 2]) {
     const r = playthrough({ days: 65, minutes: 30, seed });
     assert.equal(r.end.stage, 4, `seed ${seed}`);
-    assert.equal(r.end.level, 30, `seed ${seed}`);
+    assert.ok(r.end.level >= 30 && r.end.level < 50, `seed ${seed}: level ${r.end.level}`);   // level 30 opens the branch; 50 is the long road
     assert.deepEqual(r.left, [], `seed ${seed}: shop items left`);
     assert.deepEqual(r.upgradesLeft, []);
     assert.deepEqual(r.researchLeft, []);

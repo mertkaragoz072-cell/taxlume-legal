@@ -290,10 +290,11 @@ export const XP = {
   quest: { default: 40, byId: { produceTen: 80 } },              // per quest reward collected
   research: { base: 40, perLevel: 20 },                          // base + perLevel * (new research level)
 };
-export const LEVELS = { base: 100, linear: 50, quad: 10, maxLevel: 30 };
+export const LEVELS = { base: 100, linear: 50, quad: 10, maxLevel: 50, late: { from: 30, mult: 2.5 } };
 export const LEVEL_REWARD = {
   gold: { base: 100, perLevel: 50 },                             // gold = base + perLevel * (level - 1)
   ingredientsEvery: 3, ingredients: { flour: 4, milk: 2, egg: 2 },   // also every 3rd level (3, 6, 9, ...)
+  gems: { from: 30, every: 5, n: 5 },                            // past level 30, every 5th level (35, 40, ...) also gives 5 gems
 };
 
 /**

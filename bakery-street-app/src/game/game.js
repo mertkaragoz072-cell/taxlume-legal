@@ -36,11 +36,14 @@ export class Game {
     this.jobs = {};
     /** station id -> [product id] waiting for a free slot (ingredients already taken); see queueProduction */
     this.queue = {};
-    this.queueMax = data.queueMax ?? LIFE.queue.max;
+    this.queueBase = data.queueMax ?? LIFE.queue.max;
     this.chefOn = true;                // the head chef works (the player can send them on a break)
     this.chefAt = 0;
     this.listeners = {};
   }
+
+  /** Places in each machine's line (one more with the gem shop's Uzun Sıra). */
+  get queueMax() { return this.queueBase + (this.meta?.has('queue') ? 1 : 0); }
 
   // ---- events ---------------------------------------------------------------------------------
   on(event, fn) { (this.listeners[event] ??= []).push(fn); return () => { this.listeners[event] = this.listeners[event].filter((f) => f !== fn); }; }
@@ -137,13 +140,16 @@ export class Game {
     return (up ? Math.max(...this.upgradesDef[up].values) : 1) + (this.shop?.maxCapacityBonus(station) ?? 0);
   }
   /** Production time of a product with the current speed upgrade (seconds). */
-  duration(id) { return Math.max(1, Math.round(this.productsDef[id].time * this.effect('productionSpeed') * (1 - this.bonus('productionTime')) * (1 - (this.shop?.speedBonus(this.productsDef[id].station) ?? 0)) * 10) / 10); }   // upgrade x research x equipment: three separate sources, each applied once
+  duration(id) { return Math.max(1, Math.round(this.productsDef[id].time * this.effect('productionSpeed') * (1 - this.bonus('productionTime')) * (1 - (this.shop?.speedBonus(this.productsDef[id].station) ?? 0)) * (1 - (this.meta?.bonus('speed') ?? 0)) * 10) / 10); }   // upgrade x research x equipment: three separate sources, each applied once
 
   // ---- research bonuses (src/game/research.js): each one is applied in exactly one place below -------------------
   /** Current bonus fraction of a research effect (0 when there is no research system or nothing bought). */
   bonus(effect) { return this.research?.bonus(effect) ?? 0; }
   /** Gold earned by one customer order whose base price is `base` (Usta Satıcı). */
-  saleIncome(base) { return Math.round(base * (1 + this.bonus('saleIncome') + (this.branch?.bonus() ?? 0))); }   // research + the branches opened
+  saleIncome(base, id = null) {   // research + the branches opened + town projects + (for a known product) its mastery stars and the season
+    const m = this.meta, own = m && id ? m.masteryShare(id) + (m.inSeason(id) ? m.seasonShare() : 0) : 0;
+    return Math.round(base * (1 + this.bonus('saleIncome') + (this.branch?.bonus() ?? 0) + (m?.bonus('sale') ?? 0) + own));
+  }
   /** Gold value of the ingredients one unit of `id` consumes (from the single INGREDIENTS price list). */
   ingredientCost(id) {
     return Object.entries(this.productsDef[id].ingredients).reduce((sum, [ing, n]) => sum + n * this.ingredientsDef[ing].price, 0);
@@ -157,7 +163,7 @@ export class Game {
    */
   unitEconomics(id, basePrice = this.productsDef[id].price) {
     const cost = this.ingredientCost(id) - this.ingredientRebate(id);
-    const customer = this.saleIncome(basePrice * (this.shop?.priceFactor(id) ?? 1)), customerNet = customer - cost;   // the recipe level raises what a sale pays
+    const customer = this.saleIncome(basePrice * (this.shop?.priceFactor(id) ?? 1), id), customerNet = customer - cost;   // the recipe level raises what a sale pays
     const showcase = customer - Math.max(0, Math.round(customerNet * (1 - this.sales.showcaseNetShare)));
     return { cost, customer, customerNet, showcase, showcaseNet: showcase - cost };
   }
@@ -322,6 +328,7 @@ export class Game {
           this.progression?.award('produce', job.product);
           this.emit('complete', { station, product: job.product });
           this.emit('change', { type: 'complete', product: job.product });
+          this.meta?.baked(job.product);               // the baker's experience (and now and then a piece more)
         }
         const freed = done.map((j) => j.startedAt + j.duration * 1000).sort((a, b) => a - b);
         if (!this.startQueued(station, freed)) { this.repeatLast(station); break; }
@@ -452,6 +459,7 @@ export class Game {
       ...(this.life ? { life: this.life.exportState() } : {}),
       ...(this.achievements ? { achievements: this.achievements.exportState() } : {}),
       ...(this.branch ? { branch: this.branch.exportState() } : {}),
+      ...(this.meta ? { meta: this.meta.exportState() } : {}),
     };
   }
 
@@ -480,6 +488,7 @@ export class Game {
     this.life?.importState(state.life);
     this.achievements?.importState(state.achievements);
     this.branch?.importState(state.branch);
+    this.meta?.importState(state.meta);
     this.cafe?.importState(state.cafe);
     this.emit('change', { type: 'load' });
   }
@@ -509,6 +518,7 @@ export class Game {
       life: null,
       achievements: null,
       branch: this.branch ? this.branch.exportState() : null,
+      meta: null,
     };
   }
 

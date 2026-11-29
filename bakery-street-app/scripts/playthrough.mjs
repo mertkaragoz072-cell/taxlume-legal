@@ -18,6 +18,7 @@ import { Album } from '../src/game/album.js';
 import { PLAYER } from '../src/config.js';
 import { Life } from '../src/game/life.js';
 import { Achievements } from '../src/game/achievements.js';
+import { Meta, PROJECTS, GEM_SHOP } from '../src/game/meta.js';
 import { Branch } from '../src/game/branch.js';
 
 export function playthrough({ days = 30, minutes = 30, seed: s0 = 1 } = {}) {
@@ -27,7 +28,7 @@ export function playthrough({ days = 30, minutes = 30, seed: s0 = 1 } = {}) {
   const game = new Game({ gold: PLAYER.gold, gems: 0 }, {}, () => clock.now);
   const prog = new Progression(game), town = new Town(game), ex = new Exploration(game, { rng }), research = new Research(game);
   const shop = new Shop(game), quests = new Quests(game), daily = new DailyReward(game), till = new Till(game), goals = new DailyGoals(game);
-  const cafe = new Cafe(game, { rng }); const album = new Album(game, cafe.looks); const life = new Life(game, undefined, rng); const ach = new Achievements(game); const branch = new Branch(game);
+  const cafe = new Cafe(game, { rng }); const album = new Album(game, cafe.looks); const life = new Life(game, undefined, rng); const ach = new Achievements(game); const branch = new Branch(game); const meta = new Meta(game, rng);
   const log = [], seen = new Set();
   const mile = (key, text) => { if (!seen.has(key)) { seen.add(key); log.push({ day: curDay, min: Math.round(curMin), text }); } };
   let curDay = 0, curMin = 0;
@@ -78,6 +79,12 @@ export function playthrough({ days = 30, minutes = 30, seed: s0 = 1 } = {}) {
     { const d = life.deliveryState(); if (d.state === 'back') life.collectDelivery(); else if (d.state === 'request') life.sendDelivery(); }
     for (const id of Object.keys(life.secrets)) if (!life.discovered.has(id) && prog.level >= 6 && rng() < 0.02) life.discover(id);   // the player finds a secret now and then
     for (const a of ach.claimable()) { ach.claim(a.def.id); mile(`ach:${a.def.id}`, `Başarım: ${a.def.name}`); }
+    if (meta.calendarReady()) meta.claimCalendar();
+    { const st = meta.story(); if (!st.done && st.complete) { const r = meta.claimChapter(); if (r.ok) mile(`ch${r.chapter.id}`, `Bölüm ${r.chapter.id}: ${r.chapter.title}`); } }
+    if (meta.seasonState().complete) meta.claimSeason();
+    if (shop.stageId >= 4 && game.gold > 6000) { const pr = PROJECTS.find((x) => !meta.project(x.id).done); if (pr && meta.donate(pr.id).done) mile(`pr:${pr.id}`, `Proje: ${pr.name}`); }
+    if ((game.stats.handMade ?? 0) < 40 && rng() < 0.05) { const o = cafe.openOrders().find((x) => !cafe.orderReady(x)); if (o) { for (const [ing, n] of Object.entries(game.productsDef[o.product].ingredients)) if (game.ingredients[ing] < n) game.buyIngredient(ing, n, true); game.handMake(o.product); } }   // now and then the player makes an order by hand
+    for (const d of GEM_SHOP) if (d.kind === 'perk' && !meta.has(d.id) && game.player.gems >= d.gems + 5) meta.buy(d.id);
     if (!ex.active) { const open = ex.list().filter((r) => r.status === 'available' || r.status === 'idle' || r.missing.length === 0); const r = open[open.length - 1]; if (r) ex.start(r.def.id); }
   };
   const days_ = [];
@@ -104,7 +111,7 @@ export function playthrough({ days = 30, minutes = 30, seed: s0 = 1 } = {}) {
   const decor = shop.items.filter((x) => shop.levelable(x));
   const decorLevels = decor.map((x) => shop.itemLevel(x.id));
   const questsLeft = quests.list().filter((q) => !q.claimed).map((q) => `${q.def.id} ${q.progress}/${q.def.target}`);
-  return { days: days_, log: log.filter((l) => l.text), end: { level: prog.level, stage: shop.stageId, owned: `${shop.owned.size}/${total}`, gold: Math.round(game.gold), album: `${album.count()}/${album.looks.length}`, hearts: album.looks.reduce((n, l) => n + album.heartsOf(l), 0), letters: life.letters.length, critics: life.critics, specialOrders: life.ordersDone, achievements: `${ach.claimed.size}/${ach.defs.length}`, bookshop: town.isOpen('bookshop') ? town.level('bookshop') : 'kapalı', explorations: Object.values(ex.done).reduce((a, b) => a + b, 0), recipesAt5: Object.keys(game.productsDef).filter((p) => shop.recipeLevel(p) === 5).length, collections: shop.collections.size, decorAt5: `${decorLevels.filter((n) => n === 5).length}/${decor.length}`, appeal: shop.appeal() }, left, upgradesLeft, researchLeft, questsLeft };
+  return { days: days_, log: log.filter((l) => l.text), end: { level: prog.level, stage: shop.stageId, owned: `${shop.owned.size}/${total}`, gold: Math.round(game.gold), album: `${album.count()}/${album.looks.length}`, hearts: album.looks.reduce((n, l) => n + album.heartsOf(l), 0), letters: life.letters.length, critics: life.critics, specialOrders: life.ordersDone, achievements: `${ach.claimed.size}/${ach.defs.length}`, chapter: meta.chapter - 1, storyLeft: meta.story().goals?.filter((x) => !x.ok).map((x) => `${x.text} ${x.have}/${x.target}`), projects: meta.projectsDone(), perks: meta.perks.size, gems: game.player.gems, waiter: meta.staffLevel('waiter'), chef: meta.staffLevel('chef'), badges: meta.badges.size, bookshop: town.isOpen('bookshop') ? town.level('bookshop') : 'kapalı', explorations: Object.values(ex.done).reduce((a, b) => a + b, 0), recipesAt5: Object.keys(game.productsDef).filter((p) => shop.recipeLevel(p) === 5).length, collections: shop.collections.size, decorAt5: `${decorLevels.filter((n) => n === 5).length}/${decor.length}`, appeal: shop.appeal() }, left, upgradesLeft, researchLeft, questsLeft };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

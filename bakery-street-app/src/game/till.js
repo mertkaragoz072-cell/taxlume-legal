@@ -16,7 +16,7 @@ export class Till {
   }
 
   /** Gold per minute at the current cafe stage. */
-  rate() { return this.cfg.base + this.cfg.perStage * Math.max(0, (this.game.shop?.stageId ?? 1) - 1); }
+  rate() { return (this.cfg.base + this.cfg.perStage * Math.max(0, (this.game.shop?.stageId ?? 1) - 1)) * (this.game.meta?.has('till') ? 1.5 : 1); }
   /** Most the box can hold. */
   cap() { return this.rate() * this.cfg.capMinutes; }
 

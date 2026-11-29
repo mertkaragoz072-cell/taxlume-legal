@@ -204,7 +204,7 @@ test('levels 10-30: every level is reached and rewarded exactly once, whatever t
     const { game, player, prog } = levelGame();
     const seen = [];
     game.on('levelUp', (e) => seen.push(e.level));
-    for (let guard = 0; guard < 200000 && !prog.isMax; guard++) prog.gain(chunk);
+    for (let guard = 0; guard < 5_000_000 && !prog.isMax; guard++) prog.gain(chunk);
     assert.ok(prog.isMax, `chunk ${chunk}`);
     assert.deepEqual(seen, Array.from({ length: LEVELS.maxLevel - 1 }, (_, i) => i + 2), `chunk ${chunk}`);
     let gold = 0; const ing = { flour: 0, milk: 0, egg: 0 };
@@ -221,7 +221,8 @@ test('cumulative XP needed matches the formula, level by level, past level 10', 
   let total = 0;
   for (let l = 1; l < LEVELS.maxLevel; l++) {
     const need = prog.xpToNext(l);
-    assert.equal(need, LEVELS.base + LEVELS.linear * (l - 1) + LEVELS.quad * (l - 1) ** 2);
+    const plain = LEVELS.base + LEVELS.linear * (l - 1) + LEVELS.quad * (l - 1) ** 2;
+    assert.equal(need, LEVELS.late && l >= LEVELS.late.from ? Math.round(plain * LEVELS.late.mult) : plain);
     total += need;
     const p = levelGame().prog;
     p.gain(total - 1); assert.equal(p.level, l, `one XP short of level ${l + 1}`);

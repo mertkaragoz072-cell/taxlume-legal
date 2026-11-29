@@ -262,7 +262,7 @@ test('the Kaşif quest completes through the exploration counter and its XP uses
   assert.equal(quests.list().find((s) => s.def.id === 'firstExplore').complete, true);
   game.research.levels.townCulture = 5;
   const xp0 = prog.xp + 0;
-  prog.level = 30; prog.xp = 0;
+  prog.level = prog.maxLevel; prog.xp = 0;
   quests.claim('firstExplore');
   assert.equal(prog.xp, 0);                                       // max level: no XP, but the claim itself works
   assert.ok(quests.isClaimed(quests.def('firstExplore')));

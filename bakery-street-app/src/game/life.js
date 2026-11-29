@@ -77,7 +77,7 @@ export class Life {
     return { i, name: c.names[i], points, next: c.at[i + 1] ?? null, from: c.at[i], arrival: c.arrival[i] };
   }
   /** Factor on the gap between arriving guests (< 1 = more guests). */
-  arrivalFactor() { return 1 - this.popTitle().arrival; }
+  arrivalFactor() { return (1 - this.popTitle().arrival) * (1 - (this.game.meta?.bonus('arrival') ?? 0)); }   // + the town park
   /** A guest left: happy ones raise popularity (more when served fast), one who gave up lowers it a little. */
   guestLeft(e) {
     const c = this.cfg.popularity;
@@ -383,7 +383,8 @@ export class Life {
   // ---- the food critic ---------------------------------------------------------------------------------------------
   /** Whether a guest arriving now should secretly be a critic (one random number, drawn only when one can come today). */
   rollCritic() {
-    const c = this.cfg.critic;
+    const c = this.cfg.critic, m = this.game.meta;
+    if (c && m?.inviteCritic) { m.inviteCritic = false; return true; }          // invited from the gem shop: comes next, whatever the day
     if (!c || this.level() < c.minLevel || this.criticToday === this.today()) return false;
     if (this.rng() >= c.chance) return false;
     this.criticToday = this.today();
