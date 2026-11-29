@@ -252,19 +252,48 @@ export function BranchCard() {
 export function MemoriesPanel() {
   const { world, act } = useWorld();
   const { life } = world, u = useU();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   useRefresh();
   const list = (life?.memories ?? []) as any[];
-  const when = (t: number) => { const d = new Date(t); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
+  const top = insets.top + u * 2, bottom = navHeight(u) + u * 1.6, avail = height - top - bottom;
+  const R = 1511 / 1024, pw = Math.min(width - u * 2, avail / R, u * 130), ph = pw * R, k = pw / 100;
+  const t = (n: number) => Math.max(11, n * k);
+  const day = (ms: number) => { const d = new Date(ms); return `${d.getDate()} ${MONTHS_TR[d.getMonth()]} ${d.getFullYear()}`; };
+  const groups: { day: string; items: any[] }[] = [];
+  for (const m of list) { const d = m.t ? day(m.t) : "Bir zamanlar"; const g = groups[groups.length - 1]; if (g && g.day === d) g.items.push(m); else groups.push({ day: d, items: [m] }); }
+  const close = () => act.openOverlay(null);
   return (
-    <Sheet title="Anı Defteri" hint={list.length ? "Kafenin hikâyesi, en yeniden eskiye" : "Henüz anı yok. İlk satışın ilk sayfa olacak."} onClose={() => act.openOverlay(null)}>
-      {list.map((m, i) => (
-        <Card key={`${m.t}-${i}`} left={<EmojiIcon emoji={m.icon} size={u * 6} />}>
-          <Title name={m.text} note={m.t ? when(m.t) : undefined} />
-        </Card>
-      ))}
-    </Sheet>
+    <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}>
+      <Pressable onPress={close} accessible={false} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(40,24,12,0.5)" }} />
+      <View style={{ position: "absolute", top: top + (avail - ph) / 2, left: (width - pw) / 2, width: pw, height: ph }}>
+        <Image source={ICON("memory-book")} style={{ position: "absolute", width: pw, height: ph, resizeMode: "stretch" }} />
+        <Text allowFontScaling={false} style={{ position: "absolute", top: ph * 0.105, left: pw * 0.2, right: pw * 0.2, textAlign: "center", color: "#5A3A22", fontFamily: SERIF, fontStyle: "italic", fontWeight: "700", fontSize: t(6) }}>Anı Defteri</Text>
+        <ScrollView style={{ position: "absolute", top: ph * 0.16, bottom: ph * 0.21, left: pw * 0.22, right: pw * 0.19 }} contentContainerStyle={{ paddingBottom: k * 4 }} showsVerticalScrollIndicator={false}>
+          {groups.length ? groups.map((g) => (
+            <View key={g.day} style={{ marginBottom: k * 2.4 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: k * 2, marginBottom: k * 1.2 }}>
+                <View style={{ flex: 1, height: 1, backgroundColor: "rgba(122,85,54,0.4)" }} />
+                <Text allowFontScaling={false} style={{ color: "#8A5A36", fontFamily: SERIF, fontStyle: "italic", fontSize: t(3.2) }}>{g.day}</Text>
+                <View style={{ flex: 1, height: 1, backgroundColor: "rgba(122,85,54,0.4)" }} />
+              </View>
+              {g.items.map((m, i) => (
+                <View key={i} style={{ flexDirection: "row", alignItems: "flex-start", gap: k * 2.2, marginBottom: k * 1.8 }}>
+                  <EmojiIcon emoji={m.icon} size={k * 6.4} />
+                  <Text allowFontScaling={false} style={{ flex: 1, color: "#3E2A1A", fontFamily: SERIF, fontStyle: "italic", fontSize: t(3.9), lineHeight: t(5.4) }}>{m.text}</Text>
+                </View>
+              ))}
+            </View>
+          )) : <Text allowFontScaling={false} style={{ color: "#6A4A30", fontFamily: SERIF, fontStyle: "italic", fontSize: t(4), lineHeight: t(5.6), textAlign: "center", marginTop: k * 20 }}>Sayfalar henüz boş. İlk satışın, bu defterin ilk satırı olacak.</Text>}
+        </ScrollView>
+        <Pressable onPress={close} accessibilityLabel="Kapat" hitSlop={10} style={({ pressed }) => ({ position: "absolute", top: -k * 1, right: -k * 1, width: k * 10, height: k * 10, minWidth: 40, minHeight: 40, borderRadius: 99, backgroundColor: "#FFF4DE", borderWidth: 2.5, borderColor: "#8A5A36", alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+          <Text allowFontScaling={false} style={{ color: "#B0452E", fontFamily: FONT.bold, fontSize: Math.max(14, k * 4.6) }}>✕</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
+const MONTHS_TR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
 /** A guest's story inside the album card: the current step and its button. */
 export function StoryLine({ look }: { look: string }) {
