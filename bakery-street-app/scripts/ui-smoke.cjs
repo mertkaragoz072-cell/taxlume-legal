@@ -51,7 +51,8 @@ const OUT = '/tmp/ui-smoke';
     await step('reset: confirm', async () => { await click('Sıfırla…'); await click('Evet, sıfırla'); }, (s) => s.owned === 0 && s.gold === 0 && s.name === '' && s.daily);
     await step('photo mode', async () => { await p.getByLabel('Menü').click(); await p.waitForTimeout(300); await click('Fotoğraf Modu'); });
     await step('leave photo mode', () => p.getByLabel('Fotoğraf modundan çık').click());
-    const tapSpot = async (id) => { const pt = await p.evaluate((id) => { const sc = window.__world.scenes.town, c = sc.spotCentre(id), v = sc.view; return { x: c.x * v.scale, y: c.y * v.scale }; }, id); await p.touchscreen.tap(pt.x, pt.y); await p.waitForTimeout(900); };
+    const tapSpot = async (id) => { const pt = await p.evaluate((id) => { const sc = window.__world.scenes.town, c = sc.spotCentre(id), v = sc.view; for (const w of sc.walkers) { w.x = w.tx = 512; w.y = w.ty = 1150; w.moving = false; w.wait = 30; }   // the strolling townsfolk step aside (a cat in front takes the tap)
+ return { x: c.x * v.scale, y: c.y * v.scale }; }, id); await p.touchscreen.tap(pt.x, pt.y); await p.waitForTimeout(900); };
     const where = () => p.evaluate(() => ({ scene: window.__shell.scene(), overlay: window.__shell.overlay() }));
     const expect = async (what, want) => { const w = await where(); for (const [k, v] of Object.entries(want)) if (w[k] !== v) throw new Error(`${what}: expected ${k} ${v}, got ${JSON.stringify(w)}`); };
     await step('nav: Kasaba (town square)', async () => { await click('Kasaba'); await p.waitForTimeout(700); await expect('Kasaba', { scene: 'town' }); });
@@ -62,12 +63,13 @@ const OUT = '/tmp/ui-smoke';
     await step('town: back to the square', async () => { await click('Kasaba'); await p.waitForTimeout(700); await expect('back', { scene: 'town' }); });
     await step('town: the closed Kitapçı opens the town panel', async () => { await tapSpot('bookshop'); await expect('Kitapçı', { overlay: 'town' }); });
     await step('close the town panel', () => p.getByLabel('Kapat').first().click());
-    for (const [id, want] of [['daily', { overlay: 'daily' }], ['quests', { overlay: 'quests' }], ['board', { overlay: 'quests' }]]) {
+    for (const [id, want] of [['daily', { overlay: 'daily' }], ['quests', { overlay: 'quests' }], ['board', { overlay: 'gazette' }]]) {
       await step(`town: ${id}`, async () => { await tapSpot(id); await expect(id, want); await p.getByLabel('Kapat').first().click(); await p.waitForTimeout(400); });
     }
     await step('town: flower beds open the café decoration shop', async () => { await tapSpot('flowers'); await p.waitForTimeout(900); await expect('flowers', { scene: 'interior', overlay: 'shop' }); await p.getByLabel('Kapat').first().click(); await click('Kasaba'); await p.waitForTimeout(800); });
     for (const id of ['fountain', 'bench']) await step(`town: the run-down ${id} opens its repair`, async () => { await tapSpot(id); await p.waitForTimeout(400); await expect(id, { scene: 'town', overlay: 'projects' }); await p.getByLabel('Kapat').first().click(); await p.waitForTimeout(400); });
     await step('town: repair the fountain and the garden (the square shows them whole)', () => p.evaluate(() => { const m = window.__world.meta; for (const id of ['fountain', 'garden']) m.projects[id] = { done: true }; m.game.emit('change', { type: 'project' }); }));
+    await step('town: the town grows (a celebration), closed', async () => { await p.waitForTimeout(500); const h = p.getByText('Harika!'); if (await h.count()) await h.first().click(); await p.waitForTimeout(400); });
     for (const id of ['fountain', 'bench', 'paw']) await step(`town: ${id} (a small reaction, no screen)`, async () => { await tapSpot(id); await expect(id, { scene: 'town', overlay: null }); });
     await step('town: the map sign goes to Keşif', async () => { await tapSpot('map'); await expect('map', { scene: 'explore' }); });
     await step('nav: Fırın & Kafe', () => click('Fırın & Kafe'));

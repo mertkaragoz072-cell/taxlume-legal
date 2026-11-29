@@ -14,32 +14,32 @@ const HOUR = 3600_000, MIN = 60_000;
 
 /** Short notes guests write. {name} is the guest's name, {product} their favourite (or what they had). */
 export const LETTERS = [
-  '{product} yağmurlu günümü güzelleştirdi. Teşekkürler!',
-  'Kafenizin kokusu sokağın başından geliyor. Yine geleceğim.',
-  'Bugün çok yorgundum, sıcak bir {product} iyi geldi.',
-  'Garson kediniz çok nazikti. Selamlar!',
-  'Torunuma da anlattım, hafta sonu birlikte geleceğiz.',
-  'Masanızdaki çiçekler çok güzel, içim açıldı.',
-  'Bu kasabanın en huzurlu köşesi sizin kafeniz.',
-  '{product} tam istediğim gibiydi. Ellerinize sağlık.',
-  'Pencere kenarında oturup kitap okumak harikaydı.',
-  'Küçük bir hediye bıraktım, kendinize bir şey alın.',
+  'Dışarıda yağmur vardı, içeride {product}. Günün geri kalanını o sıcaklıkla geçirdim.',
+  'Sabah işe giderken kokunuzu takip ettim, kendimi kapınızda buldum. İyi ki de bulmuşum.',
+  'Uzun bir gündü. Sıcak bir {product} ve pencere kenarında sessiz bir yarım saat… Tam ihtiyacım olan şeydi.',
+  'Garsonunuz siparişimi daha söylemeden hatırladı. Böyle küçük şeyler bir kasabayı ev yapıyor.',
+  'Torunuma sizden bahsettim. Hafta sonu elinden tutup getireceğim, kendi gözüyle görsün.',
+  'Masadaki çiçekleri kim seçiyor bilmiyorum ama her seferinde günümü değiştiriyor.',
+  'Bu kasabada uzun zamandır bir yere ait hissetmemiştim. Kafeniz bunu değiştirdi.',
+  '{product} tam annemin yaptığı gibiydi. Uzun zamandır bu tadı arıyordum.',
+  'Pencere kenarında bir kitabın yarısını bitirdim, farkında bile olmadan. Teşekkürler.',
+  'Ufak bir şey bıraktım; kendinize güzel bir kahve ısmarlayın. Siz hep başkalarına ısmarlıyorsunuz.',
 ];
 /** What a guest writes when a new heart of their friendship fills. */
 const HEART_LETTERS = [
-  'Artık burası benim favori kafem. Hep böyle kalın!',
-  'Sizi görmeden günüm başlamıyor gibi.',
-  'Kafenize gelmek günün en güzel anı.',
-  'Siz benim için bir dost gibisiniz.',
-  'Bu kafe benim ikinci evim oldu. Kocaman teşekkürler!',
+  'Galiba burası artık benim kafem. Kapıdan girince içim rahatlıyor.',
+  'Sabahları önce size uğramadan günüm başlamıyor. Bunu yeni fark ettim.',
+  'Burada geçen yarım saat, günün geri kalanını taşımama yetiyor.',
+  'Sizinle konuşmak bir dostla konuşmak gibi. Bunu her yerde bulamıyor insan.',
+  'Bu kasabada bir evim var, bir de sizin kafeniz. İkisi arasındaki farkı artık bilmiyorum.',
 ];
 
 /** Guest stories: a title per look; the steps are the same for everyone (visits, favourite, hearts). */
 export const STORIES = {
-  boy_backpack: 'Okul Yolundaki Mola', girl_basket: 'Piknik Sepeti', oldman: 'Emekli Amcanın Sabahları', boy_cap: 'Şapkalı Çocuğun Sırrı',
-  girl_glasses: 'Kitap Kurdunun Köşesi', girl_red: 'Kırmızı Şemsiye', grandma: 'Nine\'nin Tarif Defteri', boy_redcap: 'Küçük Futbolcu',
+  boy_backpack: 'Mısır\'ın Ödev Masası', girl_basket: 'Ayva\'nın Tarhları', oldman: 'Muhtarın Sabahları', boy_cap: 'Postacının Son Mektubu',
+  girl_glasses: 'Leyla\'nın Rafları', girl_red: 'Nar\'ın Yarım Kalan Resmi', grandma: 'Fındık Nine\'nin Defteri', boy_redcap: 'Çırağın Hayali',
 };
-const STORY_END = 'Seninle tanışmak bu kasabadaki en güzel şeydi. Kafen artık benim de evim.';
+const STORY_END = 'Bu kasabaya geldiğinde kimse kimseyi tanımıyordu. Şimdi kapından her girişimde biri adımla seslendiriyor. Bunun için teşekkür ederim.';
 const THEME_NAMES = { bread: 'Ekmek Şenliği', croissant: 'Kruvasan Haftası', cake: 'Pasta Bayramı', coffee: 'Kahve Haftası', simit: 'Simit Günleri', latte: 'Latte Haftası', cookie: 'Kurabiye Haftası', mocha: 'Mocha Haftası', muffin: 'Muffin Haftası' };
 
 export class Life {

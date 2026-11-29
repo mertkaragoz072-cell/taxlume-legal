@@ -51,7 +51,8 @@ export class TownScene {
     this.flash = {};                     // spot id -> seconds since tapped (a soft glow)
     this.ripples = [];                   // fountain taps: rings on the water
     this.petals = Array.from({ length: 10 }, (_, i) => ({ x: (i * 97) % IMG_W, y: (i * 131) % 700, s: 0.6 + (i % 3) * 0.3, p: i }));
-    this.walkers = [0, 1, 2, 3].map((i) => this.newWalker(i));
+    this.walkers = Array.from({ length: world.game?.townLife?.walkers() ?? 4 }, (_, i) => this.newWalker(i));   // more townsfolk as the town comes alive
+    this.talks = 0;
     this.hearts = new Hearts();
     this.notes = [];                     // little speech bubbles: { x, y, text, life }
     this.repaired = {};                  // project id -> seconds since it was finished (the ruin fades away, sparkles rise)
@@ -133,7 +134,12 @@ export class TownScene {
   tapBuilding(id) {
     if (id.startsWith('cat:')) {                               // petting: the cat stops, purrs and hearts float up
       const w = this.walkers[+id.slice(4)];
-      if (w) { w.moving = false; w.wait = 3.5; this.hearts.add(w.x, w.y - 105); this.say([w.x, w.y - 150], ['Mırr…', 'Prrr…', 'Miyav!', 'Ne güzel!'][Math.floor(Math.random() * 4)]); }
+      if (w) {
+        w.moving = false; w.wait = 5; this.hearts.add(w.x, w.y - 105);
+        const t = this.w.game?.townLife?.talk(w.look, this.talks++);
+        if (t) { this.notes = this.notes.filter((n) => !n.speech); this.notes.push({ x: w.x, y: w.y - 170, text: t.text, name: `${t.name} · ${t.role}`, speech: true, life: 6 }); }
+        else this.say([w.x, w.y - 150], ['Mırr…', 'Prrr…', 'Miyav!'][Math.floor(Math.random() * 3)]);
+      }
       return;
     }
     if (id.startsWith('ruin:')) {
@@ -167,6 +173,8 @@ export class TownScene {
       this.shown[id] = cur + Math.sign(want - cur) * Math.min(Math.abs(want - cur), rate * dt);
     }
     this.notes = this.notes.filter((n) => n.life > 0);
+    { const want = this.w.game?.townLife?.walkers() ?? this.walkers.length;   // a new townsperson strolls in from the side as the town grows
+      if (this.walkers.length < want && Math.random() < dt * 0.5) { const w = this.newWalker(this.walkers.length); w.x = 512; w.y = PLAZA.y0 - 20; /* out of the café door */ w.tx = PLAZA.x0 + Math.random() * (PLAZA.x1 - PLAZA.x0); w.ty = PLAZA.y0 + Math.random() * (PLAZA.y1 - PLAZA.y0); w.moving = true; this.walkers.push(w); } }
     for (const p of this.petals) { p.y += 18 * p.s * dt; p.x += Math.sin(this.t * 0.8 + p.p) * 12 * dt + 6 * dt; if (p.y > 900) { p.y = -20; p.x = Math.random() * IMG_W; } if (p.x > IMG_W + 20) p.x = -20; }
     for (const w of this.walkers) {
       if (!w.moving) {
@@ -229,7 +237,7 @@ export class TownScene {
       drawSprite(ctx, w.look, w.x, w.y, w.moving ? t : 0, { dir: w.dir, back: w.view === 'back', side: w.view === 'side', fps: 8, phase: w.phase, frame: w.moving ? null : 0, bob: 0.012, scale: sc });
     }
     this.hearts.draw(ctx);
-    for (const p of this.petals) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.sin(t + p.p) * 0.8); ctx.fillStyle = 'rgba(246,190,205,0.85)'; ctx.beginPath(); ctx.ellipse(0, 0, 6 * p.s, 3.5 * p.s, 0, 0, 7); ctx.fill(); ctx.restore(); }
+    this.drawSeason(ctx);
     for (const sp of TOWN_SPOTS) { if (!sp.plate) continue; const p = this.plateFor(sp.id); if (p) this.plate(ctx, sp.plate[0], sp.plate[1], p); }
     const b = this.badges();
     for (const sp of TOWN_SPOTS) if (sp.kind === 'bubble') this.bubble(ctx, sp, b[sp.id]);
@@ -255,6 +263,19 @@ export class TownScene {
     }
     const hour = new Date(this.w.game.clock()).getHours();
     if ((hour >= 18 || hour < 7) && this.fixed('lamps')) { ctx.globalCompositeOperation = 'lighter'; for (const [x, y] of LAMPS) glowAt(ctx, x, y, 90, '255,200,110', 0.32 + 0.04 * Math.sin(this.t * 2 + x)); ctx.globalCompositeOperation = 'source-over'; }
+  }
+
+  /** The air of the season: snow in winter, petals in spring, pollen in summer, leaves in autumn. */
+  drawSeason(ctx) {
+    const s = this.w.game?.meta?.currentSeason?.().id ?? 'bahar', t = this.t;
+    for (const p of this.petals) {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.sin(t + p.p) * 0.8);
+      if (s === 'kis') { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(0, 0, 4.5 * p.s, 0, 7); ctx.fill(); }
+      else if (s === 'hasat') { ctx.fillStyle = ['rgba(214,120,52,0.9)', 'rgba(196,150,60,0.9)', 'rgba(170,84,40,0.9)'][p.p % 3]; ctx.beginPath(); ctx.ellipse(0, 0, 8 * p.s, 4 * p.s, 0, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(110,60,30,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-8 * p.s, 0); ctx.lineTo(8 * p.s, 0); ctx.stroke(); }
+      else if (s === 'yaz') { ctx.fillStyle = `rgba(255,236,150,${0.5 + 0.4 * Math.sin(t * 3 + p.p)})`; ctx.beginPath(); ctx.arc(0, 0, 3 * p.s, 0, 7); ctx.fill(); }
+      else { ctx.fillStyle = 'rgba(246,190,205,0.85)'; ctx.beginPath(); ctx.ellipse(0, 0, 6 * p.s, 3.5 * p.s, 0, 0, 7); ctx.fill(); }
+      ctx.restore();
+    }
   }
 
   /** The run-down corners: each ruined patch over the clean square, as strong as `shown` says. */
@@ -340,12 +361,33 @@ export class TownScene {
   }
 
   note(ctx, n) {
+    if (n.speech) return this.speech(ctx, n);
     const a = clamp(Math.min((2.4 - n.life) / 0.25, n.life / 0.5), 0, 1);
     ctx.font = '700 30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const w = ctx.measureText(n.text).width + 44, h = 50, x = clamp(n.x, SIDE_CROP + w / 2 + 8, IMG_W - SIDE_CROP - w / 2 - 8);   // kept on screen
     ctx.save(); ctx.globalAlpha = a; ctx.translate(x, n.y - (2.4 - n.life) * 6);
     rrect(ctx, -w / 2, -h / 2, w, h, h / 2); paint(ctx, '#FFF7EA', 3, '#E3C08E');
     ctx.fillStyle = PAL.brownDark; ctx.fillText(n.text, 0, 2);
+    ctx.restore();
+  }
+
+  /** A townsperson talking: their name and trade, and a few wrapped lines. */
+  speech(ctx, n) {
+    const a = clamp(Math.min((6 - n.life) / 0.25, n.life / 0.5), 0, 1), maxW = 560;
+    ctx.font = '600 27px sans-serif';
+    const words = String(n.text).split(' '), lines = [];
+    let cur = '';
+    for (const w of words) { const tryL = cur ? `${cur} ${w}` : w; if (ctx.measureText(tryL).width > maxW && cur) { lines.push(cur); cur = w; } else cur = tryL; }
+    if (cur) lines.push(cur);
+    const shown = lines.slice(0, 5), lw = Math.max(...shown.map((l) => ctx.measureText(l).width)), w = Math.max(lw, 260) + 48, h = 62 + shown.length * 34;
+    const x = clamp(n.x, SIDE_CROP + w / 2 + 8, IMG_W - SIDE_CROP - w / 2 - 8), y = Math.max(h / 2 + 20, n.y - h / 2);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y);
+    rrect(ctx, -w / 2 + 3, -h / 2 + 6, w, h, 26); ctx.fillStyle = 'rgba(70,48,32,0.2)'; ctx.fill();
+    rrect(ctx, -w / 2, -h / 2, w, h, 26); paint(ctx, '#FFF9EE', 3, '#E3C08E');
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '700 24px sans-serif'; ctx.fillStyle = PAL.terracotta ?? '#C0603F'; ctx.fillText(n.name, -w / 2 + 24, -h / 2 + 30);
+    ctx.font = '600 27px sans-serif'; ctx.fillStyle = PAL.brownDark;
+    shown.forEach((l, i) => ctx.fillText(l, -w / 2 + 24, -h / 2 + 66 + i * 34));
     ctx.restore();
   }
 

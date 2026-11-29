@@ -22,7 +22,7 @@ import { CafePanel } from "./src/ui/CafePanel";
 import { Present } from "./src/ui/kit";
 import { MOTION } from "./src/ui/motion";
 import { PanelBoundary, StageCard, saleNotes } from "./src/ui/Celebration";
-import { GemShopPanel, MasteryPanel, ProjectsPanel, RescuePanel } from "./src/ui/MetaPanels";
+import { GazettePanel, GemShopPanel, MasteryPanel, ProjectsPanel, RescuePanel } from "./src/ui/MetaPanels";
 import { AchievementsPanel, HelpPanel, LettersPanel, MemoriesPanel, summaryLines } from "./src/ui/LifePanels";
 import { KitchenPanel } from "./src/ui/KitchenPanel";
 import { askPermission, clearReminders, scheduleReminders } from "./src/runtime/notify";
@@ -106,7 +106,7 @@ function App() {
   );
 }
 
-type Overlay = "quests" | "daily" | "album" | "stats" | "photo" | "settings" | "town" | "shop" | "letters" | "achievements" | "memories" | "help" | "kitchen" | "gems" | "mastery" | "projects" | "rescue";
+type Overlay = "quests" | "daily" | "album" | "stats" | "photo" | "settings" | "town" | "shop" | "letters" | "achievements" | "memories" | "help" | "kitchen" | "gems" | "mastery" | "projects" | "rescue" | "gazette";
 
 function Shell({ world, storage, problems }: { world: World; storage: NativeStorage; problems: string[] }) {
   TEXT.k = world.settings.values.bigText ? 1.15 : 1;                     // Ayarlar › Büyük yazı
@@ -220,12 +220,13 @@ function Shell({ world, storage, problems }: { world: World; storage: NativeStor
     offs.push(game.on("rescue", (e: any) => {                 // the Market saved: back to the square to see the boards come off, then Nine's thanks
       setOverlay(null); setPanel(null); go("town"); feedback.sfx("claim"); feedback.buzz([40, 40, 80]);
       const gift = Object.entries(e.gift.ingredients).map(([id, n]: any) => `${(game.ingredientsDef as any)[id]?.icon ?? ""} ${n}`).join("  ");
-      setTimeout(() => setCelebrate((prev) => prev ?? { icon: "🛒", title: "Market kurtarıldı!", lines: ["Fındık Nine: \"Ellerine sağlık evladım! Yıllardır ilk kez raflarım dolu.\"", `Hediye sepeti: ${gift}  💎 ${e.gift.gems}`, "Malzemeler artık Market'ten gelir."] }), 2600);
+      setTimeout(() => setCelebrate((prev) => prev ?? { icon: "🛒", title: "Market kurtarıldı!", lines: ["Fındık Nine: \"Kapımın çanı yeniden çalıyor. Bunu hiç unutmayacağım.\"", `Hediye sepeti: ${gift}  💎 ${e.gift.gems}`, "Kasaba uyanıyor. Malzemeler artık Market'ten gelir."] }), 2600);
     }));
     offs.push(game.on("change", (e: any) => {                 // Nine's letter arrives right after the very first sale (once)
       const r = world.rescue;
       if (e?.type === "sale" && r && !r.shown && !r.read && !r.done) { r.shown = true; setTimeout(() => setOverlay((cur) => cur ?? "rescue"), 1600); }
     }));
+    offs.push(game.on("townGrow", (e: any) => { setCelebrate((prev) => prev ?? { icon: "🏡", title: e.stars ? `Kasaba bir yıldız daha kazandı!` : `Kasaba büyüyor: ${e.stage.name}`, lines: [e.stage.text, e.stars ? `${e.stars}★ · Kasaba seninle büyümeye devam ediyor.` : "Meydana yeni sakinler geldi. Kasaba Gazetesi'nde bugünün haberleri var."] }); feedback.sfx("claim"); feedback.buzz([40, 40, 80]); }));
     offs.push(game.on("chapter", (e: any) => { setCelebrate((prev) => prev ?? { icon: "📖", title: `Bölüm ${e.chapter.id} bitti!`, lines: [e.chapter.title, e.chapter.letter, `Ödül: +${fmt(e.chapter.gold)} altın · +${e.chapter.gems} 💎`] }); feedback.sfx("claim"); feedback.buzz([40, 40, 80]); rewardCoins(); }));
     offs.push(game.on("project", (e: any) => { setOverlay(null); setPanel(null); go("town"); showToast(`${e.def.icon} ${e.def.done} Kalıcı bonus: ${e.def.bonusText}`, 4200); feedback.sfx("claim"); feedback.buzz([40, 40, 80]); }));   // the square itself shows the repair
     offs.push(game.on("staffLevel", (e: any) => { showToast(`${e.who === "waiter" ? "🐱 Garson Kedi" : "👩‍🍳 Fırıncı Kedi"} ${e.level}. seviyeye yükseldi!`, 2600); }));
@@ -332,7 +333,8 @@ function Shell({ world, storage, problems }: { world: World; storage: NativeStor
       if (target[hit]) { if (world.town.isOpen(hit)) later(() => go(target[hit])); else later(() => setOverlay("town")); }   // a building that is not open yet: the town panel says what it needs and opens it
       else if (hit.startsWith("ruin:")) { if (world.meta) world.meta.focus = hit.slice(5); later(() => setOverlay("projects")); }   // a run-down corner: its repair
       else if (hit === "daily") later(() => setOverlay("daily"));
-      else if (hit === "quests" || hit === "board") later(() => setOverlay("quests"));
+      else if (hit === "quests") later(() => setOverlay("quests"));
+      else if (hit === "board") later(() => setOverlay("gazette"));     // the notice board: today's Kasaba Gazetesi
       else if (hit === "map") later(() => go("explore"));
       else if (hit === "flowers") later(() => act.openShop("decor"));   // the flower beds lead to the café's decoration
     } else if (id === "street") {
@@ -391,6 +393,7 @@ function Shell({ world, storage, problems }: { world: World; storage: NativeStor
           <Present show={overlay === "memories"}><PanelBoundary onFail={failPanel}><MemoriesPanel /></PanelBoundary></Present>
           <Present show={overlay === "gems"}><PanelBoundary onFail={failPanel}><GemShopPanel /></PanelBoundary></Present>
           <Present show={overlay === "mastery"}><PanelBoundary onFail={failPanel}><MasteryPanel /></PanelBoundary></Present>
+          <Present show={overlay === "gazette"}><PanelBoundary onFail={failPanel}><GazettePanel /></PanelBoundary></Present>
           <Present show={overlay === "rescue"}><PanelBoundary onFail={failPanel}><RescuePanel /></PanelBoundary></Present>
           <Present show={overlay === "projects"}><PanelBoundary onFail={failPanel}><ProjectsPanel /></PanelBoundary></Present>
           <Present show={overlay === "help"}><PanelBoundary onFail={failPanel}><HelpPanel /></PanelBoundary></Present>

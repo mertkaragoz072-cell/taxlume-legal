@@ -96,7 +96,7 @@ test('guest stories: three steps in order, each pays once, the last one brings a
   const r = w.life.claimStory(look);
   assert.ok(r.ok && r.finished);
   assert.ok(w.life.story(look).finished);
-  assert.ok(w.life.letters.some((l) => /evim/.test(l.text)));
+  assert.ok(w.life.letters.some((l) => /teşekkür ederim/.test(l.text)));
   assert.equal(w.life.claimStory(look).ok, false);
 });
 

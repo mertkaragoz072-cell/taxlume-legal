@@ -11,7 +11,7 @@ import { useRefresh, useWorld } from "../runtime/context";
 import { Bar, Btn, Card, Chip, Meta, Pips, Sheet, Title } from "./kit";
 import { EmojiIcon, GameIcon, Rich } from "./icons";
 import { C, FONT, fmt, fs, useU, TYPE } from "./theme";
-import { CalendarCard, HintBar, ProjectsSection, RescueCard, SeasonCard, StoryCard, metaClaimable } from "./MetaPanels";
+import { CalendarCard, HintBar, ProjectsSection, RescueCard, TownVitalityCard, SeasonCard, StoryCard, metaClaimable } from "./MetaPanels";
 import { BranchCard, CollectAll, DeliveryCard, LuckCard, PopularityCard, DishCard, SpecialOrderCard, ThemeCard, WeekendCard } from "./LifePanels";
 import { askPermission } from "../runtime/notify";
 
@@ -238,6 +238,7 @@ export function TownPanel({ onVisit }: { onVisit: (scene: any) => void }) {
   const opened = (r: any) => { act.toast(`${r.building.icon} ${r.building.name} yeniden açıldı! −${fmt(r.cost)} altın${r.xp ? ` · +${fmt(r.xp)} XP` : ""}`, 3200); act.sfx("claim"); act.buzz([30, 40, 30]); act.openOverlay(null); act.go("town"); };   // the square shows the boards coming off
   return (
     <Sheet title="Kasaba" hint={`${open}/${list.length} bina açık · Seviye ${town.playerLevel} · 💰 ${fmt(game.gold)}`} onClose={() => act.openOverlay(null)}>
+      <TownVitalityCard more />
       {list.map((s) => {
         const d = s.def, id = d.id;
         let body: React.ReactNode, btn: React.ReactNode;

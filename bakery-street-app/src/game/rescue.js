@@ -8,13 +8,13 @@ export const NINE = 'Fındık Nine';
 /** Each step: what Nine says while it is the current one, what the player has to do, and how it is done. */
 export const RESCUE_STEPS = [
   { id: 'letter', icon: '💌', task: 'Fındık Nine\'nin mektubunu oku',
-    say: 'Hoş geldin evladım! Ben Fındık Nine. Meydandaki Market benimdi; dizlerim tutmayınca yıllar önce kapattım. Raflar tozlandı, camlar kırıldı… Ama senin fırınının kokusu bana yeniden umut verdi. Bana yardım eder misin?' },
-  { id: 'serve', icon: '☕', task: 'Kafende 5 müşteriye servis et',
-    say: 'Tamir ustası Bıyıklı Usta para ister. Kafende ilk müşterilerine servis et, birkaç altın biriktir. Ben de buradan seni izleyeceğim!' },
-  { id: 'bread', icon: '🍞', task: 'Nine\'ye sıcak bir ekmek götür',
-    say: 'Ne güzel kokular geliyor kafenden… Yıllardır taze ekmek yemedim. Bana sıcacık bir ekmek getirir misin? Karnı tok bir nine daha çok çalışır!' },
-  { id: 'pay', icon: '🔨', task: 'Bıyıklı Usta\'ya tamir parasını öde',
-    say: 'Ellerine sağlık, ekmeğin harika! Şimdi Bıyıklı Usta\'yı çağıralım: tahtaları söksün, camları taksın. Parası hazırsa hemen başlasın!' },
+    say: 'Sevgili fırıncı, bu satırları meydanın öbür ucundan, kepenkleri yıllardır inik duran Market\'ten yazıyorum. Adım Fındık. Rahmetli kocamla bu dükkânı kırk yıl çevirdik; o gidince bir kış kapattım, bir daha açamadım. Dün sabah fırınından gelen kokuyla uyandım. Bu kasabada uzun zamandır kimse bir şey pişirmiyordu. Belki yeniden denemenin vakti gelmiştir. Bana bir el uzatır mısın?' },
+  { id: 'serve', icon: '☕', task: 'Kafende ilk 5 müşteriyi ağırla',
+    say: 'Kemal Usta kepenkleri söküp camları takacak ama parasını peşin ister, huyudur. Sen önce kafende birkaç müşteri ağırla; kasa biraz dolsun, gerisini birlikte hallederiz.' },
+  { id: 'bread', icon: '🍞', task: 'Fındık Nine\'ye sıcak bir somun götür',
+    say: 'Bir ricam daha var. Kemal Usta\'yı ikna etmenin yolu midesinden geçer. Bir de bana bir dilim ayır; yıllardır fırından yeni çıkmış ekmek yemedim. Sıcak bir somun getirir misin?' },
+  { id: 'pay', icon: '🔨', task: 'Kemal Usta\'nın ücretini öde',
+    say: 'Kemal Usta ekmeği kokladı, bıyıklarının altından gülümsedi. "Yüz altına yarın sabah bu kepenkleri kaldırırım," diyor. Paran hazırsa haber ver, hemen işe başlasın.' },
 ];
 export const RESCUE_GIFT = { ingredients: { flour: 10, milk: 6, beans: 6, butter: 3, sugar: 4, egg: 4 }, gems: 2 };
 const SERVED = () => TOWN_UNLOCKS.market?.served ?? 5;
@@ -59,7 +59,7 @@ export class Rescue {
     const st = this.state();
     if (st.current?.def.id !== 'bread') return { ok: false, message: st.done ? 'Market zaten açık.' : 'Önce önceki adımı bitir.' };
     const b = this.breadStatus();
-    if (b === 'stuck') { this.game.ingredients.flour += STUCK_FLOUR; this.game.emit('change', { type: 'rescue', step: 'flour' }); return { ok: false, flour: STUCK_FLOUR, message: `Fındık Nine sana ${STUCK_FLOUR} un yolladı: "Al evladım, bununla bir ekmek pişir!"` }; }
+    if (b === 'stuck') { this.game.ingredients.flour += STUCK_FLOUR; this.game.emit('change', { type: 'rescue', step: 'flour' }); return { ok: false, flour: STUCK_FLOUR, message: `Fındık Nine sana ${STUCK_FLOUR} un yolladı: "Kilerimde biraz un kalmıştı. Al, bir somun da bana pişirirsin."` }; }
     if (b === 'bake') return { ok: false, message: 'Vitrinde ekmek yok: fırında bir ekmek pişir, sonra Nine\'ye götür.' };
     this.game.products.bread -= 1;
     this.gave = true;
@@ -76,7 +76,7 @@ export class Rescue {
     const g = this.game;
     for (const [id, n] of Object.entries(RESCUE_GIFT.ingredients)) if (g.ingredients[id] != null) g.ingredients[id] += n;
     g.player.gems = (g.player.gems ?? 0) + RESCUE_GIFT.gems;
-    g.life?.addLetter(NINE, 'Evladım, Market\'im yeniden açıldı! Yıllardır ilk kez raflarım dolu. Sepetteki malzemeler benden sana hediye. Ne zaman istersen buradayım: un, süt, kahve… Hepsi senin için!', 0, true);
+    g.life?.addLetter(NINE, 'Bu sabah kepenkleri kendi ellerimle kaldırdım. Kapının çanı çaldığında az kalsın ağlayacaktım. Raflarım dolu, camlarım pırıl pırıl. Sepetteki malzemeler benden; un, süt, kahve… Ne lazımsa buradayım. Kasaba uyanıyor fırıncı, hissediyor musun?', 0, true);
     g.life?.remember('🛒', 'Fındık Nine\'nin Market\'ini kurtardın');
     g.emit('rescue', { gift: RESCUE_GIFT, cost: r.cost });
     return { ok: true, cost: r.cost, gift: RESCUE_GIFT };

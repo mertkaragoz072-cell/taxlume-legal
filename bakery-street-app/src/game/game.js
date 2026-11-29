@@ -461,6 +461,7 @@ export class Game {
       ...(this.branch ? { branch: this.branch.exportState() } : {}),
       ...(this.meta ? { meta: this.meta.exportState() } : {}),
       ...(this.rescue ? { rescue: this.rescue.exportState() } : {}),
+      ...(this.townLife ? { townLife: this.townLife.exportState() } : {}),
     };
   }
 
@@ -491,6 +492,7 @@ export class Game {
     this.branch?.importState(state.branch);
     this.meta?.importState(state.meta);
     this.rescue?.importState(state.rescue);
+    this.townLife?.importState(state.townLife);
     this.cafe?.importState(state.cafe);
     this.emit('change', { type: 'load' });
   }
@@ -522,6 +524,7 @@ export class Game {
       branch: this.branch ? this.branch.exportState() : null,
       meta: null,
       rescue: null,
+      townLife: null,
     };
   }
 

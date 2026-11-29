@@ -250,17 +250,17 @@ function RescueAction() {
   const { world, act } = useWorld();
   const { rescue, game } = world;
   const st = rescue.state(), id = st.current?.def.id;
-  if (id === "letter") return <Btn label="Yardım ederim, Nine!" onPress={() => { rescue.readLetter(); act.sfx("claim"); }} />;
+  if (id === "letter") return <Btn label="Elimden geleni yaparım" onPress={() => { rescue.readLetter(); act.sfx("claim"); }} />;
   if (id === "serve") return <Btn variant="alt" label="Kafeye dön ve servis et" onPress={() => { act.openOverlay(null); act.go("interior"); }} />;
   if (id === "bread") {
     const b = rescue.breadStatus();
     if (b === "bake") return <Btn variant="alt" label="Fırında bir ekmek pişir" sub={`Vitrinde ${game.products.bread} ekmek`} onPress={() => { act.openOverlay(null); act.go("interior"); act.toast("🍞 Fırına dokun ve bir ekmek pişir, sonra Nine'ye götür.", 2600); }} />;
     return <Btn label={b === "stuck" ? "Nine'den un iste" : "🍞 Ekmeği Nine'ye götür"} sub={b === "ready" ? `Vitrinde ${game.products.bread} ekmek` : undefined}
-      onPress={() => { const r = rescue.giveBread(); if (r.ok) { act.sfx("claim"); act.buzz(40); act.toast("🍞 Nine: \"Mmm, sıcacık! Ellerine sağlık evladım.\"", 2800); } else act.toast(r.message, 3000); }} />;
+      onPress={() => { const r = rescue.giveBread(); if (r.ok) { act.sfx("claim"); act.buzz(40); act.toast("🍞 Fındık Nine: \"Ah, bu koku… Kırk yıl öncesine gittim. Sağ ol fırıncı.\"", 2800); } else act.toast(r.message, 3000); }} />;
   }
   if (id === "pay") {
     const n = world.town.need(world.town.unlocks.market);
-    return <Btn variant={n.missingGold ? "lack" : "go"} label="🔨 Bıyıklı Usta tamire başlasın" sub={n.missingGold ? `💰 ${fmt(n.gold)} · ${fmt(n.missingGold)} eksik` : `💰 ${fmt(n.gold)}`}
+    return <Btn variant={n.missingGold ? "lack" : "go"} label="🔨 Kemal Usta işe başlasın" sub={n.missingGold ? `💰 ${fmt(n.gold)} · ${fmt(n.missingGold)} eksik` : `💰 ${fmt(n.gold)}`}
       onPress={() => { const r = rescue.pay(); if (!r.ok) act.warn(n.missingGold ? `Tamir için ${fmt(n.missingGold)} altın daha lazım: kafende biraz daha servis et.` : r.message, 3000); }} />;
   }
   return null;
@@ -275,7 +275,7 @@ export function RescuePanel() {
   useRefresh();
   if (!rescue) return null;
   const st = rescue.state();
-  const say = st.done ? "Market'im yeniden açık! Raflarım dolu, camlarım pırıl pırıl. Sana minnettarım evladım. Malzemen bitince hep buraya gel!" : st.current.def.say;
+  const say = st.done ? "Raflarım yeniden dolu, kapımın çanı yeniden çalıyor. Bunu sana borçluyum. Un, süt, kahve; ne lazımsa buradayım. Kasaba uyanıyor fırıncı, hissediyor musun?" : st.current.def.say;
   return (
     <Sheet title="🛒 Market'i Kurtar" hint={st.done ? "Görev tamamlandı" : `Adım ${st.step + 1}/${st.steps.length}`} onClose={() => act.openOverlay(null)}>
       <NineSays text={say} />
@@ -314,5 +314,50 @@ export function RescueCard() {
       <Title name="🛒 Market'i Kurtar" note={`${st.step}/${st.steps.length}`} />
       <Meta text={`${s.def.icon} ${s.def.task}${s.need ? ` (${s.have}/${s.need})` : ""}`} />
     </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------- the living town
+/** How alive the town is: its stage, the stars past the last one, and how far to the next step. */
+export function TownVitalityCard({ more }: { more?: boolean }) {
+  const { world, act } = useWorld();
+  const tl = world.townLife, u = useU();
+  if (!tl) return null;
+  const s = tl.state();
+  return (
+    <Card tone="open" left={<EmojiIcon emoji="🏡" size={u * 7} />} right={more ? <Btn small label="Gazete" onPress={() => act.openOverlay("gazette" as any)} /> : undefined}>
+      <Title name={`${s.stage.name}${s.stars ? ` ${"★".repeat(Math.min(s.stars, 5))}${s.stars > 5 ? `×${s.stars}` : ""}` : ""}`} note="Kasabanın hâli" />
+      <Meta text={s.stage.text} />
+      <Bar value={s.frac} color={C.green} text={s.next ? `Sonraki: ${s.next.name} · ${fmt(s.toNext)} puan` : `Sonraki yıldız · ${fmt(s.toNext)} puan`} />
+      <Meta tone="muted" text="Kasaba seninle büyür: servis ettiğin her müşteri, açtığın her dükkân, onardığın her köşe ve kurduğun her dostluk kasabayı canlandırır." />
+    </Card>
+  );
+}
+
+/** Kasaba Gazetesi: today's edition, the town's state and what the townsfolk are saying. */
+export function GazettePanel() {
+  const { world, act } = useWorld();
+  const tl = world.townLife, { album } = world, u = useU();
+  useRefresh();
+  if (!tl) return null;
+  const paper = tl.news(), met = (album?.looks ?? []).filter((l: string) => album.entry?.(l));
+  const [d, m, y] = [paper.date.slice(8, 10), paper.date.slice(5, 7), paper.date.slice(0, 4)];
+  return (
+    <Sheet title="📰 Kasaba Gazetesi" hint={`${d}.${m}.${y} · her gün yeni sayı`} onClose={() => act.openOverlay(null)}>
+      <TownVitalityCard />
+      {paper.items.slice(1).map((it: any, i: number) => (   // the lead story is the town's state, shown in the card above
+        <View key={i} style={{ padding: u * 1.4, gap: u * 0.5, borderRadius: u * 1.8, backgroundColor: i === 0 ? "#FFF4D6" : "#FFFBF2", borderWidth: u * 0.25, borderColor: "#E3C08E" }}>
+          <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, i === 0 ? TYPE.heading : TYPE.body) }}>{`${it.icon}  ${it.title}`}</Text>
+          <Text allowFontScaling={false} style={{ color: C.brownDark, fontFamily: FONT.regular, fontSize: fs(u, TYPE.body), lineHeight: fs(u, TYPE.body) * 1.35 }}>{it.text}</Text>
+        </View>
+      ))}
+      <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body), marginTop: u }}>{`Kasaba sakinleri · ${met.length}/${album?.looks.length ?? 0}`}</Text>
+      {met.length ? met.map((look: string, i: number) => { const t = tl.talk(look, i); return (
+        <Card key={look} left={<EmojiIcon emoji="🐱" size={u * 6} />}>
+          <Title name={t.name} note={t.role} />
+          <Meta text={`“${t.text}”`} />
+        </Card>
+      ); }) : <Meta tone="muted" text="Kafene gelen her müşteri bu kasabanın bir sakini. Tanıştıkça burada onları da göreceksin." />}
+    </Sheet>
   );
 }

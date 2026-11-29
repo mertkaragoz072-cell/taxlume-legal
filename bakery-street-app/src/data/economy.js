@@ -157,7 +157,7 @@ export const LIFE = {
 export const ALBUM = {
   newLook: 60,
   complete: 400,
-  names: { boy_backpack: 'Sırt Çantalı Çocuk', girl_basket: 'Sepetli Kız', oldman: 'Yaşlı Amca', boy_cap: 'Şapkalı Çocuk', girl_glasses: 'Gözlüklü Kız', girl_red: 'Kırmızılı Kız', grandma: 'Nine', boy_redcap: 'Kırmızı Şapkalı Çocuk' },
+  names: { boy_backpack: 'Mısır', girl_basket: 'Ayva', oldman: 'Muhtar Rıfat', boy_cap: 'Postacı Tarçın', girl_glasses: 'Leyla', girl_red: 'Nar', grandma: 'Fındık Nine', boy_redcap: 'Çınar' },   // the townsfolk (townlife.js gives them a trade and a voice)
 };
 
 /**
