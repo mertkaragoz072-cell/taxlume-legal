@@ -14,7 +14,7 @@ interface Props {
   /** Controls both the image's box and the fallback text's font size, so a
    * missing image doesn't shift layout against a present one. */
   size: number;
-  style?: { marginRight?: number; marginBottom?: number; opacity?: number };
+  style?: { marginRight?: number; marginBottom?: number; marginVertical?: number; opacity?: number };
   /** The compendium shows a locked good as "🔒", never its real art — a
    * picture would spoil what's behind the lock the same way spelling out
    * its name would. */

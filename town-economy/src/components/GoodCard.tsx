@@ -153,7 +153,20 @@ export function GoodCard({ good, state, selected, onPress, badge, width = BASE_W
             </View>
           )}
           <View style={styles.topRow}>
-            <GoodIcon id={good.id ?? ""} fallback={good.icon} size={iconSize} source={good.art} />
+            <GoodIcon
+              id={good.id ?? ""}
+              fallback={good.icon}
+              // A painted asset icon is often wider than tall, so in the square slot
+              // it looked small and flat; it gets a bigger box that overlaps the
+              // slot's neighbours instead of pushing them.
+              size={good.art ? Math.round(iconSize * 1.3) : iconSize}
+              style={
+                good.art
+                  ? { marginVertical: -Math.round(iconSize * 0.15), marginRight: -Math.round(iconSize * 0.3) }
+                  : undefined
+              }
+              source={good.art}
+            />
             <View style={styles.changeWrap}>
               {change !== 0 && width >= 110 && (
                 <Text style={[styles.arrow, { color: positive ? COLORS.positive : COLORS.negative }]}>
