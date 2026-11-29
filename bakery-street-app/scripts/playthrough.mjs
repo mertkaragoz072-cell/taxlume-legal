@@ -82,7 +82,7 @@ export function playthrough({ days = 30, minutes = 30, seed: s0 = 1 } = {}) {
     if (meta.calendarReady()) meta.claimCalendar();
     { const st = meta.story(); if (!st.done && st.complete) { const r = meta.claimChapter(); if (r.ok) mile(`ch${r.chapter.id}`, `Bölüm ${r.chapter.id}: ${r.chapter.title}`); } }
     if (meta.seasonState().complete) meta.claimSeason();
-    if (shop.stageId >= 4 && game.gold > 6000) { const pr = PROJECTS.find((x) => !meta.project(x.id).done); if (pr && meta.donate(pr.id).done) mile(`pr:${pr.id}`, `Proje: ${pr.name}`); }
+    { const pr = PROJECTS.find((x) => !meta.project(x.id).done); if (pr && game.gold > 3000 && (shop.stageId >= 4 || pr.need.gold <= 20000) && meta.donate(pr.id).done) mile(`pr:${pr.id}`, `Proje: ${pr.name}`); }   // the small repairs early, the big ones once the café is grown
     if ((game.stats.handMade ?? 0) < 40 && rng() < 0.05) { const o = cafe.openOrders().find((x) => !cafe.orderReady(x)); if (o) { for (const [ing, n] of Object.entries(game.productsDef[o.product].ingredients)) if (game.ingredients[ing] < n) game.buyIngredient(ing, n, true); game.handMake(o.product); } }   // now and then the player makes an order by hand
     for (const d of GEM_SHOP) if (d.kind === 'perk' && !meta.has(d.id) && game.player.gems >= d.gems + 5) meta.buy(d.id);
     if (!ex.active) { const open = ex.list().filter((r) => r.status === 'available' || r.status === 'idle' || r.missing.length === 0); const r = open[open.length - 1]; if (r) ex.start(r.def.id); }

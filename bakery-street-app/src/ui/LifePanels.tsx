@@ -238,7 +238,7 @@ const HELP: [string, string, string][] = [
   ["📅", "Giriş Takvimi", "Oynadığın her gün takvime bir işaret koy. 7., 14., 21. ve 30. günlerde elmaslı büyük ödüller var; gün kaçırırsan ilerlemen kaybolmaz."],
   ["💎", "Elmas Dükkânı", "Menü › Elmas Dükkânı: elmaslarınla kalıcı ayrıcalıklar (uzun sıra, sabırlı müşteri, ünlü menü, büyük kasa) ya da yardımcılar (ekstra sürpriz kutusu, eleştirmen daveti, hızlı fırın) al."],
   ["⭐", "Ustalık ve Personel", "Bir ürünü ne kadar çok yaparsan o kadar ustalaşırsın: her yıldız o ürünün satışına kalıcı +%3 katar. Garson kedi satışla hızlanır, fırıncı kedi tecrübeyle bazen bir tane fazla yapar."],
-  ["⛲", "Kasaba Projeleri", "Kasaba panelinin altında: vitrindeki ürünlerden ve altından bağış yap. Biten proje kafene kalıcı bonus verir."],
+  ["🔨", "Kasabayı Onar", "Kasaba meydanı bakımsız: kuru çeşme, solmuş bahçe, kırık lambalar, çatlak taşlar. Meydandaki harap köşeye dokun, vitrindeki ürünlerden ve altından bağış yap. Her bağışta köşe biraz düzelir; bitince yepyeni görünür ve kafen kalıcı bonus kazanır. En sonunda şenlik!"],
   ["🍂", "Mevsimler", "Her mevsimin kendi ürünleri var: daha sık istenir ve %10 daha çok kazandırır. Yeterince satarsan mevsim rozetini kazanırsın. Seviye sınırı 50: 30'dan sonra her 5 seviyede elmas gelir."],
 ];
 

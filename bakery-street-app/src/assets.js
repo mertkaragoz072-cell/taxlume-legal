@@ -1,4 +1,5 @@
 import { EQUIPMENT_ART, SHOP_ITEMS, ITEM_LEVELS } from './data/economy.js';
+import { TOWN_RUINS } from './data/town-ruins.js';
 
 // Artwork registry: every image the game draws, keyed by name.
 //
@@ -36,6 +37,8 @@ export const PROPS = ['barrel', 'barrel2', 'barrel_flowers', 'bench_iron', 'benc
   'chalkboard', 'crates', 'fountain', 'lamp', 'lamp_triple', 'planter_blue', 'planter_blue2', 'planter_box', 'planter_flowers', 'planter_flowers2',
   'planter_green', 'planter_wood', 'pot_flowers', 'pot_small', 'pot_topiary', 'pot_topiary2', 'urn'];
 for (const name of PROPS) MANIFEST[`prop-${name}`] = `assets/props/${name}.webp`;
+// The run-down corners of the town square, one per town project (scripts/town_ruins.py cuts them).
+for (const id of Object.keys(TOWN_RUINS)) MANIFEST[`town-ruin-${id}`] = `assets/town/ruin-${id}.webp`;
 
 // Cafe interior art is drop-in: a name listed in INTERIOR_ART is loaded from assets/interior/<name>.webp and used by the scene instead of
 // its own drawing. Names that are not listed are never requested (no 404 noise). Possible names: wall, floor, oven, counter, showcase,

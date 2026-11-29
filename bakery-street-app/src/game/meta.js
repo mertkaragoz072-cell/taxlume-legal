@@ -20,13 +20,20 @@ export const GEM_SHOP = [
 /** Recipe mastery: units made of a product for each star; every star adds `share` to that product's sales. */
 export const MASTERY = { stars: [25, 100, 300, 800, 2000], share: 0.03 };
 
-/** Town projects: donate products and gold over days; a finished project gives the café a lasting bonus. */
+/**
+ * Town projects: the town square starts run-down (a dry fountain, wilted beds and a broken bench, dead lamps, worn signs, cracked stones)
+ * and every project repairs one corner of it, which the town scene shows. Donate products and gold over days; a finished project gives
+ * the café a lasting bonus. `spot` is where the corner is on the town picture: the tap area (unless `tap` is false) and where its repair plate hangs.
+ */
 export const PROJECTS = [
-  { id: 'fountain', icon: '⛲', name: 'Çeşmenin Onarımı', desc: 'Meydandaki eski çeşme yeniden akar.', need: { gold: 15000, bread: 120, coffee: 120 }, bonus: { sale: 0.03 }, bonusText: 'Bütün satışlar +%3' },
-  { id: 'park', icon: '🌳', name: 'Kasaba Parkı', desc: 'Kafenin karşısındaki park yeniden açılır.', need: { gold: 50000, croissant: 200, latte: 150 }, bonus: { arrival: 0.05 }, bonusText: 'Müşteriler %5 daha sık gelir' },
-  { id: 'mill', icon: '🌾', name: 'Kasaba Değirmeni', desc: 'Taze un kasabanın kendi değirmeninden gelir.', need: { gold: 120000, cake: 150, simit: 250 }, bonus: { speed: 0.05 }, bonusText: 'Üretim %5 daha hızlı' },
-  { id: 'festival', icon: '🎪', name: 'Kasaba Şenliği', desc: 'Her yıl kafenin önünde şenlik kurulur.', need: { gold: 300000, muffin: 250, mocha: 300, waffle: 150 }, bonus: { sale: 0.05 }, bonusText: 'Bütün satışlar +%5' },
+  { id: 'fountain', icon: '⛲', name: 'Çeşme', desc: 'Meydandaki çeşme kurumuş, havuzu çatlamış. Onar, yeniden şırıl şırıl aksın.', done: 'Çeşme yeniden akıyor!', need: { gold: 1500, bread: 25, coffee: 25 }, bonus: { sale: 0.02 }, bonusText: 'Bütün satışlar +%2', spot: { box: [775, 820, 1024, 1110], plate: [905, 800] } },
+  { id: 'garden', icon: '🌷', name: 'Bahçe ve Bank', desc: 'Çiçekler solmuş, bankın tahtası kırık. Yeni fideler dik, bankı onar.', done: 'Bahçe çiçek açtı, bank yepyeni!', need: { gold: 6000, bread: 60, croissant: 40 }, bonus: { arrival: 0.04 }, bonusText: 'Müşteriler %4 daha sık gelir', spot: { box: [0, 900, 210, 1110], plate: [105, 890] } },
+  { id: 'lamps', icon: '🏮', name: 'Sokak Lambaları', desc: 'Lambaların camı kırık, akşamları meydan karanlık. Yenile, ışıl ışıl olsun.', done: 'Lambalar yeniden yanıyor!', need: { gold: 18000, coffee: 100, latte: 60 }, bonus: { speed: 0.04 }, bonusText: 'Üretim %4 daha hızlı', spot: { box: [0, 170, 80, 640], plate: [110, 470] } },
+  { id: 'signs', icon: '📋', name: 'Pano ve Tabelalar', desc: 'Duyuru panosu yırtık, tabelalar solmuş. Boya, yeni ilanlar as.', done: 'Pano ve tabelalar pırıl pırıl!', need: { gold: 45000, cake: 60, simit: 120 }, bonus: { sale: 0.03 }, bonusText: 'Bütün satışlar +%3', spot: { box: [0, 690, 160, 890], plate: [80, 670], tap: false } },   // the board and the map sign keep their own taps
+  { id: 'plaza', icon: '🧱', name: 'Meydan Taşları', desc: 'Taşlar çatlamış, aralarında ot bitmiş. Meydanı baştan döşe.', done: 'Meydan yepyeni taşlarla döşendi!', need: { gold: 100000, croissant: 250, mocha: 150, kurabiye: 80 }, bonus: { arrival: 0.05 }, bonusText: 'Müşteriler %5 daha sık gelir', spot: { circle: [512, 1000, 120], plate: [512, 1040] } },
+  { id: 'festival', icon: '🎪', name: 'Kasaba Şenliği', desc: 'Kasaba onarıldı, sıra kutlamada! Meydanı bayraklarla ve fenerlerle süsle.', done: 'Meydan şenlik bayraklarıyla süslendi!', need: { gold: 300000, muffin: 250, mocha: 300, waffle: 150 }, bonus: { sale: 0.05 }, bonusText: 'Bütün satışlar +%5', spot: { box: [300, 560, 720, 640], plate: [512, 610] } },
 ];
+
 
 /** The 30-day calendar: one tick a day you play; days 7, 14, 21, 30 are the big ones. */
 export const CALENDAR = { days: 30, gold: [80, 160], big: { 7: { gems: 3, gold: 600 }, 14: { gems: 5, gold: 1200 }, 21: { gems: 6, gold: 1800 }, 30: { gems: 12, gold: 3000 } } };
@@ -258,11 +265,12 @@ export function validateMeta(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const date = (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null);
   const projects = {};
+  const OLD = { garden: 'park', lamps: 'mill' };              // the first town projects, renamed when they moved onto the square
   for (const p of PROJECTS) {
-    const r = raw.projects?.[p.id];
+    const r = raw.projects?.[p.id] ?? raw.projects?.[OLD[p.id]];
     if (!r || typeof r !== 'object') continue;
     if (r.done === true) { projects[p.id] = { done: true }; continue; }
-    const o = {}; for (const k of Object.keys(p.need)) if (isInt(r[k])) o[k] = Math.min(r[k], p.need[k]);
+    const o = {}; for (const k of Object.keys(p.need)) if (isInt(r[k])) o[k] = Math.min(r[k], p.need[k] - 1);   // a project is finished only by a donation
     projects[p.id] = o;
   }
   return {

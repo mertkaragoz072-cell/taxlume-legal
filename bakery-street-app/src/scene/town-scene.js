@@ -11,6 +11,8 @@ import { LOOKS } from '../game/customers.js';
 import { PAL } from '../palette.js';
 import { rrect, paint, glowAt, gradeScreen, clamp } from '../util.js';
 import { applyDaylight } from './daylight.js';
+import { PROJECTS } from '../game/meta.js';
+import { TOWN_RUINS } from '../data/town-ruins.js';
 
 export const IMG_W = 1024, IMG_H = 1267;
 const TOP = 105;                     // the backdrop was cut from a 1536-tall picture at this row: coordinates below are written in that picture and shifted
@@ -51,6 +53,29 @@ export class TownScene {
     this.walkers = [0, 1, 2, 3].map((i) => this.newWalker(i));
     this.hearts = new Hearts();
     this.notes = [];                     // little speech bubbles: { x, y, text, life }
+    this.repaired = {};                  // project id -> seconds since it was finished (the ruin fades away, sparkles rise)
+    this.sparks = [];
+    this.shown = {};                     // project id -> the ruin's drawn strength, eased toward its target (a donation visibly lightens it)
+    world.game?.on?.('project', ({ def }) => this.celebrate(def));
+  }
+
+  get meta() { return this.w.game?.meta ?? null; }
+  /** Whether a corner of the square is repaired (no meta: the square is shown whole, as before). */
+  fixed(id) { const m = this.meta; return !m || !!m.projects[id]?.done; }
+  /** The unfinished project whose plate shows on the square: the first one in the list. */
+  nextProject() { const m = this.meta; return m ? PROJECTS.find((p) => !m.projects[p.id]?.done) ?? null : null; }
+  /** How strongly a ruin is drawn: full when nothing was given, lighter as donations come in, gone when repaired. */
+  ruinTarget(id) {
+    const m = this.meta; if (!m) return 0;
+    const s = m.project(id); if (s.done) return 0;
+    return 1 - 0.4 * (s.frac ?? 0);
+  }
+  celebrate(def) {
+    this.repaired[def.id] = 0;
+    const sp = def.spot, [cx, cy] = sp.circle ?? [(sp.box[0] + sp.box[2]) / 2, (sp.box[1] + sp.box[3]) / 2];
+    for (let i = 0; i < 46; i++) { const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 220; this.sparks.push({ x: cx + Math.cos(a) * 30, y: cy + Math.sin(a) * 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, life: 1.2 + Math.random() * 0.8, c: ['#FFE08A', '#FFF7EA', '#F6BECD', '#9CD07A'][i % 4] }); }
+    this.notes = [];
+    this.say([Math.min(Math.max(cx, 200), 824), cy - 120], def.done);
   }
 
   newWalker(i) {
@@ -82,6 +107,13 @@ export class TownScene {
       const w = this.walkers[i];
       if (Math.abs(p.x - w.x) < 48 && p.y > w.y - 125 && p.y < w.y + 12) return `cat:${i}`;
     }
+    const next = this.nextProject();
+    if (next && Math.hypot(p.x - next.spot.plate[0], p.y - next.spot.plate[1]) < 70) return `ruin:${next.id}`;
+    for (const pr of PROJECTS) {                                 // a run-down corner: tapping it opens its repair
+      if (pr.id === 'festival' || pr.spot.tap === false || this.fixed(pr.id)) continue;
+      const s = pr.spot;
+      if (s.circle ? Math.hypot(p.x - s.circle[0], p.y - s.circle[1]) <= s.circle[2] : p.x >= s.box[0] && p.x <= s.box[2] && p.y >= s.box[1] && p.y <= s.box[3]) return `ruin:${pr.id}`;
+    }
     for (const sp of TOWN_SPOTS) {
       if (sp.circle) { const [cx, cy, r] = sp.circle; if (Math.hypot(p.x - cx, p.y - cy) <= r) return sp.id; continue; }
       const [x0, y0, x1, y1] = sp.box; if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) return sp.id;
@@ -95,6 +127,11 @@ export class TownScene {
     if (id.startsWith('cat:')) {                               // petting: the cat stops, purrs and hearts float up
       const w = this.walkers[+id.slice(4)];
       if (w) { w.moving = false; w.wait = 3.5; this.hearts.add(w.x, w.y - 105); this.say([w.x, w.y - 150], ['Mırr…', 'Prrr…', 'Miyav!', 'Ne güzel!'][Math.floor(Math.random() * 4)]); }
+      return;
+    }
+    if (id.startsWith('ruin:')) {
+      const pr = PROJECTS.find((x) => x.id === id.slice(5));
+      if (pr) { const sp = pr.spot, at = sp.circle ? [sp.circle[0], sp.circle[1] - 100] : [(sp.box[0] + sp.box[2]) / 2, sp.box[1] - 20]; this.say([Math.min(Math.max(at[0], 200), 824), at[1]], ['Burası onarılmalı…', 'Kasaba yardım bekliyor', 'Birlikte düzeltelim!'][Math.floor(Math.random() * 3)]); }
       return;
     }
     this.flash[id] = 0;
@@ -115,6 +152,13 @@ export class TownScene {
     this.hearts.update(dt);
     this.ripples = this.ripples.filter((r) => r.t < 1.4);
     for (const n of this.notes) n.life -= dt;
+    for (const k of Object.keys(this.repaired)) { this.repaired[k] += dt; if (this.repaired[k] > 4) delete this.repaired[k]; }
+    for (const s of this.sparks) { s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 260 * dt; s.vx *= 0.98; }
+    this.sparks = this.sparks.filter((s) => s.life > 0);
+    for (const id of Object.keys(TOWN_RUINS)) {               // the ruin eases to its strength: slowly when a project is finished (a visible repair), quickly otherwise
+      const want = this.ruinTarget(id), cur = this.shown[id] ?? want, rate = want < cur ? (this.fixed(id) ? 0.55 : 1.2) : 4;
+      this.shown[id] = cur + Math.sign(want - cur) * Math.min(Math.abs(want - cur), rate * dt);
+    }
     this.notes = this.notes.filter((n) => n.life > 0);
     for (const p of this.petals) { p.y += 18 * p.s * dt; p.x += Math.sin(this.t * 0.8 + p.p) * 12 * dt + 6 * dt; if (p.y > 900) { p.y = -20; p.x = Math.random() * IMG_W; } if (p.x > IMG_W + 20) p.x = -20; }
     for (const w of this.walkers) {
@@ -165,8 +209,10 @@ export class TownScene {
       ctx.fillStyle = e; ctx.fillRect(-10, f.oy - 1, v.vw + 20, 70 * f.s + 1);
     }
     ctx.save(); ctx.translate(f.ox, f.oy); ctx.scale(f.s, f.s);
+    this.drawRuins(ctx);
     this.drawGlows(ctx);
-    this.drawFountain(ctx);
+    if (this.fixed('fountain')) this.drawFountain(ctx);
+    if (this.fixed('festival')) this.drawBunting(ctx);
     for (const w of [...this.walkers].sort((a, b) => a.y - b.y)) {
       const sc = 1.15 + (w.y - PLAZA.y0) / (PLAZA.y1 - PLAZA.y0) * 0.25;
       drawSprite(ctx, w.look, w.x, w.y, w.moving ? t : 0, { dir: w.dir, back: w.view === 'back', side: w.view === 'side', fps: 8, phase: w.phase, frame: w.moving ? null : 0, bob: 0.012, scale: sc });
@@ -177,6 +223,10 @@ export class TownScene {
     const b = this.badges();
     for (const sp of TOWN_SPOTS) if (sp.kind === 'bubble') this.bubble(ctx, sp, b[sp.id]);
     if (b.map) this.dot(ctx, 985, 760 - TOP);
+    this.drawSparks(ctx);
+    const np = this.nextProject();
+    if (np && np.id !== 'festival') this.repairPlate(ctx, np);
+    else if (np && Object.keys(TOWN_RUINS).every((id) => this.fixed(id))) this.repairPlate(ctx, np);    // the festival's plate once the square is whole
     for (const n of this.notes) this.note(ctx, n);
     ctx.restore();
     gradeScreen(ctx, { warm: 0.08, vignette: 0.08, floorFade: 0 });
@@ -193,7 +243,61 @@ export class TownScene {
       else { const [x0, y0, x1, y1] = sp.box; rrect(ctx, x0 + 6, y0 + 6, x1 - x0 - 12, y1 - y0 - 12, 24); ctx.fill(); }
     }
     const hour = new Date(this.w.game.clock()).getHours();
-    if (hour >= 18 || hour < 7) { ctx.globalCompositeOperation = 'lighter'; for (const [x, y] of LAMPS) glowAt(ctx, x, y, 90, '255,200,110', 0.32 + 0.04 * Math.sin(this.t * 2 + x)); ctx.globalCompositeOperation = 'source-over'; }
+    if ((hour >= 18 || hour < 7) && this.fixed('lamps')) { ctx.globalCompositeOperation = 'lighter'; for (const [x, y] of LAMPS) glowAt(ctx, x, y, 90, '255,200,110', 0.32 + 0.04 * Math.sin(this.t * 2 + x)); ctx.globalCompositeOperation = 'source-over'; }
+  }
+
+  /** The run-down corners: each ruined patch over the clean square, as strong as `shown` says. */
+  drawRuins(ctx) {
+    for (const [id, [x, y, w, h]] of Object.entries(TOWN_RUINS)) {
+      const a = this.shown[id] ?? this.ruinTarget(id);
+      if (a <= 0.01) continue;
+      const img = getImage(`town-ruin-${id}`); if (!img) continue;
+      ctx.save(); ctx.globalAlpha = Math.min(1, a); ctx.drawImage(img, x, y, w, h); ctx.restore();
+    }
+  }
+
+  /** The repair plate on the next corner to fix: its icon, its name and how far the donations are. */
+  repairPlate(ctx, pr) {
+    const s = this.meta.project(pr.id), [x, y] = pr.spot.plate, bob = Math.sin(this.t * 1.8) * 4;
+    const text = `Onar: ${pr.name} · %${Math.round((s.frac ?? 0) * 100)}`;
+    ctx.save(); ctx.translate(x, y + bob);
+    ctx.font = '700 30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(text).width + 44, h = 56, cx = clamp(0, SIDE_CROP + w / 2 + 6 - x, IMG_W - SIDE_CROP - w / 2 - 6 - x);
+    ctx.translate(cx, 0);
+    rrect(ctx, -w / 2 + 3, -h / 2 + 5, w, h, h / 2); ctx.fillStyle = 'rgba(70,48,32,0.22)'; ctx.fill();
+    rrect(ctx, -w / 2, -h / 2, w, h, h / 2); paint(ctx, '#FFF1D2', 4, PAL.terracotta);
+    ctx.fillStyle = PAL.brownDark; ctx.fillText(text, 0, 2);
+    ctx.restore();
+  }
+
+  drawSparks(ctx) {
+    for (const s of this.sparks) { ctx.globalAlpha = clamp(s.life / 0.6, 0, 1); ctx.fillStyle = s.c; ctx.beginPath(); ctx.arc(s.x, s.y, 7, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+
+  /** The festival: strings of little flags and lanterns across the square, swaying in the wind. */
+  drawBunting(ctx) {
+    const t = this.t, k = this.repaired.festival != null ? clamp(this.repaired.festival / 1.5, 0, 1) : 1;
+    const colors = ['#D9604C', '#FFF1D2', '#7FB069', '#E9A93A', '#6C9BD2'];
+    ctx.save(); ctx.globalAlpha = k;
+    for (const [x0, x1, y0, sag, n, ph] of [[36, 998, 548, 92, 17, 0], [150, 880, 600, 60, 13, 1.7]]) {
+      const pt = (u) => { const sw = Math.sin(t * 1.2 + ph + u * 3) * 4; return [x0 + (x1 - x0) * u, y0 + sag * 4 * u * (1 - u) + sw]; };
+      ctx.strokeStyle = '#6B4A33'; ctx.lineWidth = 3; ctx.beginPath();
+      for (let i = 0; i <= 30; i++) { const [x, y] = pt(i / 30); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.stroke();
+      for (let i = 1; i < n; i++) {
+        const u = i / n, [x, y] = pt(u), [x2, y2] = pt(u + 0.5 / n), sw = Math.sin(t * 2 + i + ph) * 3;
+        ctx.beginPath(); ctx.moveTo(x - 15, y); ctx.lineTo(x + 15, y + (y2 - y) * 0.3); ctx.lineTo(x + sw, y + 34); ctx.closePath();
+        paint(ctx, colors[(i + (ph ? 2 : 0)) % colors.length], 2, '#6B4A33');
+      }
+    }
+    for (const [x, y] of [[300, 640], [512, 652], [724, 640]]) {   // paper lanterns
+      const sw = Math.sin(t * 1.5 + x) * 3;
+      glowAt(ctx, x + sw, y + 30, 46, '255,200,110', 0.25);
+      ctx.beginPath(); ctx.ellipse(x + sw, y + 30, 18, 24, 0, 0, 7); paint(ctx, '#E86A4E', 2.5, '#7A3A26');
+      ctx.fillStyle = '#7A3A26'; ctx.fillRect(x + sw - 9, y + 4, 18, 5); ctx.fillRect(x + sw - 9, y + 52, 18, 5);
+    }
+    ctx.restore();
   }
 
   /** Glitter on the basin, and rings when the fountain is tapped. */

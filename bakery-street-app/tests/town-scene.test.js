@@ -61,3 +61,26 @@ test('town square: a closed building shows what it needs, an open one shows noth
   for (const w of c.scene.walkers) assert.ok(Math.hypot(w.x - 512, w.y - 787) < 140, 'tapping the paw circle gathers the cats');
   c.scene.tapBuilding('fountain'); assert.ok(c.scene.ripples.length && c.scene.notes.length);
 });
+
+test('town repairs: run-down corners open their repair, a finished one is whole again and keeps its own tap; the board keeps its tap', async () => {
+  const { Meta, PROJECTS } = await import('../src/game/meta.js');
+  const { game, scene } = make();
+  const meta = new Meta(game);
+  for (const w of scene.walkers) { w.x = -999; w.y = -999; }
+  const at = (x, y) => { const f = scene.fit(); return [x * f.s + f.ox, y * f.s + f.oy]; };
+  assert.equal(scene.hitTest(...at(905, 960)), 'ruin:fountain');
+  assert.equal(scene.hitTest(...at(100, 1000)), 'ruin:garden');
+  assert.equal(scene.hitTest(...at(80, 790)), 'board');                       // the signs are repaired from their plate only
+  assert.ok(scene.ruinTarget('fountain') === 1 && scene.nextProject().id === 'fountain');
+  const fp = PROJECTS[0].spot.plate;
+  assert.equal(scene.hitTest(...at(fp[0], fp[1])), 'ruin:fountain');
+  meta.projects.fountain = { gold: 1500 };
+  assert.ok(scene.ruinTarget('fountain') < 1, 'a donation lightens the ruin');
+  meta.projects.fountain = { done: true };
+  game.emit('project', { def: PROJECTS[0] });
+  assert.equal(scene.ruinTarget('fountain'), 0);
+  assert.ok(scene.sparks.length > 0);
+  assert.equal(scene.hitTest(...at(905, 960)), 'fountain');
+  assert.equal(scene.nextProject().id, 'garden');
+  scene.update(0.5); scene.render(mockCtx());
+});

@@ -63,6 +63,8 @@ const OUT = '/tmp/ui-smoke';
       await step(`town: ${id}`, async () => { await tapSpot(id); await expect(id, want); await p.getByLabel('Kapat').first().click(); await p.waitForTimeout(400); });
     }
     await step('town: flower beds open the café decoration shop', async () => { await tapSpot('flowers'); await p.waitForTimeout(900); await expect('flowers', { scene: 'interior', overlay: 'shop' }); await p.getByLabel('Kapat').first().click(); await click('Kasaba'); await p.waitForTimeout(800); });
+    for (const id of ['fountain', 'bench']) await step(`town: the run-down ${id} opens its repair`, async () => { await tapSpot(id); await p.waitForTimeout(400); await expect(id, { scene: 'town', overlay: 'projects' }); await p.getByLabel('Kapat').first().click(); await p.waitForTimeout(400); });
+    await step('town: repair the fountain and the garden (the square shows them whole)', () => p.evaluate(() => { const m = window.__world.meta; for (const id of ['fountain', 'garden']) m.projects[id] = { done: true }; m.game.emit('change', { type: 'project' }); }));
     for (const id of ['fountain', 'bench', 'paw']) await step(`town: ${id} (a small reaction, no screen)`, async () => { await tapSpot(id); await expect(id, { scene: 'town', overlay: null }); });
     await step('town: the map sign goes to Keşif', async () => { await tapSpot('map'); await expect('map', { scene: 'explore' }); });
     await step('nav: Fırın & Kafe', () => click('Fırın & Kafe'));

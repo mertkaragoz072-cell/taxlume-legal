@@ -168,19 +168,32 @@ export function MasteryPanel() {
 }
 
 /** Town projects (in the Kasaba panel): give products and gold over time; a finished project helps the café for good. */
-export function ProjectsSection() {
+export function ProjectsPanel() {
+  const { world, act } = useWorld();
+  const { meta } = world;
+  useRefresh();
+  if (!meta) return null;
+  return (
+    <Sheet title="🔨 Kasabayı Onar" hint={`${meta.projectsDone()}/${PROJECTS.length} köşe onarıldı · 💰 ${fmt(world.game.gold)}`} onClose={() => { meta.focus = null; act.openOverlay(null); }}>
+      <ProjectsSection plain />
+    </Sheet>
+  );
+}
+
+export function ProjectsSection({ plain }: { plain?: boolean }) {
   const { world, act } = useWorld();
   const { meta, game } = world, u = useU();
   if (!meta) return null;
+  const list = PROJECTS.slice().sort((a, b) => (b.id === meta.focus ? 1 : 0) - (a.id === meta.focus ? 1 : 0) || (meta.project(a.id).done ? 1 : 0) - (meta.project(b.id).done ? 1 : 0));
   return (
     <>
-      <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body), marginTop: u }}>{`Kasaba projeleri · ${meta.projectsDone()}/${PROJECTS.length}`}</Text>
-      <Meta tone="muted" text="Vitrindeki ürünlerden ve altından bağış yap (kasada 300 altın kalır). Bitince kafen kalıcı bonus kazanır." />
-      {PROJECTS.map((p) => {
+      {plain ? null : <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body), marginTop: u }}>{`Kasabayı onar · ${meta.projectsDone()}/${PROJECTS.length}`}</Text>}
+      <Meta tone="muted" text="Kasaba yıllardır bakımsız. Vitrindeki ürünlerden ve altından bağış yap (kasada 300 altın kalır): her bağışta o köşe biraz düzelir, bitince meydanda yepyeni görünür ve kafen kalıcı bonus kazanır." />
+      {list.map((p) => {
         const s = meta.project(p.id) as any;
         return (
           <Card key={p.id} tone={s.done ? "open" : undefined} left={<EmojiIcon emoji={p.icon} size={u * 7} />}
-            right={s.done ? <Btn small label="✓ Bitti" disabled /> : <Btn label="Bağış Yap" onPress={() => { const r = meta.donate(p.id); if (r.ok) { act.sfx(r.done ? "claim" : "tap"); act.toast(r.done ? `${p.icon} ${p.name} tamamlandı! ${p.bonusText}` : `${p.icon} Bağış yapıldı, teşekkürler!`, r.done ? 3400 : 1800); } else act.warn(r.message, 3000); }} />}>
+            right={s.done ? <Btn small label="✓ Bitti" disabled /> : <Btn label="Bağış Yap" onPress={() => { const r = meta.donate(p.id); if (r.ok) { act.sfx(r.done ? "claim" : "tap"); if (!r.done) act.toast(`${p.icon} Bağış yapıldı, ${p.name} biraz daha düzeldi!`, 1800); } else act.warn(r.message, 3000); }} />}>
             <Title name={p.name} note={s.done ? "Tamamlandı" : `%${Math.round(s.frac * 100)}`} />
             <Meta text={p.desc} />
             {s.done ? null : s.parts.map((x: any) => {

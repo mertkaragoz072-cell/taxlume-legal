@@ -22,7 +22,7 @@ import { CafePanel } from "./src/ui/CafePanel";
 import { Present } from "./src/ui/kit";
 import { MOTION } from "./src/ui/motion";
 import { PanelBoundary, StageCard, saleNotes } from "./src/ui/Celebration";
-import { GemShopPanel, MasteryPanel } from "./src/ui/MetaPanels";
+import { GemShopPanel, MasteryPanel, ProjectsPanel } from "./src/ui/MetaPanels";
 import { AchievementsPanel, HelpPanel, LettersPanel, MemoriesPanel, summaryLines } from "./src/ui/LifePanels";
 import { KitchenPanel } from "./src/ui/KitchenPanel";
 import { askPermission, clearReminders, scheduleReminders } from "./src/runtime/notify";
@@ -106,7 +106,7 @@ function App() {
   );
 }
 
-type Overlay = "quests" | "daily" | "album" | "stats" | "photo" | "settings" | "town" | "shop" | "letters" | "achievements" | "memories" | "help" | "kitchen" | "gems" | "mastery";
+type Overlay = "quests" | "daily" | "album" | "stats" | "photo" | "settings" | "town" | "shop" | "letters" | "achievements" | "memories" | "help" | "kitchen" | "gems" | "mastery" | "projects";
 
 function Shell({ world, storage, problems }: { world: World; storage: NativeStorage; problems: string[] }) {
   TEXT.k = world.settings.values.bigText ? 1.15 : 1;                     // Ayarlar › Büyük yazı
@@ -218,7 +218,7 @@ function Shell({ world, storage, problems }: { world: World; storage: NativeStor
     }));
     offs.push(game.on("secret", ({ def }: any) => setCelebrate((prev) => prev ?? { icon: def.icon, title: `Gizli tarif: ${def.name}!`, lines: ["Kendi karışımınla yeni bir tarif buldun.", "Artık müşteriler de bunu isteyebilir."] })));
     offs.push(game.on("chapter", (e: any) => { setCelebrate((prev) => prev ?? { icon: "📖", title: `Bölüm ${e.chapter.id} bitti!`, lines: [e.chapter.title, e.chapter.letter, `Ödül: +${fmt(e.chapter.gold)} altın · +${e.chapter.gems} 💎`] }); feedback.sfx("claim"); feedback.buzz([40, 40, 80]); rewardCoins(); }));
-    offs.push(game.on("project", (e: any) => { setCelebrate((prev) => prev ?? { icon: e.def.icon, title: `${e.def.name} tamamlandı!`, lines: [e.def.desc, `Kalıcı bonus: ${e.def.bonusText}`] }); feedback.sfx("claim"); feedback.buzz([40, 40, 80]); }));
+    offs.push(game.on("project", (e: any) => { setOverlay(null); setPanel(null); go("town"); showToast(`${e.def.icon} ${e.def.done} Kalıcı bonus: ${e.def.bonusText}`, 4200); feedback.sfx("claim"); feedback.buzz([40, 40, 80]); }));   // the square itself shows the repair
     offs.push(game.on("staffLevel", (e: any) => { showToast(`${e.who === "waiter" ? "🐱 Garson Kedi" : "👩‍🍳 Fırıncı Kedi"} ${e.level}. seviyeye yükseldi!`, 2600); }));
     offs.push(game.on("critic", (e: any) => { setCelebrate((prev) => prev ?? { icon: "🎩", title: "Gizemli eleştirmendi!", lines: [e.fast ? "Hızlı ve sıcak servisine bayıldı." : "Lezzetini çok beğendi.", `Ödül: +${fmt(e.gold)} altın${e.gems ? ` · +${e.gems} 💎` : ""}`, "Yorumu Mektuplar'da."] }); feedback.sfx("claim"); feedback.buzz([40, 40, 80]); rewardCoins(); }));
     offs.push(game.on("album", (e: any) => { if (e.gold) rewardCoins(); }));
@@ -248,7 +248,7 @@ function Shell({ world, storage, problems }: { world: World; storage: NativeStor
       levelUps.push(e);
     }));
     return () => offs.forEach((o) => o?.());
-  }, [game, feedback, showToast, world]);
+  }, [game, feedback, showToast, world, go]);
 
   useEffect(() => {
     feedback.init();
@@ -320,6 +320,7 @@ function Shell({ world, storage, problems }: { world: World; storage: NativeStor
       if (hit.startsWith("cat:")) { petted(); return; }
       const later = (fn: () => void) => setTimeout(fn, 220);    // the tapped piece glows first; a panel opening under the finger also cannot catch the same tap
       if (target[hit]) { if (world.town.isOpen(hit)) later(() => go(target[hit])); else later(() => setOverlay("town")); }   // a building that is not open yet: the town panel says what it needs and opens it
+      else if (hit.startsWith("ruin:")) { if (world.meta) world.meta.focus = hit.slice(5); later(() => setOverlay("projects")); }   // a run-down corner: its repair
       else if (hit === "daily") later(() => setOverlay("daily"));
       else if (hit === "quests" || hit === "board") later(() => setOverlay("quests"));
       else if (hit === "map") later(() => go("explore"));
@@ -380,6 +381,7 @@ function Shell({ world, storage, problems }: { world: World; storage: NativeStor
           <Present show={overlay === "memories"}><PanelBoundary onFail={failPanel}><MemoriesPanel /></PanelBoundary></Present>
           <Present show={overlay === "gems"}><PanelBoundary onFail={failPanel}><GemShopPanel /></PanelBoundary></Present>
           <Present show={overlay === "mastery"}><PanelBoundary onFail={failPanel}><MasteryPanel /></PanelBoundary></Present>
+          <Present show={overlay === "projects"}><PanelBoundary onFail={failPanel}><ProjectsPanel /></PanelBoundary></Present>
           <Present show={overlay === "help"}><PanelBoundary onFail={failPanel}><HelpPanel /></PanelBoundary></Present>
           <Present show={overlay === "kitchen"}><PanelBoundary onFail={failPanel}><KitchenPanel onRecipes={() => { setOverlay(null); setPanel({ id: "counter", side: "right" }); }} /></PanelBoundary></Present>
           <Present show={overlay === "stats"}><PanelBoundary onFail={failPanel}><StatsPanel /></PanelBoundary></Present>
