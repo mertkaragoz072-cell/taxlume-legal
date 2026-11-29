@@ -56,6 +56,7 @@ interface Props {
     color: string;
     producerKey?: string;
     art?: ImageSourcePropType;
+    artScale?: number;
   };
   state: { price: number; history: number[]; holding: number };
   selected: boolean;
@@ -159,10 +160,13 @@ export function GoodCard({ good, state, selected, onPress, badge, width = BASE_W
               // A painted asset icon is often wider than tall, so in the square slot
               // it looked small and flat; it gets a bigger box that overlaps the
               // slot's neighbours instead of pushing them.
-              size={good.art ? Math.round(iconSize * 1.3) : iconSize}
+              size={good.art ? Math.round(iconSize * (good.artScale ?? 1.3)) : iconSize}
               style={
                 good.art
-                  ? { marginVertical: -Math.round(iconSize * 0.15), marginRight: -Math.round(iconSize * 0.3) }
+                  ? {
+                      marginVertical: -Math.round(iconSize * ((good.artScale ?? 1.3) - 1) * 0.5),
+                      marginRight: -Math.round(iconSize * ((good.artScale ?? 1.3) - 1)),
+                    }
                   : undefined
               }
               source={good.art}

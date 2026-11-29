@@ -117,7 +117,12 @@ export function InvestScreen({ sounds }: Props) {
         {ASSETS.map((a) => (
           <GoodCard
             key={a.id}
-            good={{ ...a, id: undefined, art: ASSET_IMAGES[a.id] }}
+            good={{
+              ...a,
+              id: undefined,
+              art: ASSET_IMAGES[a.id]?.source,
+              artScale: ASSET_IMAGES[a.id]?.scale,
+            }}
             state={state.assets[a.id]}
             selected={a.id === selectedId}
             onPress={() => setSelectedId(a.id)}
