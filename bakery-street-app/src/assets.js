@@ -97,10 +97,10 @@ export async function loadAssets({ onProgress } = {}) {
         if (!image) throw new Error(`could not decode ${src}`);
         images[key] = new GameImage(image);
       } catch (err) { failed += 1; console.warn('[assets]', key, String(err)); }
-      done += 1; onProgress?.(done, entries.length);
+      done += 1; onProgress?.(done, entries.length, key);
     }
   };
-  await Promise.all(Array.from({ length: 6 }, worker));
+  await Promise.all(Array.from({ length: 3 }, worker));   // three at a time keeps the memory peak low on older phones
   return { failed, timedOut: false };
 }
 

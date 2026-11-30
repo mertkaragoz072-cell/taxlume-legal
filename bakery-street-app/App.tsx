@@ -15,6 +15,7 @@ import { Feedback } from "./src/runtime/feedback";
 import { WorldProvider, useRefresh, type Actions } from "./src/runtime/context";
 import { GameView } from "./src/runtime/GameView";
 import { NativeStorage } from "./src/runtime/storage";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { mark } from "./src/runtime/startup";
 import { createWorld, type SceneId, type World } from "./src/runtime/world";
 import { CoinFlights, GoalPill, Hud, Nav, TillPill, TipBar, Toast, type NavId } from "./src/ui/Chrome";
@@ -36,10 +37,19 @@ import { C, FONT, fmt, fs, TEXT, useU } from "./src/ui/theme";
 
 /** Start-up diagnostics: any error (also in render or outside React) is shown on screen instead of leaving the splash screen forever. */
 let reportCrash: (m: string) => void = () => {};
+/** Start-up breadcrumb: the step the app is in, written before each step and set to "ok" once the game has run a few seconds.
+ *  If the phone closes the app during start-up (a native crash the JS code cannot catch), the next start shows where it stopped. */
+const BOOT = "firin-kafe:boot", LAST_ERROR = "firin-kafe:lastError";
+const crumb = (s: string) => AsyncStorage.setItem(BOOT, s).catch(() => {});
 try {
   const EU = (globalThis as any).ErrorUtils;
   const prev = EU?.getGlobalHandler?.();
-  EU?.setGlobalHandler?.((e: any, fatal?: boolean) => { reportCrash(`${fatal ? "Hata" : "Uyarı"}: ${String(e?.message ?? e)}\n${String(e?.stack ?? "").split("\n").slice(0, 6).join("\n")}`); prev?.(e, fatal); });
+  EU?.setGlobalHandler?.((e: any, fatal?: boolean) => {
+    const msg = `${fatal ? "Hata" : "Uyarı"}: ${String(e?.message ?? e)}\n${String(e?.stack ?? "").split("\n").slice(0, 6).join("\n")}`;
+    reportCrash(msg);
+    AsyncStorage.setItem(LAST_ERROR, msg.slice(0, 1500)).catch(() => {});
+    if (__DEV__ || !fatal) prev?.(e, fatal);               // a release build shows the error on screen instead of closing the app
+  });
 } catch { /* ignore */ }
 
 class Boundary extends React.Component<{ children: React.ReactNode }, { err: string | null }> {
@@ -77,17 +87,24 @@ function App() {
   const startupProblems = useRef<string[]>([]);
 
   const [stage, setStage] = useState("başlıyor");
+  const [prevBoot, setPrevBoot] = useState<string | null>(null);
   useEffect(() => {
     reportCrash = (m) => setError(m);
     SplashScreen.hideAsync().catch(() => {});                  // the loading text (with its stage) is shown at once, never a frozen splash
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
     (async () => {
       try {
-        setStage("kayıt okunuyor"); await storage.current.hydrate(); mark("kayıt");
-        setStage("yazı tipi"); await loadFonts(); mark("yazı tipi");
-        setStage("resimler"); await loadAssets({ onProgress: (d: number, t: number) => setProgress(d / t) }); mark("resimler");
-        setStage("oyun kuruluyor");
+        const before = await AsyncStorage.getItem(BOOT).catch(() => null), lastErr = await AsyncStorage.getItem(LAST_ERROR).catch(() => null);
+        if (before && before !== "ok") { setPrevBoot(before); startupProblems.current.push(`Önceki açılış yarıda kaldı: ${before}`); }
+        if (lastErr) { startupProblems.current.push(`Son hata: ${lastErr.split("\n")[0]}`); AsyncStorage.removeItem(LAST_ERROR).catch(() => {}); }
+        setStage("kayıt okunuyor"); await crumb("kayıt okunuyor"); await storage.current.hydrate(); mark("kayıt");
+        setStage("yazı tipi"); await crumb("yazı tipi"); await loadFonts(); mark("yazı tipi");
+        setStage("resimler"); await crumb("resimler");
+        await loadAssets({ onProgress: (d: number, t: number, key?: string) => { setProgress(d / t); if (key && d % 10 === 0) crumb(`resimler ${d}/${t} (${key})`); } }); mark("resimler");
+        setStage("oyun kuruluyor"); await crumb("oyun kuruluyor");
         const w = createWorld(storage.current, (m) => startupProblems.current.push(m));
+        crumb("oyun ekranı");
+        setTimeout(() => crumb("ok"), 8000);                   // the game ran for a while: the next start is a normal one
         if (Platform.OS === "web") (window as any).__world = w;   // development screenshots only
         mark("oyun kuruluyor");
         setWorld(w);
@@ -97,7 +114,7 @@ function App() {
   }, []);
 
   if (error) return <View style={styles.center}><Text allowFontScaling={false} style={styles.msg}>Oyun yüklenemedi.{"\n"}{error}</Text></View>;
-  if (!world || !fontsReady) return <Loading progress={progress} stage={stage} />;
+  if (!world || !fontsReady) return <Loading progress={progress} stage={prevBoot ? `${stage}\n(önceki açılış şurada kaldı: ${prevBoot})` : stage} />;
   return (
     <SafeAreaProvider>
       <StatusBar hidden />
