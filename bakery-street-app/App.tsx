@@ -88,22 +88,29 @@ function App() {
 
   const [stage, setStage] = useState("başlıyor");
   const [prevBoot, setPrevBoot] = useState<string | null>(null);
-  useEffect(() => {
-    reportCrash = (m) => setError(m);
-    SplashScreen.hideAsync().catch(() => {});                  // the loading text (with its stage) is shown at once, never a frozen splash
-    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+  const [recovery, setRecovery] = useState<string | null>(null);      // the last start stopped here (a crash): ask how to start this time
+  const started = useRef(false);
+
+  /** The start-up itself. mode "careful" writes down every single picture before decoding it (slower, but shows exactly where a crash
+   *  happens); "noart" starts without pictures (the scenes draw their simple fallbacks) to tell a picture problem from anything else. */
+  const start = useCallback((mode: "normal" | "careful" | "noart") => {
+    if (started.current) return; started.current = true;
+    setRecovery(null);
     (async () => {
       try {
-        const before = await AsyncStorage.getItem(BOOT).catch(() => null), lastErr = await AsyncStorage.getItem(LAST_ERROR).catch(() => null);
-        if (before && before !== "ok") { setPrevBoot(before); startupProblems.current.push(`Önceki açılış yarıda kaldı: ${before}`); }
-        if (lastErr) { startupProblems.current.push(`Son hata: ${lastErr.split("\n")[0]}`); AsyncStorage.removeItem(LAST_ERROR).catch(() => {}); }
         setStage("kayıt okunuyor"); await crumb("kayıt okunuyor"); await storage.current.hydrate(); mark("kayıt");
         setStage("yazı tipi"); await crumb("yazı tipi"); await loadFonts(); mark("yazı tipi");
-        setStage("resimler"); await crumb("resimler");
-        await loadAssets({ onProgress: (d: number, t: number, key?: string) => { setProgress(d / t); if (key && d % 10 === 0) crumb(`resimler ${d}/${t} (${key})`); } }); mark("resimler");
+        if (mode !== "noart") {
+          setStage("resimler"); await crumb("resimler");
+          await loadAssets({
+            onProgress: (d: number, t: number, key?: string) => { setProgress(d / t); if (mode === "normal" && key && d % 10 === 0) crumb(`resimler ${d}/${t} (${key})`); },
+            ...(mode === "careful" ? { serial: true, onBefore: (key: string, i: number, t: number) => crumb(`resim ${i}/${t}: ${key}`) } : {}),
+          });
+          mark("resimler");
+        }
         setStage("oyun kuruluyor"); await crumb("oyun kuruluyor");
         const w = createWorld(storage.current, (m) => startupProblems.current.push(m));
-        crumb("oyun ekranı");
+        await crumb("oyun ekranı çiziliyor");
         setTimeout(() => crumb("ok"), 8000);                   // the game ran for a while: the next start is a normal one
         if (Platform.OS === "web") (window as any).__world = w;   // development screenshots only
         mark("oyun kuruluyor");
@@ -113,6 +120,31 @@ function App() {
     })();
   }, []);
 
+  useEffect(() => {
+    reportCrash = (m) => setError(m);
+    SplashScreen.hideAsync().catch(() => {});                  // the loading text (with its stage) is shown at once, never a frozen splash
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    (async () => {
+      const before = await AsyncStorage.getItem(BOOT).catch(() => null), lastErr = await AsyncStorage.getItem(LAST_ERROR).catch(() => null);
+      if (lastErr) { startupProblems.current.push(`Son hata: ${lastErr.split("\n")[0]}`); AsyncStorage.removeItem(LAST_ERROR).catch(() => {}); }
+      if (before && before !== "ok") { setPrevBoot(before); setRecovery(before); return; }     // the last start crashed: let the player choose
+      start("normal");
+    })();
+  }, [start]);
+
+  if (recovery) return (
+    <View style={styles.center}>
+      <Image source={LOGO} style={{ width: 120, height: 120, resizeMode: "contain" }} />
+      <Text allowFontScaling={false} style={[styles.msg, { marginTop: 16, paddingHorizontal: 24 }]}>{"Oyun geçen açılışta kapandı."}</Text>
+      <Text allowFontScaling={false} selectable style={[styles.msg, { fontSize: 15, marginTop: 10, paddingHorizontal: 24, opacity: 0.85 }]}>{`Kaldığı adım:\n${recovery}`}</Text>
+      <Text allowFontScaling={false} style={[styles.msg, { fontSize: 13, marginTop: 10, paddingHorizontal: 28, opacity: 0.7 }]}>{"Bu ekranın görüntüsünü geliştiriciye gönder. Sonra aşağıdan birini seç."}</Text>
+      {([["careful", "Tekrar dene (ayrıntılı)"], ["noart", "Resimsiz aç (deneme)"]] as const).map(([m, label]) => (
+        <Pressable key={m} onPress={() => start(m)} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ marginTop: 14, minWidth: 240, paddingVertical: 14, paddingHorizontal: 20, borderRadius: 14, backgroundColor: pressed ? "#B4874F" : "#C99A61", alignItems: "center" })}>
+          <Text allowFontScaling={false} style={{ color: "#2E1D10", fontSize: 16, fontWeight: "700" }}>{label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
   if (error) return <View style={styles.center}><Text allowFontScaling={false} style={styles.msg}>Oyun yüklenemedi.{"\n"}{error}</Text></View>;
   if (!world || !fontsReady) return <Loading progress={progress} stage={prevBoot ? `${stage}\n(önceki açılış şurada kaldı: ${prevBoot})` : stage} />;
   return (

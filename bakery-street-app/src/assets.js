@@ -76,7 +76,8 @@ const images = {};
  * Loads every registered picture into Skia. Resolves with { failed } when all are done; a missing picture never blocks the game
  * (modules fall back to their own drawing).
  */
-export async function loadAssets({ onProgress } = {}) {
+/** @param {{ onProgress?: (done: number, total: number, key?: string) => void, onBefore?: (key: string, i: number, total: number) => any, serial?: boolean }} [opts] */
+export async function loadAssets({ onProgress, onBefore, serial = false } = {}) {
   // native modules are loaded here, not at the top, so the game logic and its tests can import this file in plain Node
   const [{ Asset }, { Skia }, { GameImage }, { ASSET_MODULES }] = await Promise.all([import('expo-asset'), import('@shopify/react-native-skia'), import('./engine/ctx2d'), import('./generated/assetModules')]);
   const entries = Object.entries(MANIFEST).filter(([, src]) => src);
@@ -86,6 +87,7 @@ export async function loadAssets({ onProgress } = {}) {
   const worker = async () => {
     for (let e = queue.shift(); e; e = queue.shift()) {
       const [key, src] = e;
+      if (onBefore) await onBefore(key, done + 1, entries.length);   // careful start: written down before the picture is decoded
       if (OPTIONAL_ART.has(key) && ASSET_MODULES[src] === undefined) { done += 1; onProgress?.(done, entries.length); continue; }       // optional art that has not been made yet
       try {
         const mod = ASSET_MODULES[src];
@@ -100,7 +102,7 @@ export async function loadAssets({ onProgress } = {}) {
       done += 1; onProgress?.(done, entries.length, key);
     }
   };
-  await Promise.all(Array.from({ length: 3 }, worker));   // three at a time keeps the memory peak low on older phones
+  await Promise.all(Array.from({ length: serial ? 1 : 3 }, worker));   // three at a time keeps the memory peak low on older phones
   return { failed, timedOut: false };
 }
 
