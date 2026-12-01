@@ -23,6 +23,7 @@ export class PlayerView {
   private tumbleV = new THREE.Vector3();
   private tumbleSpin = new THREE.Vector3();
   private bikeSlide = 0;
+  private bikeVy = 0;
 
   constructor() {
     this.root.traverse((o) => {
@@ -49,6 +50,7 @@ export class PlayerView {
     this.tumbleV.set(clamp((game.p.x - laneX(game.p.lane)) * 3, -4, 4) + (Math.random() - 0.5) * 4, 5 + sp * 0.1, -sp * 0.45);
     this.tumbleSpin.set(-6 - Math.random() * 3, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 8);
     this.bikeSlide = sp * 0.5;
+    this.bikeVy = game.p.vy;
   }
 
   update(game: Game, dt: number, time: number, fx: Particles): void {
@@ -125,6 +127,13 @@ export class PlayerView {
     r.lean.rotation.x = damp(r.lean.rotation.x, 0.15, 6, dt);
     r.lean.position.y = damp(r.lean.position.y, 0.25, 8, dt);
     r.root.position.z -= this.bikeSlide * dt * 0.3;
+    // Gravity for the bike too: a crash in mid-air must not leave it hovering.
+    this.bikeVy -= 40 * dt;
+    r.root.position.y += this.bikeVy * dt;
+    if (r.root.position.y <= 0) {
+      r.root.position.y = 0;
+      this.bikeVy = this.bikeVy < -6 ? -this.bikeVy * 0.2 : 0;
+    }
     this.spin -= (this.bikeSlide / WHEEL_RADIUS) * dt;
     r.frontWheel.rotation.x = this.spin;
     r.rearWheel.rotation.x = this.spin;
@@ -135,7 +144,7 @@ export class PlayerView {
     b.rotation.x += this.tumbleSpin.x * dt;
     b.rotation.y += this.tumbleSpin.y * dt;
     b.rotation.z += this.tumbleSpin.z * dt;
-    const floor = 0.45 - r.lean.position.y;
+    const floor = 0.45 - r.lean.position.y - r.root.position.y;
     if (b.position.y < floor) {
       b.position.y = floor;
       this.tumbleV.y *= -0.28;

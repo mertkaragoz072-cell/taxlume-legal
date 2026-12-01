@@ -108,6 +108,7 @@ export class Ui {
     const tap = (id: string, fn: () => void): void => {
       this.el[id].addEventListener('click', (e) => {
         e.stopPropagation();
+        (document.activeElement as HTMLElement | null)?.blur?.(); // Space / Enter belong to the game, not a focused button
         fn();
       });
       // stop swipe detection and the page scroll rubber band from seeing UI taps

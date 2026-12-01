@@ -9,7 +9,7 @@ import type { Command } from '../core/types';
  */
 export class SwipeInput {
   enabled = true;
-  private start: { x: number; y: number; id: number } | null = null;
+  private start: { x: number; y: number; id: number; last: Command | null } | null = null;
   private threshold = 26;
 
   constructor(
@@ -37,7 +37,7 @@ export class SwipeInput {
 
   private down = (e: PointerEvent): void => {
     if (!this.enabled || this.isUi(e)) return;
-    this.start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    this.start = { x: e.clientX, y: e.clientY, id: e.pointerId, last: null };
   };
 
   private move = (e: PointerEvent): void => {
@@ -48,8 +48,11 @@ export class SwipeInput {
     const ax = Math.abs(dx);
     const ay = Math.abs(dy);
     if (Math.max(ax, ay) < this.threshold) return;
-    if (ax > ay) this.emit(dx < 0 ? 'left' : 'right');
-    else this.emit(dy < 0 ? 'jump' : 'duck');
+    const cmd: Command = ax > ay ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'jump' : 'duck';
+    // One swipe is one action: dragging on in the same direction must not skip lanes.
+    // Reversing without lifting the finger (or switching axis) is a new gesture.
+    if (cmd !== s.last) this.emit(cmd);
+    s.last = cmd;
     s.x = e.clientX;
     s.y = e.clientY;
   };

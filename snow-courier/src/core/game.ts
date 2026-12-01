@@ -53,6 +53,7 @@ export class Game {
   private bufferedDuck = 0;
   private accumulator = 0;
   private startS = 0;
+  private crashDistance = 0;
   /** Ramp the rider is currently driving up (null when on flat road). */
   private curRamp: Obstacle | null = null;
   private groundRamp: Obstacle | null = null;
@@ -66,9 +67,9 @@ export class Game {
     return { lane: 1, x: 0, y: 0, vy: 0, s: 0, grounded: true, duckT: 0, onRamp: false };
   }
 
-  /** Metres travelled. */
+  /** Metres travelled (frozen at the moment of a crash, the dead slide does not count). */
   get distance(): number {
-    return Math.max(0, this.p.s - this.startS);
+    return this.state === 'dead' ? this.crashDistance : Math.max(0, this.p.s - this.startS);
   }
 
   get score(): number {
@@ -97,6 +98,7 @@ export class Game {
     this.deadTime = 0;
     this.killedBy = null;
     this.checkpoint = 0;
+    this.crashDistance = 0;
     this.bufferedJump = 0;
     this.bufferedDuck = 0;
     this.accumulator = 0;
@@ -190,7 +192,7 @@ export class Game {
     if (this.state === 'playing') this.collect();
 
     const cp = Math.floor(this.distance / CFG.score.checkpoint);
-    if (cp > this.checkpoint) {
+    if (this.state === 'playing' && cp > this.checkpoint) {
       this.checkpoint = cp;
       this.events.push({ type: 'checkpoint', index: cp });
     }
@@ -261,7 +263,8 @@ export class Game {
       p.vy -= CFG.player.gravity * dt;
       p.y += p.vy * dt;
       if (p.y <= ground && p.vy <= 0) {
-        const hard = p.vy < -9;
+        // A normal jump lands at -jumpV (14 m/s): only ramp flights and fast-falls are "hard".
+        const hard = p.vy < -CFG.player.jumpV - 2;
         p.y = ground;
         p.vy = 0;
         p.grounded = true;
@@ -305,6 +308,7 @@ export class Game {
   }
 
   private crash(by: Obstacle): void {
+    this.crashDistance = this.distance;
     this.state = 'dead';
     this.killedBy = by;
     this.deadTime = 0;

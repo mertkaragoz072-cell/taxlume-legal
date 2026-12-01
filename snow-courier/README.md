@@ -27,7 +27,7 @@ URL switches (handy for QA): `?play` starts a run immediately · `?autoplay` let
 
 | Gesture | Keyboard | Action |
 | --- | --- | --- |
-| swipe ← / → | ← → / A D | change lane (a long drag chains lane changes) |
+| swipe ← / → | ← → / A D | change lane — one lane per swipe; reverse without lifting to go back |
 | swipe ↑ | ↑ / W / Space | jump |
 | swipe ↓ | ↓ / S | duck (mid-air: fast-fall) |
 | pause button | Esc / P | pause (also automatic when the app leaves the foreground) |
@@ -92,8 +92,8 @@ Key decisions:
 
 * Budgets are enforced by `tests/budget.test.ts` (triangles per street side / car / rider) and by the e2e
   playtest (< 150 draw calls, < 380 k triangles including the shadow pass).
-* `App` watches frame time and walks a quality ladder — render scale 1 → 0.85 → 0.72 (shadows off) → 0.6 —
-  and climbs back when there is headroom. Pixel ratio is capped at 2.
+* `App` watches frame time during play and steps down a quality ladder — render scale 1 → 0.85 → 0.72 (shadows
+  off) → 0.6 — when frames are slow (it never steps back up, so it cannot flip-flop). Pixel ratio is capped at 2.
 * Geometry is pre-built during the loading bar and shaders are compiled before the first frame.
 * Found a slow device? Lower `QUALITY[0].scale` in `app.ts`, drop `AHEAD` in `environment.ts`, or reduce
   `SIDE_VARIANTS`.
@@ -101,8 +101,9 @@ Key decisions:
 ## Testing
 
 ```bash
-npm test         # 21 unit tests: control feel, collisions, ramps, determinism, geometry budgets,
-                 # and an autopilot that must survive 24 seeds × 180 s (and 30 fps) of generated track
+npm test         # 27 unit tests: control feel, collisions, ramps, determinism, geometry budgets,
+                 # regressions found in review, and an autopilot that must survive 24 seeds × 180 s
+                 # (and 30 fps) of generated track
 npm run e2e      # real touch events through CDP: tap PLAY, swipe lanes/jump/duck, jump a barrier, duck an
                  # arch, ramp over a car, crash, game-over, retry, pause/resume, 90 s endless autopilot,
                  # console-error and performance-budget assertions

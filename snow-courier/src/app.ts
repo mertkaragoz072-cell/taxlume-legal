@@ -24,7 +24,7 @@ export interface Stats {
   quality: number;
 }
 
-/** Render quality ladder: the loop steps down when frames take too long, and back up when there is headroom. */
+/** Render quality ladder: the loop steps down (never back up) when frames take too long. */
 const QUALITY = [
   { scale: 1, shadows: true },
   { scale: 0.85, shadows: true },
@@ -56,7 +56,6 @@ export class App {
   private quality = 0;
   private lockQuality = false;
   private slowFor = 0;
-  private fastFor = 0;
   private fpsAcc = 0;
   private fpsFrames = 0;
   private overTimer = 0;
@@ -101,7 +100,12 @@ export class App {
 
     // Pause automatically when the tab / app goes to the background.
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.pause();
+      if (document.hidden) {
+        this.pause();
+        this.audio.suspend();
+      } else {
+        this.audio.wake();
+      }
     });
     window.addEventListener('blur', () => this.pause());
     onNativeCommand((c) => {
@@ -113,11 +117,14 @@ export class App {
       }
     });
     window.addEventListener('keydown', (e) => {
+      if (e.repeat) return; // holding Esc must not flicker pause on and off
+      // A focused button already turns Enter / Space into a click: do not start twice.
+      const onButton = (e.target as HTMLElement | null)?.closest?.('button') != null;
       if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
         if (this.phase === 'playing') this.pause();
         else if (this.phase === 'paused') this.resume();
-      } else if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'menu') this.startRun();
-      else if (e.key === 'Enter' && this.phase === 'dead' && this.overTimer <= 0) this.startRun();
+      } else if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'menu' && !onButton) this.startRun();
+      else if (e.key === 'Enter' && this.phase === 'dead' && this.overTimer <= 0 && !onButton) this.startRun();
     });
   }
 
@@ -160,10 +167,15 @@ export class App {
     let last = -1;
     const frame = (now: number): void => {
       // The first rAF timestamp can precede performance.now(): never run backwards.
+      requestAnimationFrame(frame); // re-arm first: an exception in one frame must not freeze the game
       const dt = last < 0 ? 0 : Math.max(0, Math.min(0.1, (now - last) / 1000));
       last = now;
-      if (!this.manual) this.tick(dt);
-      requestAnimationFrame(frame);
+      if (this.manual) return;
+      try {
+        this.tick(dt);
+      } catch (err) {
+        console.error('frame error', err);
+      }
     };
     requestAnimationFrame(frame);
   }
@@ -182,6 +194,7 @@ export class App {
 
   startRun(): void {
     this.audio.unlock();
+    this.audio.setPaused(false);
     this.audio.click();
     this.audio.startMusic();
     const g = this.game;
@@ -206,8 +219,8 @@ export class App {
     this.phase = 'paused';
     this.input.enabled = false;
     this.ui.showPause(true);
-    this.audio.setEngine(0, false);
     this.audio.click();
+    this.audio.setPaused(true);
     post('pause');
   }
 
@@ -217,6 +230,7 @@ export class App {
     this.input.enabled = true;
     this.ui.showPause(false);
     this.audio.unlock();
+    this.audio.setPaused(false);
     this.audio.click();
     post('resume');
   }
@@ -231,6 +245,7 @@ export class App {
     this.input.enabled = false;
     this.ui.showMenu(this.profile.best);
     this.ui.setSpeedFx(0);
+    this.audio.setPaused(false);
     this.audio.setEngine(0, false);
   }
 
@@ -425,22 +440,14 @@ export class App {
       this.stats.fps = fps;
       this.fpsAcc = 0;
       this.fpsFrames = 0;
-      if (!this.lockQuality && !this.manual && this.phase !== 'loading') {
-        if (fps < 46) {
-          this.slowFor += 0.5;
-          this.fastFor = 0;
-        } else if (fps > 58) {
-          this.fastFor += 0.5;
-          this.slowFor = 0;
-        } else {
-          this.slowFor = this.fastFor = 0;
-        }
-        if (this.slowFor >= 1.5 && this.quality < QUALITY.length - 1) {
+      // Only judge real gameplay, after the first seconds (shader warm-up, camera swing). The ladder
+      // only ever steps DOWN: stepping back up would just bring the slowdown back, and toggling
+      // shadows recompiles every shader, so flip-flopping would stutter forever.
+      if (!this.lockQuality && !this.manual && this.phase === 'playing' && this.game.time > 3) {
+        this.slowFor = fps < 46 ? this.slowFor + 0.5 : 0;
+        if (this.slowFor >= 2 && this.quality < QUALITY.length - 1) {
           this.applyQuality(this.quality + 1);
           this.slowFor = 0;
-        } else if (this.fastFor >= 8 && this.quality > 0) {
-          this.applyQuality(this.quality - 1);
-          this.fastFor = 0;
         }
       }
     }

@@ -29,6 +29,7 @@ export class AudioFx {
   private lfo: OscillatorNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private muted = false;
+  private paused = false;
   private musicTimer: number | null = null;
   private musicStep = 0;
   private musicNext = 0;
@@ -64,7 +65,25 @@ export class AudioFx {
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.buildEngine();
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    // iOS can also leave the context 'interrupted' (phone call, Siri): resume anything that is not running.
+    if (this.ctx.state !== 'running') void this.ctx.resume();
+  }
+
+  /** Silences everything while the game is paused (the music fades, the engine is cut). */
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (!this.ctx || !this.musicBus) return;
+    this.musicBus.gain.setTargetAtTime(paused ? 0 : 0.16, this.ctx.currentTime, 0.05);
+    if (paused) this.setEngine(0, false);
+  }
+
+  /** App went to the background: stop the clock so nothing plays or piles up. */
+  suspend(): void {
+    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend();
+  }
+
+  wake(): void {
+    if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
   }
 
   private buildEngine(): void {
@@ -102,7 +121,8 @@ export class AudioFx {
     const c = this.ctx;
     if (!c || !this.engineGain || !this.engineFilter || !this.lfo) return;
     const t = c.currentTime;
-    this.engineGain.gain.setTargetAtTime(on ? 0.1 + Math.min(0.1, speed * 0.003) : 0, t, 0.1);
+    const active = on && !this.paused;
+    this.engineGain.gain.setTargetAtTime(active ? 0.1 + Math.min(0.1, speed * 0.003) : 0, t, 0.1);
     const f = 48 + speed * 2.6;
     this.engineOsc[0].frequency.setTargetAtTime(f, t, 0.08);
     this.engineOsc[1].frequency.setTargetAtTime(f * 0.5, t, 0.08);

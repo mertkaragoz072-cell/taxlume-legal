@@ -78,10 +78,14 @@ check('two swipes right reach the right lane', s.lane === 2 && Math.abs(s.x - 3)
 await swipe(120, 0); // already at the edge
 s = await S();
 check('cannot leave the 3-lane road', s.lane === 2);
-await swipe(-240, 0); // one long drag chains two lane changes
+await swipe(-240, 0); // one very long drag is still ONE swipe: it must not skip a lane
 await advance(0.4);
 s = await S();
-check('a long drag chains lane changes', s.lane === 0, `lane ${s.lane}`);
+check('a long drag changes exactly one lane', s.lane === 1, `lane ${s.lane}`);
+await swipe(-60, 0, 250, 520); // an ordinary flick
+await advance(0.4);
+s = await S();
+check('an ordinary 60 px flick changes exactly one lane', s.lane === 0, `lane ${s.lane}`);
 await swipe(110, 0);
 await advance(0.4);
 

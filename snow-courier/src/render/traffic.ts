@@ -89,6 +89,7 @@ export class TrafficView {
       if (!m) {
         m = this.pool.pop() ?? new THREE.Mesh(undefined, mats.std);
         m.userData.sig = sig;
+        m.rotation.set(0, 0, 0); // pooled meshes must not inherit a snowman's / grandma's pose
         m.geometry = geometryFor(o);
         m.castShadow = o.kind !== 'crosswalk' && o.kind !== 'ramp';
         m.receiveShadow = o.kind !== 'crosswalk';
