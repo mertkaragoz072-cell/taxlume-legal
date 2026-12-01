@@ -28,7 +28,9 @@ workflows:
       groups:
         - ios_signing # CERTIFICATE_PRIVATE_KEY
       node: 22
-      xcode: latest
+      # Sabit sürüm: `latest` Kasım 2026'da Xcode 27.2'ye geçti ve o derlemeler telefonda açılışta çöktü (eski, sorunsuz sürüm de).
+      # Apple yüklemede Xcode 26 veya üstünü istiyor; 26 serisinin sonuncusu çalışan ortam. Yükseltmeden önce bir deneme derlemesi yap.
+      xcode: "26.6"
       cocoapods: default
       vars:
         BUNDLE_ID: com.firinkafe.app
