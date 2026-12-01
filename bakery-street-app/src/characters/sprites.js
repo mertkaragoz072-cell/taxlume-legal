@@ -40,6 +40,9 @@ export const hasSprite = (id) => !!getImage(`char-${id}`);
  * bring the full walk cycles back.
  */
 export const SIMPLE_WALK = true;
+/** The real walk cycles (the sheets have 8-30 frames, feet and body measured steady from frame to frame): characters step as they walk.
+ *  SIMPLE_WALK still keeps the kneading and the joy hop as one calm pose. False goes back to the one-pose glide. */
+export const WALK_CYCLES = true;
 
 /** Draws frame `floor(t*fps+phase)` of the sheet with the feet at (x, y). Returns false when the sheet is not loaded. */
 export function drawSprite(ctx, id, x, y, t, { dir = 1, fps = 7, phase = 0, scale = 1, frame = null, bob = 0, sway = 0, shade = true, bounce = false, back = false, view = 'side', carry = true, bobRate = 2.2, joy = false, hand = 0, work = null, side: sideWalk = false, sit = false, idle = false } = {}) {
@@ -66,7 +69,7 @@ export function drawSprite(ctx, id, x, y, t, { dir = 1, fps = 7, phase = 0, scal
     staffMove = frame === null;
     f0 = !staffMove ? (frame === 3 ? 1 : rest) : view === 'back' ? (carry ? 4 : 0) : view === 'side' ? (carry ? 5 : 0) : carry ? [2, 1, 3, 1][((Math.floor(t * fps + phase) % 4) + 4) % 4] : 0;
   }
-  const glide = SIMPLE_WALK && frame === null && !sit && !m.once && !joy && work !== 'knead' && (m.cat || m.crew);
+  const glide = !WALK_CYCLES && frame === null && !sit && !m.once && !joy && work !== 'knead' && (m.cat || m.crew);
   if (glide) {                                              // one pose per facing instead of the walk cycle
     if (m.cat) catFrame = sideWalk && !back && m.side !== undefined ? m.side : back ? 8 : 0;
     else if (m.crew === 'chef') crewFrame = view === 'side' ? m.side : 0;

@@ -69,6 +69,9 @@ for (const id of ICON_IDS) MANIFEST[`icon-${id}`] = `assets/icons/${id}.webp`;
 /** Seated guests with their own chair and table (assets/characters/seat-<look>.webp), drawn in place of the empty table while a guest sits. */
 export const SEAT_LOOKS = [];   // the seated pictures were human guests; cats sit as their walking sprite until the seated cat pictures (Komut 5) arrive
 for (const id of SEAT_LOOKS) MANIFEST[`seat-${id}`] = `assets/characters/seat-${id}.webp`;
+// Pamuk, the café cat (a white tabby made from the guests' seated pose): awake and hungry / dozing after milk
+MANIFEST['pamuk-sit'] = 'assets/characters/pamuk-sit.webp';
+MANIFEST['pamuk-sleep'] = 'assets/characters/pamuk-sleep.webp';
 
 const images = {};
 

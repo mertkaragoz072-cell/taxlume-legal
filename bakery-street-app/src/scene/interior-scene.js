@@ -176,6 +176,23 @@ export class InteriorScene {
     const life = this.game.life;
     if (!life) return;
     const { x, y } = PAMUK, t = this.t, hungry = life.pamukHungry(), br = Math.sin(t * (hungry ? 2 : 1.2)) * 0.03;
+    const art = getImage(hungry ? 'pamuk-sit' : 'pamuk-sleep');
+    if (art) {                                                     // the painted cat: sits up and looks at you when hungry, dozes with closed eyes once fed
+      const h = 200, w = h * (art.width / art.height);
+      ctx.save(); ctx.translate(x, y);
+      shadow(ctx, 0, 2, w * 0.42, 14, 0.3);
+      ctx.save(); ctx.scale(1 - br * 0.4, 1 + br); ctx.drawImage(art, -w / 2, -h, w, h); ctx.restore();   // a slow breath
+      if (hungry) {
+        const by = -h - 36 + Math.sin(t * 2) * 4;
+        ctx.fillStyle = '#FFF8EA'; ctx.strokeStyle = '#C9A06A'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, by, 38, 0, 7); ctx.fill(); ctx.stroke();
+        if (!drawIconOrEmoji(ctx, 'milk', '🥛', 0, by, 50)) label(ctx, '!', 0, by, { font: '700 34px sans-serif', fill: PAL.brownDark, lw: 0 });
+      } else {
+        const k = (t * 0.5) % 1; ctx.globalAlpha = (1 - k) * 0.8;
+        label(ctx, 'z', w * 0.3 + k * 26, -h * 0.8 - k * 60, { font: `700 ${26 + k * 12}px sans-serif`, fill: PAL.brownDark, lw: 0 }); ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+      return;
+    }
     ctx.save(); ctx.translate(x, y); ctx.scale(1.55, 1.55);       // a big, soft cat: easy to see and to tap
     shadow(ctx, 0, 4, 64, 14, 0.3);
     ctx.lineWidth = 5; ctx.strokeStyle = '#6B4A34'; ctx.fillStyle = '#FFFBF4';
