@@ -72,6 +72,9 @@ for (const id of SEAT_LOOKS) MANIFEST[`seat-${id}`] = `assets/characters/seat-${
 
 const images = {};
 
+/** Pictures that could not be loaded on this device (shown under Ayarlar, to find missing art on a phone). */
+export const failedKeys = [];
+
 /**
  * Loads every registered picture into Skia. Resolves with { failed } when all are done; a missing picture never blocks the game
  * (modules fall back to their own drawing).
@@ -98,7 +101,7 @@ export async function loadAssets({ onProgress, onBefore, serial = false } = {}) 
         const image = Skia.Image.MakeImageFromEncoded(data);
         if (!image) throw new Error(`could not decode ${src}`);
         images[key] = new GameImage(image);
-      } catch (err) { failed += 1; console.warn('[assets]', key, String(err)); }
+      } catch (err) { failed += 1; failedKeys.push(key); console.warn('[assets]', key, String(err)); }
       done += 1; onProgress?.(done, entries.length, key);
     }
   };

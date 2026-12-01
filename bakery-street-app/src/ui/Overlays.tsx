@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { NAME_MAX } from "../game/profile.js";
 import { timings } from "../runtime/startup";
+import { failedKeys } from "../assets.js";
 import { formatDuration } from "../game/exploration.js";
 import { EXPLORE_LIMIT } from "../data/economy.js";
 import { useRefresh, useWorld } from "../runtime/context";
@@ -211,6 +212,7 @@ export function SettingsPanel({ onReset }: { onReset: () => void }) {
       {row("lowfx", "🐢", "Düşük grafik (eski telefonlar: parıltı, ışık, yağmur ve gün ışığı kapanır)")}
       {__DEV__ ? <Card left={<Text allowFontScaling={false} style={{ fontSize: u * 5 }}>⏱</Text>}>
         <Title name="Açılış süresi" />
+        <Meta tone={failedKeys.length ? "bad" : "muted"} text={failedKeys.length ? `Yüklenemeyen resimler (${failedKeys.length}): ${failedKeys.slice(0, 30).join(", ")}${failedKeys.length > 30 ? "…" : ""}` : "Bütün resimler yüklendi."} />
         <Meta tone="muted" text={Object.keys(timings).length ? `Toplam ${(timings.toplam / 1000).toFixed(1).replace(".", ",")} sn · ${Object.entries(timings).filter(([k]) => k !== "toplam").map(([k, v]) => `${k} ${(v / 1000).toFixed(1).replace(".", ",")} sn`).join(" · ")}` : "Ölçüm yok"} />
       </Card> : null}
       <Card tone="danger" right={confirming
