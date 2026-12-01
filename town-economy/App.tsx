@@ -34,7 +34,9 @@ import { ErrorBoundary } from "./src/components/ErrorBoundary";
 import { EventBanner } from "./src/components/EventBanner";
 import { FlashDealBanner } from "./src/components/FlashDealBanner";
 import { MerchantOfferModal } from "./src/components/MerchantOfferModal";
+import { ONBOARDING_STEPS } from "./src/economy/onboarding";
 import { MiniQuestStrip } from "./src/components/MiniQuestStrip";
+import { NextGoalStrip } from "./src/components/NextGoalStrip";
 import { GradientFill } from "./src/components/GradientFill";
 import { InflationHeader } from "./src/components/InflationHeader";
 import { MerveRankUpModal } from "./src/components/MerveRankUpModal";
@@ -120,6 +122,7 @@ function Game() {
     t,
     netWorth,
     start,
+    hydrated,
   } = useEconomyContext();
   const sounds = useSoundEffects();
   const [screen, setScreen] = useState<ScreenId>("market");
@@ -176,6 +179,7 @@ function Game() {
   const [confettiBig, setConfettiBig] = useState(false);
   const prevAchievementCount = useRef(state.unlockedAchievements.length);
   const prevPrestigeLevel = useRef(state.prestigeLevel);
+  const prevPropertyCount = useRef(state.ownedProperties.length);
   const prevRecordBroken = useRef(state.recordBrokenThisRun);
 
   // A trade streak crossing a milestone earns a brief, self-dismissing
@@ -205,14 +209,28 @@ function Game() {
   // record can fall several times early in a run just from playing
   // normally, but a prestige is a player choosing to reset for a permanent
   // bonus, and it should read as a bigger deal on screen than those.
+  // The saved town arrives after the first render, which moves the counts below
+  // from nothing to whatever the player already has. That is loading, not a win,
+  // so the run that carries the load only re-reads the counts.
+  const celebrating = useRef(false);
   useEffect(() => {
+    if (!celebrating.current) {
+      prevAchievementCount.current = state.unlockedAchievements.length;
+      prevPrestigeLevel.current = state.prestigeLevel;
+      prevPropertyCount.current = state.ownedProperties.length;
+      prevRecordBroken.current = state.recordBrokenThisRun;
+      return;
+    }
     const grewAchievements = state.unlockedAchievements.length > prevAchievementCount.current;
     const prestiged = state.prestigeLevel > prevPrestigeLevel.current;
+    // A new property is the moment of owning something: it gets a celebration too.
+    const boughtProperty = state.ownedProperties.length > prevPropertyCount.current;
+    prevPropertyCount.current = state.ownedProperties.length;
     const recordBroken = state.recordBrokenThisRun && !prevRecordBroken.current;
     prevAchievementCount.current = state.unlockedAchievements.length;
     prevPrestigeLevel.current = state.prestigeLevel;
     prevRecordBroken.current = state.recordBrokenThisRun;
-    if (grewAchievements || prestiged || recordBroken) {
+    if (grewAchievements || prestiged || recordBroken || boughtProperty) {
       setConfettiBig(prestiged);
       setConfettiTrigger((n) => n + 1);
       sounds.playSuccess();
@@ -225,7 +243,16 @@ function Game() {
       maybeRequestReview();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.unlockedAchievements.length, state.prestigeLevel, state.recordBrokenThisRun]);
+  }, [
+    state.unlockedAchievements.length,
+    state.prestigeLevel,
+    state.recordBrokenThisRun,
+    state.ownedProperties.length,
+  ]);
+  // After the effect above, so the hydrating run still counts as loading.
+  useEffect(() => {
+    celebrating.current = hydrated;
+  }, [hydrated]);
 
   // A first launch no longer opens the slide deck; Merve does the
   // introducing (see MentorCoach). The stored flag still decides *whether*
@@ -470,6 +497,14 @@ function Game() {
             {screen !== "achievements" && !mentorActive && (
               <MiniQuestStrip onOpen={() => setScreen("achievements")} />
             )}
+            {/* A flash quest has the strip's place while it runs; otherwise the
+                next thing worth buying (or the rank about to be won) does. */}
+            {screen !== "achievements" &&
+              !mentorActive &&
+              !state.activeMiniQuest &&
+              state.onboardingStep >= ONBOARDING_STEPS.length && (
+                <NextGoalStrip onOpen={(target) => setScreen(target)} />
+              )}
             <EventBanner event={state.lastEvent} language={state.language} />
             <ComboBanner event={comboEvent} />
             <ConfettiBurst trigger={confettiTrigger} big={confettiBig} />

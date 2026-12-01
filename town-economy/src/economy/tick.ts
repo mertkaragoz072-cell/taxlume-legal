@@ -907,6 +907,37 @@ export function tick(state: EconomyState): EconomyState {
     });
   }
 
+  // A warning before the run can end: hyperinflation used to arrive with no
+  // notice a new player could act on. One at 70% of the limit, a last one at 90%,
+  // re-armed once the index has fallen well back.
+  let inflationWarnLevel = state.inflationWarnLevel ?? 0;
+  if (!gameOver) {
+    const danger = inflationIndex / config.hyperinflationIndex;
+    if (danger >= 0.9 && inflationWarnLevel < 2) {
+      inflationWarnLevel = 2;
+      newEvents.push({
+        id: nextId++,
+        ...eventFields(state.language, "msg.inflationDanger2", {
+          index: Math.round(inflationIndex),
+          limit: config.hyperinflationIndex,
+        }),
+        tone: "bad",
+      });
+    } else if (danger >= 0.7 && inflationWarnLevel < 1) {
+      inflationWarnLevel = 1;
+      newEvents.push({
+        id: nextId++,
+        ...eventFields(state.language, "msg.inflationDanger1", {
+          index: Math.round(inflationIndex),
+          limit: config.hyperinflationIndex,
+        }),
+        tone: "bad",
+      });
+    } else if (danger < 0.55) {
+      inflationWarnLevel = 0;
+    }
+  }
+
   // A "new record" is only worth celebrating once per run: compare against
   // priorBestNetWorth (the bar set by previous runs, snapshotted at the last
   // prestige/reset) rather than the continuously-climbing bestNetWorthEver,
@@ -1051,6 +1082,7 @@ export function tick(state: EconomyState): EconomyState {
     lastEvent,
     eventLog,
     gameOver,
+    inflationWarnLevel,
     paused: gameOver ? true : state.paused,
     stats: { ...state.stats, totalCaravansCompleted, contractsWon },
     lastSavedAt: Date.now(),

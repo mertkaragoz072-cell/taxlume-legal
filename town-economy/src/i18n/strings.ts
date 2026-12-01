@@ -4,6 +4,13 @@ import { fr } from "./strings.fr";
 
 export const STRINGS = {
   tr: {
+    nextGoal: {
+      title: "SIRADAKİ HEDEF",
+      buyNow: "{name} şimdi alınabilir!",
+      saveFor: "{name} için {amount} kaldı",
+      rank: "{rank} rütbesine {amount} kaldı",
+      go: "AL ›",
+    },
     season: {
       spring: "İlkbahar",
       summer: "Yaz",
@@ -1922,6 +1929,10 @@ export const STRINGS = {
       rivalTownOvertookYou: "🏘️ Rakip kasaba seni geçti! Onların net serveti {amount} 🪙'e ulaştı.",
       rivalTownOvertaken: "🎉 Rakip kasabayı geçtin! Net servetin {amount} 🪙'e ulaştı.",
       lostTreasureFound: "💰 Kayıp bir hazine buldun! +{amount} 🪙 kazandın.",
+      inflationDanger1:
+        "⚠️ Enflasyon tehlikeli seviyeye yükseliyor ({index}/{limit}). Vergiyi düşür, elindeki nakdi mala ya da mülke çevir.",
+      inflationDanger2:
+        "🚨 Son uyarı! Enflasyon {index}/{limit}: kasaba çökmek üzere. Hemen vergiyi sıfırla ve nakdi harca.",
       hyperinflationGameOver: "Hiperenflasyon! Kasaba ekonomisi çöktü. Yeniden başlat.",
       dailyCheckInReturning: "🌅 Hoş geldin! {count}. gün üst üste giriş serisi. +{bonus} 🪙 günlük bonus.",
       achievementUnlocked: "🏆 Başarım kazanıldı: {icon} {title} (+{reward} 🪙)",
@@ -2009,6 +2020,13 @@ export const STRINGS = {
     },
   },
   en: {
+    nextGoal: {
+      title: "NEXT GOAL",
+      buyNow: "You can buy {name} now!",
+      saveFor: "{amount} to go for {name}",
+      rank: "{amount} to reach {rank}",
+      go: "BUY ›",
+    },
     season: {
       spring: "Spring",
       summer: "Summer",
@@ -3906,6 +3924,10 @@ export const STRINGS = {
       rivalTownOvertookYou: "🏘️ The rival town overtook you! Their net worth reached {amount} 🪙.",
       rivalTownOvertaken: "🎉 You overtook the rival town! Your net worth reached {amount} 🪙.",
       lostTreasureFound: "💰 You found a lost treasure! +{amount} 🪙.",
+      inflationDanger1:
+        "⚠️ Inflation is climbing into the danger zone ({index}/{limit}). Cut taxes and turn idle cash into goods or property.",
+      inflationDanger2:
+        "🚨 Last warning! Inflation is {index}/{limit}: the town is about to collapse. Drop taxes to zero and spend cash now.",
       hyperinflationGameOver: "Hyperinflation! The town's economy collapsed. Start over.",
       dailyCheckInReturning: "🌅 Welcome back! Day {count} of your streak. +{bonus} 🪙 daily bonus.",
       achievementUnlocked: "🏆 Achievement unlocked: {icon} {title} (+{reward} 🪙)",

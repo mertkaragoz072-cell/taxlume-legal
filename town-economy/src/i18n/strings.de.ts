@@ -1,4 +1,11 @@
 export const de = {
+  nextGoal: {
+    title: "NÄCHSTES ZIEL",
+    buyNow: "{name} jetzt kaufbar!",
+    saveFor: "Noch {amount} bis {name}",
+    rank: "Noch {amount} bis {rank}",
+    go: "KAUF ›",
+  },
   season: {
     spring: "Frühling",
     summer: "Sommer",
@@ -1962,6 +1969,10 @@ export const de = {
     rivalTownOvertookYou: "🏘️ Die Rivalenstadt hat dich überholt! Ihr Vermögen hat {amount} 🪙 erreicht.",
     rivalTownOvertaken: "🎉 Du hast die Rivalenstadt überholt! Dein Vermögen hat {amount} 🪙 erreicht.",
     lostTreasureFound: "💰 Du hast einen verlorenen Schatz gefunden! +{amount} 🪙.",
+    inflationDanger1:
+      "⚠️ Die Inflation steigt in den Gefahrenbereich ({index}/{limit}). Senke die Steuern und stecke brachliegendes Bargeld in Waren oder Immobilien.",
+    inflationDanger2:
+      "🚨 Letzte Warnung! Inflation {index}/{limit}: Die Stadt steht kurz vor dem Zusammenbruch. Setze die Steuern auf null und gib Bargeld jetzt aus.",
     hyperinflationGameOver:
       "Hyperinflation! Die Wirtschaft der Stadt ist zusammengebrochen. Beginne von vorn.",
     dailyCheckInReturning: "🌅 Willkommen zurück! Tag {count} deiner Serie. +{bonus} 🪙 Tagesbonus.",

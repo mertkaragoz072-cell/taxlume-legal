@@ -410,6 +410,9 @@ export interface EconomyState {
   /** true once this run's net worth has already crossed priorBestNetWorth —
    * suppresses repeat "new record" celebrations for the rest of the run */
   recordBrokenThisRun: boolean;
+  /** how far the inflation warning has gone: 0 none, 1 "getting high", 2 "last
+   * warning". Resets once the index falls back. Optional so older saves load. */
+  inflationWarnLevel?: 0 | 1 | 2;
   /** a temporary town-wide price event; see seasonalEvents.ts */
   activeSeasonalEvent: SeasonalEventInstance | null;
   activeFlashDeal: FlashDealInstance | null;

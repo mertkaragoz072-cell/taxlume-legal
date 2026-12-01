@@ -1,4 +1,11 @@
 export const es = {
+  nextGoal: {
+    title: "PRÓXIMA META",
+    buyNow: "¡Compra {name} ya!",
+    saveFor: "Faltan {amount} para {name}",
+    rank: "Faltan {amount} para {rank}",
+    go: "COMPRA ›",
+  },
   season: {
     spring: "Primavera",
     summer: "Verano",
@@ -1977,6 +1984,10 @@ export const es = {
     rivalTownOvertookYou: "🏘️ ¡La ciudad rival te adelantó! Su patrimonio llegó a {amount} 🪙.",
     rivalTownOvertaken: "🎉 ¡Adelantaste a la ciudad rival! Tu patrimonio llegó a {amount} 🪙.",
     lostTreasureFound: "💰 ¡Encontraste un tesoro perdido! +{amount} 🪙.",
+    inflationDanger1:
+      "⚠️ La inflación entra en zona de peligro ({index}/{limit}). Baja los impuestos y convierte el efectivo parado en mercancías o propiedades.",
+    inflationDanger2:
+      "🚨 ¡Último aviso! Inflación {index}/{limit}: la ciudad está a punto de hundirse. Pon los impuestos a cero y gasta el efectivo ya.",
     hyperinflationGameOver: "¡Hiperinflación! La economía de la ciudad se hundió. Empieza de nuevo.",
     dailyCheckInReturning: "🌅 ¡Bienvenido de nuevo! Día {count} de tu racha. +{bonus} 🪙 de bonus diario.",
     achievementUnlocked: "🏆 Logro desbloqueado: {icon} {title} (+{reward} 🪙)",
