@@ -7,6 +7,7 @@ import { AREAS, DRAW_ORDER, FLOOR_Y, FLOOR_K, ROOM_JOIN, CAM, ROOM, WAITER_LANE_
 import { drawProp } from './props.js';
 import { formatTime } from '../game/game.js';
 import { getImage, drawIcon, drawIconOrEmoji } from '../assets.js';
+import { drawGuideMark } from './guide-mark.js';
 import { CustomerLayer, setEntryY } from './interior-customers.js';
 import { StaffLayer } from './interior-staff.js';
 import { DecorLayer } from './interior-decor.js';
@@ -279,6 +280,7 @@ export class InteriorScene {
 
     this.stockWarnings(ctx);
     this.tipArrow(ctx);
+    this.guideMark(ctx);
     for (const p of this.pops) { // completion pops
       ctx.globalAlpha = clamp(p.life * 1.5, 0, 1);
       if (p.check) {                                             // a green tick badge (vector, no font needed)
@@ -306,8 +308,22 @@ export class InteriorScene {
   }
 
   /** The first-steps hint's arrow: bounces above the piece of furniture the hint is about (only while no panel is open). */
+  /** Fındık Nine's pointer (her walk-through, see rescue.js TOUR): a golden ring that breathes around the thing she is talking about and
+   *  an arrow bobbing above it. `guideFocus` is an area id or 'pamuk'. */
+  guideMark(ctx) {
+    const id = this.guideFocus;
+    if (!id) return;
+    let x, y, rx, ry, top;
+    if (id === 'pamuk') { x = PAMUK.x + this.shift('floor'); y = PAMUK.y - 90; rx = 120; ry = 130; top = PAMUK.y - 225; }
+    else {
+      const a = AREAS.find((q) => q.id === id); if (!a) return;
+      const r = this.rects[a.id] ?? a; x = r.x + r.w / 2; y = r.y + r.h / 2; rx = r.w * 0.62 + 20; ry = r.h * 0.62 + 20; top = r.y - 30;
+    }
+    drawGuideMark(ctx, x, y, rx, ry, top, this.t);
+  }
+
   tipArrow(ctx) {
-    if (!this.tipsOn || this.selected) return;
+    if (!this.tipsOn || this.selected || this.guideFocus !== undefined && this.game.rescue?.touring) return;   // Nine's walk-through points instead
     const id = currentTip(this.game)?.area, a = id ? AREAS.find((x) => x.id === id) : null;
     if (!a) return;
     const r = this.rects[a.id] ?? a, x = r.x + r.w / 2, y = r.y + r.h * 0.42 - (1 - Math.cos(this.t * 2.2)) * 6;     // on the object itself (its top edge can sit under the goal chip)

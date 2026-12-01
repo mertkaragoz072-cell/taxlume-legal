@@ -1,10 +1,10 @@
 // Long-term play on screen: the "what next?" hint, the café's story, the 30-day calendar, the season, the gem shop, recipe mastery and
 // staff, and the town projects. The rules live in game/meta.js; these only show state and forward taps.
 import React from "react";
-import { Image, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Easing, Image, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ASSET_MODULES } from "../generated/assetModules";
-import { NINE, RESCUE_GIFT } from "../game/rescue.js";
+import { NINE, RESCUE_GIFT, TOUR_DONE } from "../game/rescue.js";
 import { INGREDIENTS } from "../data/economy.js";
 import { useRefresh, useWorld } from "../runtime/context";
 import { Bar, Btn, Card, Meta, Sheet, Title } from "./kit";
@@ -414,5 +414,76 @@ export function GazettePanel() {
         </Pressable>
       </View>
     </View>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------- Fındık Nine's walk-through
+/** Nine's card at the bottom of the screen: she walks the player to what she talks about (the scene switches by itself and lights it up),
+ *  a beat with something to do waits until it is done, and the step's button sits on her card. Skip ends the walk-through. */
+let guideWalked = -1;
+export function GuideCard() {
+  const { world, act } = useWorld();
+  const { rescue } = world, u = useU();
+  useRefresh(1000, ["change", "tour"]);
+  const beat = rescue?.beat() as any;
+  const index = rescue?.tour ?? 0;
+  const enter = React.useRef(new Animated.Value(0)).current;
+  const [escaped, setEscaped] = React.useState(false);
+  React.useEffect(() => {
+    if (!beat) { world.scenes.interior.guideFocus = null; world.scenes.town.guideFocus = null; return; }
+    if (guideWalked !== index) { guideWalked = index; act.go(beat.scene); }   // walks there once per beat: the player may look around without being pulled back
+    world.scenes.interior.guideFocus = beat.scene === "interior" ? beat.focus ?? null : null;
+    world.scenes.town.guideFocus = beat.scene === "town" ? beat.focus ?? null : null;
+    enter.setValue(0);
+    Animated.timing(enter, { toValue: 1, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    setEscaped(false);
+    if (!beat.waitFor) return;
+    const timer = setTimeout(() => setEscaped(true), 25000);       // a tutorial may insist, never trap: Devam comes back after a while
+    return () => clearTimeout(timer);
+  }, [index]);   // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => () => { world.scenes.interior.guideFocus = null; world.scenes.town.guideFocus = null; }, [world]);
+  if (!beat) return null;
+  const waiting = !!beat.waitFor && !beat.waitFor(world.game);
+  const prog = beat.progress?.(world.game);
+  const doAction = () => {
+    const r = (rescue as any)[beat.action.id]();
+    if (r?.ok) { act.sfx("claim"); act.buzz(40); }
+    else if (r?.message) act.toast(r.message, 3000);
+  };
+  const total = TOUR_DONE;
+  return (
+    <Animated.View pointerEvents="box-none" style={{ position: "absolute", left: u * 1.2, right: u * 1.2, ...(beat.top ? { top: u * 12.5 } : { bottom: navHeight(u) + u * 1.2 }), opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [beat.top ? -24 : 24, 0] }) }], zIndex: 17 }}>
+      <View style={{ borderRadius: u * 3, backgroundColor: "#FFF8EA", borderWidth: u * 0.5, borderColor: "#B57B45", padding: u * 1.6, gap: u * 1, shadowColor: "#3B2412", shadowOpacity: 0.35, shadowRadius: u * 2, shadowOffset: { width: 0, height: u } }}>
+        <View style={{ flexDirection: "row", gap: u * 1.4, alignItems: "flex-start" }}>
+          <View style={{ width: u * 15, height: u * 15, borderRadius: u * 7.5, backgroundColor: "#FFE6BC", borderWidth: u * 0.45, borderColor: C.honey, overflow: "hidden", alignItems: "center", justifyContent: "flex-end" }}>
+            <Image source={ASSET_MODULES["assets/icons/face-grandma.webp"]} style={{ width: u * 14.5, height: u * 14.5, resizeMode: "contain" }} />
+          </View>
+          <View style={{ flex: 1, gap: u * 0.3 }}>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <Text allowFontScaling={false} style={{ flex: 1, color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>Fındık Nine · Market'in sahibi</Text>
+              <Text allowFontScaling={false} style={{ color: C.honeyDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.tiny) }}>{`${index + 1}/${total}`}</Text>
+            </View>
+            <Text allowFontScaling={false} style={{ color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.heading) }}>{beat.title}</Text>
+          </View>
+        </View>
+        <Text allowFontScaling={false} style={{ color: "#4A2E1A", fontFamily: FONT.regular, fontSize: fs(u, TYPE.body), lineHeight: fs(u, TYPE.body) * 1.38 }}>{beat.say}</Text>
+        {beat.tip ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1, paddingVertical: u * 0.9, paddingHorizontal: u * 1.2, borderRadius: u * 1.6, backgroundColor: waiting ? "#FFEFC7" : C.greenPale, borderWidth: u * 0.3, borderColor: waiting ? C.honey : C.green }}>
+            <Text allowFontScaling={false} style={{ fontSize: fs(u, TYPE.body) }}>{waiting ? "👉" : "✓"}</Text>
+            <Text allowFontScaling={false} style={{ flex: 1, color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{`${beat.tip}${prog ? `  (${prog.have}/${prog.need})` : ""}`}</Text>
+          </View>
+        ) : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1.2 }}>
+          <Pressable onPress={() => { act.sfx("tap"); rescue.skipTour(); }} accessibilityRole="button" accessibilityLabel="Rehberi geç" hitSlop={8} style={{ paddingVertical: u * 1, paddingHorizontal: u * 1.2 }}>
+            <Text allowFontScaling={false} style={{ color: C.honeyDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>Geç</Text>
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            {beat.action && waiting ? <Btn label={beat.action.label} onPress={doAction} />
+              : waiting ? (escaped ? <Btn variant="alt" label="Devam" onPress={() => { act.sfx("tap"); rescue.next(true); }} /> : <Btn label="Seni bekliyorum…" disabled />)
+              : <Btn label={index === total - 1 ? "Teşekkürler Nine" : "Devam"} onPress={() => { act.sfx("tap"); rescue.next(); }} />}
+          </View>
+        </View>
+      </View>
+    </Animated.View>
   );
 }

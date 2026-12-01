@@ -23,7 +23,7 @@ import { CafePanel } from "./src/ui/CafePanel";
 import { Present } from "./src/ui/kit";
 import { MOTION } from "./src/ui/motion";
 import { PanelBoundary, StageCard, saleNotes } from "./src/ui/Celebration";
-import { GazettePanel, GemShopPanel, MasteryPanel, ProjectsPanel, RescuePanel } from "./src/ui/MetaPanels";
+import { GuideCard, GazettePanel, GemShopPanel, MasteryPanel, ProjectsPanel, RescuePanel } from "./src/ui/MetaPanels";
 import { AchievementsPanel, HelpPanel, LettersPanel, MemoriesPanel, summaryLines } from "./src/ui/LifePanels";
 import { KitchenPanel } from "./src/ui/KitchenPanel";
 import { askPermission, clearReminders, scheduleReminders } from "./src/runtime/notify";
@@ -273,7 +273,7 @@ function Shell({ world, storage, problems }: { world: World; storage: NativeStor
     }));
     offs.push(game.on("change", (e: any) => {                 // Nine's letter arrives right after the very first sale (once)
       const r = world.rescue;
-      if (e?.type === "sale" && r && !r.shown && !r.read && !r.done) { r.shown = true; setTimeout(() => setOverlay((cur) => cur ?? "rescue"), 1600); }
+      if (e?.type === "sale" && r && !r.shown && !r.read && !r.done && !r.touring) { r.shown = true; setTimeout(() => setOverlay((cur) => cur ?? "rescue"), 1600); }
     }));
     offs.push(game.on("townGrow", (e: any) => { setCelebrate((prev) => prev ?? { icon: "🏡", title: e.stars ? `Kasaba bir yıldız daha kazandı!` : `Kasaba büyüyor: ${e.stage.name}`, lines: [e.stage.text, e.stars ? `${e.stars}★ · Kasaba seninle büyümeye devam ediyor.` : "Meydana yeni sakinler geldi. Kasaba Gazetesi'nde bugünün haberleri var."] }); feedback.sfx("claim"); feedback.buzz([40, 40, 80]); }));
     offs.push(game.on("chapter", (e: any) => { setCelebrate((prev) => prev ?? { icon: "📖", title: `Bölüm ${e.chapter.id} bitti!`, lines: [e.chapter.title, e.chapter.letter, `Ödül: +${fmt(e.chapter.gold)} altın · +${e.chapter.gems} 💎`] }); feedback.sfx("claim"); feedback.buzz([40, 40, 80]); rewardCoins(); }));
@@ -429,7 +429,8 @@ function Shell({ world, storage, problems }: { world: World; storage: NativeStor
         <View pointerEvents="box-none" style={{ position: "absolute", left: insets.left, right: insets.right, top: insets.top, bottom: insets.bottom }}>
           {overlay === "photo" ? null : <Chrome sceneId={sceneId} overlay={overlay} setOverlay={setOverlay} navSelect={navSelect} />}
           {overlay === "photo" ? <Pressable onPress={() => setOverlay(null)} accessibilityLabel="Fotoğraf modundan çık" style={{ position: "absolute", left: -insets.left, right: -insets.right, top: -insets.top, bottom: -insets.bottom, zIndex: 30 }} /> : null}
-          <Present show={sceneId === "interior" && !overlay && !panel}><GoalPill onPress={(tab) => act.openShop(tab)} /><TillPill /><TipBar /></Present>
+          <Present show={sceneId === "interior" && !overlay && !panel}><GoalPill onPress={(tab) => act.openShop(tab)} /><TillPill />{world.rescue?.touring ? null : <TipBar />}</Present>
+          <Present show={!!world.rescue?.touring && !overlay && !panel && (sceneId === "interior" || sceneId === "town")}><PanelBoundary onFail={failPanel}><GuideCard /></PanelBoundary></Present>
           <Present show={sceneId === "interior" && !!panel}><PanelBoundary onFail={failPanel}>{panel ? <CafePanel id={panel.id} side={panel.side} /> : null}</PanelBoundary></Present>
           {sceneId === "market" ? <PanelBoundary onFail={failPanel}><MarketPanel /></PanelBoundary> : null}
           {sceneId === "bookshop" ? <PanelBoundary onFail={failPanel}><ResearchPanel /></PanelBoundary> : null}

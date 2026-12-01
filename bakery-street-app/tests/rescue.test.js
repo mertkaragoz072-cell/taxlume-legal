@@ -64,9 +64,39 @@ test('saving keeps the steps; a broken save is cleaned; an open Market means the
   a.rescue.readLetter(); a.rescue.shown = true;
   new SaveManager(a.game, st).save();
   const b = make(); assert.equal(new SaveManager(b.game, st).load().status, 'loaded');
-  assert.deepEqual(b.rescue.exportState(), { read: true, gave: false, shown: true });
+  assert.deepEqual(b.rescue.exportState(), { read: true, gave: false, shown: true, tour: a.rescue.tour });
   assert.deepEqual(validateRescue({ read: 'yes', gave: 1 }), { read: false, gave: false, shown: false });
   const c = make(); c.town.opened.add('market');
   assert.equal(c.rescue.state().done, true);
   assert.ok(c.rescue.state().steps.every((s) => s.done));
+});
+
+test("Nine's walk-through: reading beats wait for Devam, doing beats move on by themselves, skip ends it, an old save with an open Market skips it", async () => {
+  const { TOUR, TOUR_DONE } = await import('../src/game/rescue.js');
+  const { game, player, town, rescue } = make();
+  assert.equal(rescue.beat().id, 'welcome');
+  assert.equal(rescue.next(), true);
+  assert.equal(rescue.beat().id, 'oven');
+  assert.equal(rescue.next(), false);                         // a beat to do: not by Devam
+  game.startProduction('bread');
+  game.emit('change', { type: 'x' });
+  assert.equal(rescue.beat().id, 'showcase');
+  rescue.next();
+  assert.equal(rescue.beat().id, 'guest');
+  assert.equal(rescue.next(true), true);                       // the escape after a while
+  rescue.next();                                                // pamuk
+  assert.equal(rescue.beat().id, 'square');
+  rescue.readLetter();
+  assert.equal(rescue.beat().id, 'serve');
+  game.stats.served = 5; game.products.bread = 1; game.emit('change', { type: 'x' });
+  assert.equal(rescue.beat().id, 'bread');
+  rescue.giveBread();
+  assert.equal(rescue.beat().id, 'pay');
+  player.gold = 200; rescue.pay();
+  assert.equal(rescue.beat().id, 'opened');
+  rescue.next(); rescue.next();
+  assert.equal(rescue.touring, false);
+  assert.equal(TOUR.length, TOUR_DONE);
+  const b = make(); b.rescue.skipTour(); assert.equal(b.rescue.touring, false);
+  const c = make(); c.town.opened.add('market'); c.rescue.importState({ read: true, gave: true, shown: true }); assert.equal(c.rescue.touring, false);
 });

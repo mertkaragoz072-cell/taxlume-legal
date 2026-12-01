@@ -13,6 +13,7 @@ import { rrect, paint, glowAt, gradeScreen, clamp } from '../util.js';
 import { applyDaylight } from './daylight.js';
 import { PROJECTS } from '../game/meta.js';
 import { TOWN_RUINS } from '../data/town-ruins.js';
+import { drawGuideMark } from './guide-mark.js';
 
 export const IMG_W = 1024, IMG_H = 1267;
 const TOP = 105;                     // the backdrop was cut from a 1536-tall picture at this row: coordinates below are written in that picture and shifted
@@ -243,6 +244,10 @@ export class TownScene {
     for (const sp of TOWN_SPOTS) if (sp.kind === 'bubble') this.bubble(ctx, sp, b[sp.id]);
     if (b.map) this.dot(ctx, 985, 760 - TOP);
     this.drawSparks(ctx);
+    if (this.guideFocus) {                                       // Fındık Nine's pointer
+      const sp = TOWN_SPOTS.find((s) => s.id === this.guideFocus);
+      if (sp?.box) { const [x0, y0, x1, y1] = sp.box; drawGuideMark(ctx, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) * 0.58, (y1 - y0) * 0.56, y0 + 10, this.t); }
+    }
     const np = this.nextProject();
     if (np && np.id !== 'festival') this.repairPlate(ctx, np);
     else if (np && Object.keys(TOWN_RUINS).every((id) => this.fixed(id))) this.repairPlate(ctx, np);    // the festival's plate once the square is whole

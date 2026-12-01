@@ -29,6 +29,7 @@ const OUT = '/tmp/ui-smoke';
   const click = (text, exact = true) => p.getByText(text, { exact }).first().click();
   try {
     await p.goto(URL); await p.waitForFunction(() => !!window.__world && !!window.__shell, null, { timeout: 30000 }); await p.waitForTimeout(1500);
+    await step("Fındık Nine's walk-through is on for a new game", async () => { if (!(await p.evaluate(() => window.__world.rescue.touring))) throw new Error('no walk-through'); await p.evaluate(() => window.__world.rescue.skipTour()); await p.waitForTimeout(300); });
     const s0 = await step('start', async () => {}, (s) => s.gold === 0 && s.daily);
     await step('daily reward', () => click('Ödülü Al · Gün 1', false), (s) => s.gold > s0.gold && !s.daily);
     await step('close panel', () => p.getByLabel('Kapat').first().click());
@@ -49,6 +50,7 @@ const OUT = '/tmp/ui-smoke';
     await step('cafe name', async () => { const i = p.getByLabel('Kafenin adı'); await i.fill('Pati Fırın'); await i.press('Enter'); await i.blur(); }, (s) => s.name === 'Pati Fırın');
     await step('reset: cancel', async () => { await click('Sıfırla…'); await click('Vazgeç'); }, (s) => s.owned === 1);
     await step('reset: confirm', async () => { await click('Sıfırla…'); await click('Evet, sıfırla'); }, (s) => s.owned === 0 && s.gold === 0 && s.name === '' && s.daily);
+    await step('after the reset the walk-through starts again; skipped here', () => p.evaluate(() => { if (!window.__world.rescue.touring) throw new Error('no walk-through after reset'); window.__world.rescue.skipTour(); }));
     await step('photo mode', async () => { await p.getByLabel('Menü').click(); await p.waitForTimeout(300); await click('Fotoğraf Modu'); });
     await step('leave photo mode', () => p.getByLabel('Fotoğraf modundan çık').click());
     const tapSpot = async (id) => { const pt = await p.evaluate((id) => { const sc = window.__world.scenes.town, c = sc.spotCentre(id), v = sc.view; for (const w of sc.walkers) { w.x = w.tx = 512; w.y = w.ty = 1150; w.moving = false; w.wait = 30; }   // the strolling townsfolk step aside (a cat in front takes the tap)

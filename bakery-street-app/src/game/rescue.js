@@ -18,6 +18,45 @@ export const RESCUE_STEPS = [
 ];
 export const RESCUE_GIFT = { ingredients: { flour: 10, milk: 6, beans: 6, butter: 3, sugar: 4, egg: 4 }, gems: 2 };
 const SERVED = () => TOWN_UNLOCKS.market?.served ?? 5;
+
+/**
+ * Fındık Nine's walk through the first minutes (shown as her card at the bottom of the screen, see GuideCard). Each beat says where it is
+ * (`scene`), what she points at (`focus`: a spot the scene lights up), and either waits for Devam or, with `waitFor`, moves on by itself
+ * the moment the player has done the thing. `action` puts the step's button on her card (it calls the Rescue method of that name).
+ * `top` puts her card at the top of the screen (what she points at is low on it).
+ * `waitFor` reads only things that cannot go backwards, so a player who is already past a beat walks straight through it.
+ */
+export const TOUR = [
+  { id: 'welcome', scene: 'interior', title: 'Fırının yeni sahibi',
+    say: 'Hoş geldin evlat. Ben Fındık, meydanın öbür ucundaki dükkânın sahibiyim. Bu fırın kırk yıl bu kasabaya ekmek verdi, sonra bir kış kapandı. Bu sabah bacasından yeniden duman çıktığını görünce dayanamadım, geldim. Gel, sana her şeyi göstereyim.' },
+  { id: 'oven', scene: 'interior', focus: 'oven', title: 'Yüz yıllık taş fırın',
+    say: 'Her şey burada başlar. Bu taş fırını kasabanın ilk fırıncısı kendi elleriyle örmüş. Rahmetli kocam derdi ki: bir kasabayı ayakta tutan, sabah ilk yanan ışıktır.',
+    tip: 'Fırına dokun ve ilk ekmeğini pişir.', waitFor: (g) => g.stats.producedTotal > 0 || Object.keys(g.jobs).length > 0 },
+  { id: 'showcase', scene: 'interior', focus: 'showcase', title: 'Vitrin',
+    say: 'Pişen her şey bu vitrine dizilir. Garson kedin buradan alır, müşterine götürür. Vitrin dolu oldukça kimse aç dönmez.' },
+  { id: 'guest', scene: 'interior', focus: 'table1', title: 'İlk müşterin',
+    say: 'Bak, kapıdan ilk müşterin giriyor. Ne istediği başının üstündeki balonda yazar. Vitrinde varsa garson götürür; acelen varsa müşteriye dokunup kendin de servis edebilirsin.',
+    tip: 'İlk satışını yap.', waitFor: (g) => g.stats.soldTotal > 0 },
+  { id: 'pamuk', scene: 'interior', focus: 'pamuk', top: true, title: 'Pamuk',
+    say: 'Kapının yanındaki şu beyaz yumağı gördün mü? O Pamuk, fırının eski kedisi. Fırın kapanınca bile buradan ayrılmadı. Acıkınca ona süt ver; mutlu bir kedi, kafeye mutlu müşteri getirir.' },
+  { id: 'square', scene: 'town', focus: 'market', title: 'Kapalı dükkân',
+    say: 'Şimdi meydana bak. Şu tahtalarla kapatılmış dükkân benim Market\'im. Kocamla kırk yıl çevirdik; o gidince kepenkleri indirdim, bir daha kaldıramadım. Camlar kırıldı, raflar tozlandı. Ama sen geldin ya… Belki yeniden açmanın vakti gelmiştir.',
+    tip: 'Fındık Nine\'ye yardım etmeye söz ver.', action: { id: 'readLetter', label: 'Elimden geleni yaparım' }, waitFor: (g) => !!g.rescue?.read || !!g.town?.isOpen('market') },
+  { id: 'serve', scene: 'interior', focus: 'showcase', title: 'Kemal Usta\'nın ücreti',
+    say: 'Kasabanın tamircisi Kemal Usta kepenkleri söküp camları takabilir, ama ücretini peşin ister, huyudur. Sen kafende birkaç müşteri ağırla; kasa dolsun, gerisini birlikte hallederiz.',
+    tip: 'Kafende ilk 5 müşteriyi ağırla.', progress: (g) => ({ have: Math.min(g.stats.served ?? 0, SERVED()), need: SERVED() }), waitFor: (g) => (g.stats.served ?? 0) >= SERVED() || !!g.town?.isOpen('market') },
+  { id: 'bread', scene: 'interior', focus: 'showcase', title: 'Sıcak bir somun',
+    say: 'Bir ricam daha var. Kemal Usta\'nın gönlünün yolu midesinden geçer. Bir de bana bir dilim ayır; yıllardır fırından yeni çıkmış ekmek yemedim.',
+    tip: 'Vitrinden bir ekmeği Nine\'ye götür.', action: { id: 'giveBread', label: '🍞 Somunu götür' }, waitFor: (g) => !!g.rescue?.gave || !!g.town?.isOpen('market') },
+  { id: 'pay', scene: 'town', focus: 'market', title: 'Kepenkler kalkıyor',
+    say: 'Kemal Usta ekmeği kokladı, bıyıklarının altından gülümsedi: "Yüz altına bu kepenkleri kaldırırım," diyor. Paran hazırsa haber ver, hemen işe başlasın.',
+    tip: 'Kemal Usta\'ya 100 altın öde.', action: { id: 'pay', label: '🔨 Ücreti öde' }, waitFor: (g) => !!g.town?.isOpen('market') },
+  { id: 'opened', scene: 'town', focus: 'market', title: 'Kapının çanı',
+    say: 'Duydun mu? Kapımın çanı yıllar sonra ilk kez çaldı. Raflarım dolu, camlarım pırıl pırıl. Un, süt, kahve… Malzemen bitince bana uğra; Market artık senin de dükkânın.' },
+  { id: 'board', scene: 'town', focus: 'board', top: true, title: 'Kasaba seninle büyüyecek',
+    say: 'Şu panoya her sabah Kasaba Gazetesi asılır; kasabada ne olup bittiğini oradan öğrenirsin. Meydanın her köşesi bir el bekliyor: çeşme, bahçe, lambalar… Kasaba seninle birlikte büyüyecek. Ben hep dükkânımdayım.' },
+];
+export const TOUR_DONE = TOUR.length;
 const STUCK_FLOUR = 4;
 
 export class Rescue {
@@ -27,8 +66,31 @@ export class Rescue {
     this.read = false;          // Nine's letter read
     this.gave = false;          // the loaf taken to her
     this.shown = false;         // her letter popped up once by itself
+    this.tour = 0;              // the beat of Nine's walk-through (TOUR_DONE = finished or skipped)
     game.rescue = this;
+    game.on('change', (e) => { if (e?.type !== 'load') this.advance(); });
   }
+
+  // ---- Nine's walk-through -------------------------------------------------------------------------------------------
+  get touring() { return this.tour < TOUR_DONE; }
+  beat() { return TOUR[this.tour] ?? null; }
+  /** Moves past every beat whose thing has been done (called on each change). */
+  advance() {
+    let moved = false;
+    while (this.touring && TOUR[this.tour].waitFor?.(this.game)) { this.tour += 1; moved = true; }
+    if (moved) this.game.emit('tour', { beat: this.beat() });
+    return moved;
+  }
+  /** Devam: past a beat to read (a beat that waits is only skipped by doing it, or by `force` after the escape delay). */
+  next(force = false) {
+    const b = this.beat();
+    if (!b) return false;
+    if (b.waitFor && !b.waitFor(this.game) && !force) return false;
+    this.tour += 1; this.advance();
+    this.game.emit('tour', { beat: this.beat() }); this.game.emit('change', { type: 'tour' });
+    return true;
+  }
+  skipTour() { this.tour = TOUR_DONE; this.game.emit('tour', { beat: null }); this.game.emit('change', { type: 'tour' }); }
 
   get done() { return !!this.game.town?.isOpen('market'); }
   /** The steps with their state: { def, done, current, have?, need? }; `step` is the index of the current one (RESCUE_STEPS.length when done). */
@@ -82,11 +144,17 @@ export class Rescue {
     return { ok: true, cost: r.cost, gift: RESCUE_GIFT };
   }
 
-  exportState() { return { read: this.read, gave: this.gave, shown: this.shown }; }
-  importState(s) { this.read = s?.read === true; this.gave = s?.gave === true; this.shown = s?.shown === true; }
+  exportState() { return { read: this.read, gave: this.gave, shown: this.shown, tour: this.tour }; }
+  importState(s) {
+    this.read = s?.read === true; this.gave = s?.gave === true; this.shown = s?.shown === true;
+    // saves from before the walk-through: a player whose Market is already open does not get it again
+    this.tour = Number.isInteger(s?.tour) ? Math.max(0, Math.min(TOUR_DONE, s.tour)) : (this.done || (this.game.stats.soldTotal ?? 0) > 30 ? TOUR_DONE : 0);
+    if (this.done && this.tour < TOUR.findIndex((b) => b.id === 'opened')) this.tour = TOUR_DONE;
+    this.advance();
+  }
 }
 
 /** Saved rescue flags: three booleans, never throws. */
 export function validateRescue(raw) {
-  return { read: raw?.read === true, gave: raw?.gave === true, shown: raw?.shown === true };
+  return { read: raw?.read === true, gave: raw?.gave === true, shown: raw?.shown === true, ...(Number.isInteger(raw?.tour) && raw.tour >= 0 ? { tour: Math.min(raw.tour, TOUR_DONE) } : {}) };
 }
