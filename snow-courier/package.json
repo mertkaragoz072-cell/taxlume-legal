@@ -1,0 +1,28 @@
+{
+  "name": "snow-courier",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Snow Courier — a portrait 3D endless runner by Karagöz Studios",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "node e2e/playtest.mjs",
+    "embed": "node scripts/embed-for-app.mjs",
+    "verify": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "playwright": "^1.65.2",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.0",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}

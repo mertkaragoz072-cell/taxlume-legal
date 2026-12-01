@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { GeoBuilder } from '../src/render/geom';
+import { buildRoadParts, buildSide } from '../src/render/models/street';
+import { createRider } from '../src/render/models/rider';
+import { vehicleGeometry } from '../src/render/models/vehicles';
+import { obstacleGeo } from '../src/render/models/props';
+import type * as THREE from 'three';
+
+const tris = (g: THREE.BufferGeometry): number =>
+  g.index ? g.index.count / 3 : g.attributes.position ? g.attributes.position.count / 3 : 0;
+
+/**
+ * Mobile performance guard: geometry budgets are asserted so a careless
+ * "just add 5000 windows" change fails CI instead of the player's phone.
+ */
+describe('geometry budgets (triangles)', () => {
+  it('a street side stays light enough to show ~6 at once', () => {
+    for (const theme of ['village', 'downtown'] as const) {
+      const s = buildSide(theme, 1, true);
+      const total = tris(s.std) + tris(s.glow);
+      console.info(`${theme} side: ${total}`);
+      expect(total).toBeLessThan(theme === 'village' ? 15000 : 22000);
+    }
+  });
+
+  it('road parts are small', () => {
+    const r = buildRoadParts('village', 1);
+    expect(tris(r.std) + tris(r.glow) + tris(r.paint)).toBeLessThan(5000);
+  });
+
+  it('vehicles and obstacles are cheap enough to have a dozen on screen', () => {
+    for (const kind of ['sedan', 'suv', 'van', 'truck'] as const) {
+      const v = vehicleGeometry(kind, 0);
+      expect(tris(v.std) + tris(v.glow), kind).toBeLessThan(2400);
+    }
+    for (const g of [obstacleGeo.barrier(0), obstacleGeo.snowman(0), obstacleGeo.ramp(), obstacleGeo.grandma(0)]) {
+      expect(tris(g.std) + tris(g.glow)).toBeLessThan(2500);
+    }
+    // The festive arch is large and appears one at a time.
+    expect(tris(obstacleGeo.arch().std) + tris(obstacleGeo.arch().glow)).toBeLessThan(4200);
+  });
+
+  it('the rider is detailed but bounded', () => {
+    const r = createRider();
+    let n = 0;
+    r.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry) n += tris(m.geometry);
+    });
+    console.info(`rider: ${n}`);
+    expect(n).toBeLessThan(9000);
+  });
+
+  it('an empty builder does not crash', () => {
+    expect(new GeoBuilder().build().attributes.position).toBeUndefined();
+  });
+});

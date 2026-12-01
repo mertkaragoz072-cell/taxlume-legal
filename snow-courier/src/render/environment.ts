@@ -1,0 +1,170 @@
+import * as THREE from 'three';
+import { CFG } from '../core/config';
+import { Rng } from '../core/rng';
+import { mergePair } from './geom';
+import { LAYOUT } from './layout';
+import { mats } from './materials';
+import { asphaltTexture, paverTexture, snowTexture, tireTrackTexture } from './textures';
+import { buildGroundPlanes, buildRoadParts, buildSide, type RoadParts, type SideGeo, type Theme } from './models/street';
+
+const L = LAYOUT.chunk;
+const SIDE_VARIANTS = 4;
+const ROAD_VARIANTS = 3;
+/** Chunks kept ahead of the one under the rider: (AHEAD + 1) * 40 m must cover the fog distance. */
+const AHEAD = 5;
+const BEHIND = 2;
+
+interface ThemeSet {
+  right: SideGeo[];
+  left: SideGeo[];
+  road: RoadParts[];
+}
+
+/** The endless street: recycles a ring of pre-built chunks, swapping themes every zone. */
+export class Environment {
+  readonly group = new THREE.Group();
+  private chunks = new Map<number, THREE.Group>();
+  private sets = {} as Record<Theme, ThemeSet>;
+  private planes!: ReturnType<typeof buildGroundPlanes>;
+  private roadMat: Record<Theme, THREE.MeshStandardMaterial>;
+  private paverMat: THREE.MeshStandardMaterial;
+  private groundMat: THREE.MeshStandardMaterial;
+  private tracksMat: THREE.MeshBasicMaterial;
+  /** Meshes that were built from the pooled geometry (disposed with the environment). */
+  triangleCount = 0;
+
+  constructor() {
+    const snow = snowTexture();
+    const asphalt = asphaltTexture();
+    const pavers = paverTexture();
+    this.roadMat = {
+      village: new THREE.MeshStandardMaterial({ map: snow, roughness: 0.85, color: 0xffffff }),
+      downtown: new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.9, color: 0xffffff }),
+    };
+    this.groundMat = new THREE.MeshStandardMaterial({ map: snow, roughness: 0.9 });
+    this.paverMat = new THREE.MeshStandardMaterial({ map: pavers, roughness: 0.85 });
+    this.tracksMat = new THREE.MeshBasicMaterial({
+      map: tireTrackTexture(),
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    });
+  }
+
+  /** Builds all geometry variants, yielding to the browser between steps so a loader can animate. */
+  async prepare(onProgress: (t: number) => void): Promise<void> {
+    this.planes = buildGroundPlanes();
+    const themes: Theme[] = ['village', 'downtown'];
+    const total = themes.length * (SIDE_VARIANTS * 2 + ROAD_VARIANTS);
+    let done = 0;
+    const tick = async (): Promise<void> => {
+      done++;
+      onProgress(done / total);
+      await new Promise<void>((r) => setTimeout(r, 0));
+    };
+    for (const theme of themes) {
+      const set: ThemeSet = { right: [], left: [], road: [] };
+      for (let i = 0; i < SIDE_VARIANTS; i++) {
+        set.right.push(buildSide(theme, i + 1, true));
+        await tick();
+        set.left.push(buildSide(theme, i + 101, false));
+        await tick();
+      }
+      for (let i = 0; i < ROAD_VARIANTS; i++) {
+        set.road.push(buildRoadParts(theme, i + 1));
+        await tick();
+      }
+      this.sets[theme] = set;
+    }
+  }
+
+  themeAt(chunkIndex: number): Theme {
+    const zone = Math.floor((Math.max(0, chunkIndex) * L) / CFG.track.zoneLength);
+    return zone % 2 === 0 ? 'village' : 'downtown';
+  }
+
+  /** 0..1 how far into the current zone: used for scenery cross-fades if wanted. */
+  update(playerS: number): void {
+    const k0 = Math.floor(playerS / L);
+    for (let k = k0 - BEHIND; k <= k0 + AHEAD; k++) {
+      let c = this.chunks.get(k);
+      if (!c) {
+        c = this.makeChunk(k);
+        this.chunks.set(k, c);
+        this.group.add(c);
+      }
+      c.position.z = -(k * L - playerS);
+    }
+    for (const [k, c] of this.chunks) {
+      if (k < k0 - BEHIND || k > k0 + AHEAD) {
+        this.group.remove(c);
+        this.chunks.delete(k);
+        // Geometry is shared between chunks: only the (cheap) mesh objects are dropped.
+      }
+    }
+  }
+
+  private makeChunk(k: number): THREE.Group {
+    const theme = this.themeAt(k);
+    const set = this.sets[theme];
+    const rng = new Rng(Math.imul(k, 2654435761) >>> 0);
+    const chunk = new THREE.Group();
+
+    const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, receive = false): THREE.Mesh => {
+      const m = new THREE.Mesh(geo, mat);
+      m.receiveShadow = receive;
+      m.matrixAutoUpdate = false;
+      m.updateMatrix();
+      return m;
+    };
+
+    chunk.add(mesh(this.planes.road, this.roadMat[theme], true));
+    chunk.add(mesh(this.planes.sidewalk, this.paverMat, true));
+    chunk.add(mesh(this.planes.ground, this.groundMat, true));
+    if (theme === 'village' || rng.chance(0.6)) {
+      const t = mesh(this.planes.tracks, this.tracksMat);
+      t.renderOrder = 1;
+      chunk.add(t);
+    }
+
+    const road = rng.pick(set.road);
+    chunk.add(mesh(mergeCached(road, 'road'), mats.ground, true));
+
+    const addSide = (side: SideGeo, mirror: boolean): void => {
+      const g = new THREE.Group();
+      g.add(mesh(mergeCached(side, 'side'), mats.std, true));
+      if (side.decal.attributes.position && side.decal.attributes.position.count > 0) {
+        const d = mesh(side.decal, mats.decal);
+        d.renderOrder = 2;
+        g.add(d);
+      }
+      if (mirror) g.scale.x = -1;
+      chunk.add(g);
+    };
+    addSide(rng.pick(set.right), false);
+    addSide(rng.pick(set.left), true);
+    return chunk;
+  }
+
+  dispose(): void {
+    this.group.clear();
+  }
+}
+
+const mergedCache = new WeakMap<object, THREE.BufferGeometry>();
+function mergeCached(parts: SideGeo | RoadParts, kind: 'side' | 'road'): THREE.BufferGeometry {
+  let g = mergedCache.get(parts);
+  if (!g) {
+    if (kind === 'side') {
+      const p = parts as SideGeo;
+      g = mergePair(p.std, p.glow);
+    } else {
+      const p = parts as RoadParts;
+      g = mergePair(mergePair(p.std, p.paint), p.glow);
+    }
+    mergedCache.set(parts, g);
+  }
+  return g;
+}

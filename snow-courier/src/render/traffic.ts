@@ -1,0 +1,160 @@
+import * as THREE from 'three';
+import type { Game } from '../core/game';
+import type { Obstacle, Pickup } from '../core/types';
+import { mergePair } from './geom';
+import { mats } from './materials';
+import { vehicleGeometry, type CarKind } from './models/vehicles';
+import { obstacleGeo } from './models/props';
+import { coinFaceTexture } from './textures';
+
+const CAR_KINDS = new Set(['sedan', 'suv', 'van', 'truck']);
+
+function geometryFor(o: Obstacle): THREE.BufferGeometry {
+  if (CAR_KINDS.has(o.kind)) {
+    const v = vehicleGeometry(o.kind as CarKind, o.variant);
+    return mergeOnce(v.std, v.glow);
+  }
+  switch (o.kind) {
+    case 'barrier': {
+      const g = obstacleGeo.barrier(o.variant);
+      return mergeOnce(g.std, g.glow);
+    }
+    case 'snowman': {
+      const g = obstacleGeo.snowman(o.variant);
+      return mergeOnce(g.std, g.glow);
+    }
+    case 'arch': {
+      const g = obstacleGeo.arch();
+      return mergeOnce(g.std, g.glow);
+    }
+    case 'ramp': {
+      const g = obstacleGeo.ramp();
+      return mergeOnce(g.std, g.glow);
+    }
+    case 'grandma': {
+      const g = obstacleGeo.grandma(o.variant);
+      return mergeOnce(g.std, g.glow);
+    }
+    default: {
+      const g = obstacleGeo.crosswalk();
+      return mergeOnce(g.std, g.glow);
+    }
+  }
+}
+
+const merged = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function mergeOnce(std: THREE.BufferGeometry, glow: THREE.BufferGeometry): THREE.BufferGeometry {
+  let m = merged.get(std);
+  if (!m) {
+    m = mergePair(std, glow);
+    merged.set(std, m);
+    merged.set(m, m);
+  }
+  return m;
+}
+
+/** Pre-builds every obstacle geometry so nothing is generated mid-run. */
+export function prewarmTraffic(): void {
+  const kinds: CarKind[] = ['sedan', 'suv', 'van', 'truck'];
+  for (const k of kinds) for (let v = 0; v < 8; v++) mergeOnce(vehicleGeometry(k, v).std, vehicleGeometry(k, v).glow);
+  for (let v = 0; v < 2; v++) {
+    for (const g of [obstacleGeo.barrier(v), obstacleGeo.snowman(v), obstacleGeo.grandma(v)]) mergeOnce(g.std, g.glow);
+  }
+  for (const g of [obstacleGeo.arch(), obstacleGeo.ramp(), obstacleGeo.crosswalk()]) mergeOnce(g.std, g.glow);
+}
+
+/** Shows the game's obstacles: pooled meshes positioned relative to the rider. */
+export class TrafficView {
+  readonly group = new THREE.Group();
+  private live = new Map<number, THREE.Mesh>();
+  private pool: THREE.Mesh[] = [];
+  private seen = new Set<number>();
+
+  sync(game: Game, time: number): void {
+    const ps = game.p.s;
+    const seen = this.seen;
+    seen.clear();
+    for (const o of game.obstacles) {
+      const dz = o.s - ps;
+      if (dz > 215 || dz < -30) continue;
+      seen.add(o.id);
+      let m = this.live.get(o.id);
+      const sig = `${o.kind}:${o.variant}`;
+      if (m && m.userData.sig !== sig) {
+        // The id was recycled for a different obstacle (hand-built scenes, replays): rebuild.
+        this.group.remove(m);
+        this.pool.push(m);
+        m = undefined;
+      }
+      if (!m) {
+        m = this.pool.pop() ?? new THREE.Mesh(undefined, mats.std);
+        m.userData.sig = sig;
+        m.geometry = geometryFor(o);
+        m.castShadow = o.kind !== 'crosswalk' && o.kind !== 'ramp';
+        m.receiveShadow = o.kind !== 'crosswalk';
+        this.live.set(o.id, m);
+        this.group.add(m);
+      }
+      m.position.set(o.x, 0, -dz);
+      if (o.kind === 'grandma') {
+        // Idle fidget: sway side to side, as if she is waiting for the traffic to clear.
+        m.rotation.z = Math.sin(time * 2.2 + o.id) * 0.04;
+        m.rotation.y = Math.sin(time * 0.9 + o.id) * 0.25;
+      } else if (o.kind === 'snowman') {
+        m.rotation.y = Math.sin(o.id) * 0.2;
+      }
+    }
+    for (const [id, m] of this.live) {
+      if (!seen.has(id)) {
+        this.group.remove(m);
+        this.live.delete(id);
+        this.pool.push(m);
+      }
+    }
+  }
+}
+
+const MAX_COINS = 220;
+
+/** All coins in one InstancedMesh: a single draw call however many are on screen. */
+export class CoinView {
+  readonly mesh: THREE.InstancedMesh;
+  private dummy = new THREE.Object3D();
+
+  constructor() {
+    const geo = new THREE.CylinderGeometry(0.44, 0.44, 0.13, 22, 1);
+    geo.rotateX(Math.PI / 2); // face towards +Z, spin around Y
+    const face = new THREE.MeshStandardMaterial({
+      map: coinFaceTexture(),
+      color: 0xffffff,
+      metalness: 0.55,
+      roughness: 0.28,
+      emissive: 0xff9a00,
+      emissiveIntensity: 0.22,
+    });
+    const rim = new THREE.MeshStandardMaterial({ color: 0xffb81a, metalness: 0.6, roughness: 0.3, emissive: 0xff8a00, emissiveIntensity: 0.25 });
+    this.mesh = new THREE.InstancedMesh(geo, [rim, face, face], MAX_COINS);
+    this.mesh.count = 0;
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = false;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  }
+
+  sync(pickups: Pickup[], playerS: number, time: number): void {
+    let n = 0;
+    const d = this.dummy;
+    for (const c of pickups) {
+      if (c.taken) continue;
+      const dz = c.s - playerS;
+      if (dz < -6 || dz > 200) continue;
+      if (n >= MAX_COINS) break;
+      d.position.set(c.x, c.y, -dz);
+      d.rotation.set(0, time * 3.2 + c.s * 0.45, 0);
+      d.scale.setScalar(1);
+      d.updateMatrix();
+      this.mesh.setMatrixAt(n++, d.matrix);
+    }
+    this.mesh.count = n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}

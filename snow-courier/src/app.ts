@@ -1,0 +1,457 @@
+import { Autopilot } from './core/bot';
+import { CFG } from './core/config';
+import { Game } from './core/game';
+import type { GameEvent } from './core/types';
+import { AudioFx } from './audio/audio';
+import { SwipeInput } from './input/swipe';
+import { t, type Lang } from './i18n';
+import { haptic, onNativeCommand, post } from './platform/bridge';
+import { loadProfile, saveProfile, type Profile } from './platform/storage';
+import { CameraRig } from './render/camera';
+import { Environment } from './render/environment';
+import { Particles, Snowfall } from './render/particles';
+import { PlayerView } from './render/player';
+import { Stage } from './render/stage';
+import { CoinView, prewarmTraffic, TrafficView } from './render/traffic';
+import { Ui } from './ui/ui';
+
+export type Phase = 'loading' | 'menu' | 'playing' | 'paused' | 'dead';
+
+export interface Stats {
+  fps: number;
+  drawCalls: number;
+  triangles: number;
+  quality: number;
+}
+
+/** Render quality ladder: the loop steps down when frames take too long, and back up when there is headroom. */
+const QUALITY = [
+  { scale: 1, shadows: true },
+  { scale: 0.85, shadows: true },
+  { scale: 0.72, shadows: false },
+  { scale: 0.6, shadows: false },
+];
+
+/** Wires the simulation to the 3D scene, UI, audio and input, and runs the frame loop. */
+export class App {
+  readonly stage: Stage;
+  readonly game = new Game(Math.floor(Math.random() * 1e9));
+  readonly env = new Environment();
+  readonly traffic = new TrafficView();
+  readonly coins = new CoinView();
+  readonly player = new PlayerView();
+  readonly fx = new Particles();
+  readonly snow = new Snowfall();
+  readonly cam: CameraRig;
+  readonly audio = new AudioFx();
+  readonly ui: Ui;
+  readonly input: SwipeInput;
+  profile: Profile = loadProfile();
+  phase: Phase = 'loading';
+  autopilot: Autopilot | null = null;
+  time = 0;
+  stats: Stats = { fps: 60, drawCalls: 0, triangles: 0, quality: 0 };
+  manual = false;
+
+  private quality = 0;
+  private lockQuality = false;
+  private slowFor = 0;
+  private fastFor = 0;
+  private fpsAcc = 0;
+  private fpsFrames = 0;
+  private overTimer = 0;
+  private uiTimer = 0;
+
+  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
+    this.stage = new Stage(canvas);
+    this.cam = new CameraRig(this.stage.camera);
+    this.stage.scene.add(this.env.group, this.traffic.group, this.coins.mesh, this.player.root, this.fx.points, this.snow.points);
+
+    this.audio.setMuted(this.profile.muted);
+    this.ui = new Ui(
+      uiRoot,
+      {
+        onPlay: () => this.startRun(),
+        onPause: () => this.pause(),
+        onResume: () => this.resume(),
+        onRestart: () => this.startRun(),
+        onHome: () => this.toMenu(),
+        onToggleSound: () => {
+          this.audio.unlock();
+          this.profile.muted = !this.profile.muted;
+          this.audio.setMuted(this.profile.muted);
+          saveProfile(this.profile);
+          this.audio.click();
+          return !this.profile.muted;
+        },
+        onToggleLang: () => {
+          const next: Lang = this.ui.lang === 'tr' ? 'en' : 'tr';
+          this.profile.lang = next;
+          saveProfile(this.profile);
+          return next;
+        },
+      },
+      this.profile.lang ?? undefined,
+    );
+    this.ui.setSoundIcon(!this.profile.muted);
+    this.input = new SwipeInput(document.getElementById('app') as HTMLElement, (c) => {
+      if (this.phase === 'playing') this.game.command(c);
+    });
+    this.input.enabled = false;
+
+    // Pause automatically when the tab / app goes to the background.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.pause();
+    });
+    window.addEventListener('blur', () => this.pause());
+    onNativeCommand((c) => {
+      if (c.type === 'pause') this.pause();
+      else if (c.type === 'mute') {
+        this.profile.muted = c.value;
+        this.audio.setMuted(c.value);
+        this.ui.setSoundIcon(!c.value);
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        if (this.phase === 'playing') this.pause();
+        else if (this.phase === 'paused') this.resume();
+      } else if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'menu') this.startRun();
+      else if (e.key === 'Enter' && this.phase === 'dead' && this.overTimer <= 0) this.startRun();
+    });
+  }
+
+  // --- lifecycle ---------------------------------------------------------------
+
+  async load(): Promise<void> {
+    await this.env.prepare((p) => this.ui.setLoading(p * 0.92));
+    prewarmTraffic();
+    this.ui.setLoading(1);
+    this.resize();
+    // Compile shaders now (not on the first gameplay frame).
+    this.env.update(0);
+    this.stage.renderer.compile(this.stage.scene, this.stage.camera);
+    this.stage.render();
+    this.ui.hideLoader();
+    this.toMenu();
+  }
+
+  setQualityLock(level: number | null): void {
+    this.lockQuality = level !== null;
+    if (level !== null) this.applyQuality(level);
+  }
+
+  private applyQuality(level: number): void {
+    this.quality = Math.max(0, Math.min(QUALITY.length - 1, level));
+    this.stage.setShadows(QUALITY[this.quality].shadows);
+    this.resize();
+  }
+
+  resize(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2) * QUALITY[this.quality].scale;
+    this.stage.resize(w, h, dpr);
+    this.fx.setScale(h * dpr, this.stage.camera.fov);
+    this.snow.setScale(h * dpr, this.stage.camera.fov);
+  }
+
+  start(): void {
+    let last = -1;
+    const frame = (now: number): void => {
+      // The first rAF timestamp can precede performance.now(): never run backwards.
+      const dt = last < 0 ? 0 : Math.max(0, Math.min(0.1, (now - last) / 1000));
+      last = now;
+      if (!this.manual) this.tick(dt);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  /** Test hook: advance simulation + render by `seconds` in fixed steps, without rAF. */
+  advance(seconds: number, step = 1 / 30): void {
+    this.manual = true;
+    const n = Math.ceil(seconds / step - 1e-9);
+    for (let i = 0; i < n; i++) {
+      // Only the final frame is drawn: software GL in CI is slow, the simulation is not.
+      this.tick(Math.min(step, seconds - i * step), i === n - 1);
+    }
+  }
+
+  // --- state transitions -------------------------------------------------------------
+
+  startRun(): void {
+    this.audio.unlock();
+    this.audio.click();
+    this.audio.startMusic();
+    const g = this.game;
+    g.reset(Math.floor(Math.random() * 1e9));
+    this.player.reset();
+    this.fx.clear();
+    this.cam.setMode('follow');
+    this.phase = 'playing';
+    this.input.enabled = true;
+    this.overTimer = 0;
+    g.start();
+    this.ui.showHud();
+    this.ui.hideHint();
+    this.ui.clearToast();
+    if (this.profile.runs < 3) this.ui.showHint();
+    this.ui.updateHud({ score: 0, distance: 0, coins: 0, progress: 0 });
+    post('runStart');
+  }
+
+  pause(): void {
+    if (this.phase !== 'playing') return;
+    this.phase = 'paused';
+    this.input.enabled = false;
+    this.ui.showPause(true);
+    this.audio.setEngine(0, false);
+    this.audio.click();
+    post('pause');
+  }
+
+  resume(): void {
+    if (this.phase !== 'paused') return;
+    this.phase = 'playing';
+    this.input.enabled = true;
+    this.ui.showPause(false);
+    this.audio.unlock();
+    this.audio.click();
+    post('resume');
+  }
+
+  toMenu(): void {
+    this.audio.unlock();
+    this.game.reset();
+    this.player.reset();
+    this.fx.clear();
+    this.cam.reset();
+    this.phase = 'menu';
+    this.input.enabled = false;
+    this.ui.showMenu(this.profile.best);
+    this.ui.setSpeedFx(0);
+    this.audio.setEngine(0, false);
+  }
+
+  private onCrash(): void {
+    const g = this.game;
+    this.phase = 'dead';
+    this.input.enabled = false;
+    this.overTimer = CFG.death.panelDelay;
+    this.player.crash(g);
+    this.cam.addShake(1);
+    this.audio.crash();
+    this.audio.setEngine(0, false);
+    haptic('heavy');
+    // Big puff of snow where the bike went down
+    const x = g.p.x;
+    for (let i = 0; i < 46; i++) {
+      this.fx.emit({
+        x: x + (Math.random() - 0.5) * 1.2,
+        y: 0.3 + Math.random() * 0.8,
+        z: -0.3,
+        vx: (Math.random() - 0.5) * 9,
+        vy: 2 + Math.random() * 6,
+        vz: -Math.random() * 6 - 1,
+        max: 0.8 + Math.random() * 0.7,
+        size: 0.5 + Math.random() * 0.7,
+        grow: 1.5,
+        gravity: 7,
+        drag: 1.4,
+        color: i % 13 === 0 ? 0xffd54d : 0xf4faff,
+      });
+    }
+    this.ui.setSpeedFx(0);
+    post('crash', { score: g.score, distance: Math.floor(g.distance), coins: g.coins });
+  }
+
+  private finishRun(): void {
+    const g = this.game;
+    const record = g.score > this.profile.best;
+    const p = this.profile;
+    p.best = Math.max(p.best, g.score);
+    p.bestDistance = Math.max(p.bestDistance, Math.floor(g.distance));
+    p.totalCoins += g.coins;
+    p.runs += 1;
+    saveProfile(p);
+    this.ui.showGameOver({ distance: g.distance, coins: g.coins, score: g.score, best: p.best, record });
+    if (record) {
+      this.audio.record();
+      haptic('success');
+    }
+  }
+
+  // --- frame ---------------------------------------------------------------------------
+
+  tick(dt: number, render = true): void {
+    if (this.phase === 'loading') return;
+    const g = this.game;
+    this.time += dt;
+    const before = g.p.s;
+
+    if (this.phase === 'playing') {
+      if (this.autopilot && g.state === 'playing') for (const c of this.autopilot.think(g)) g.command(c);
+      g.update(dt);
+      this.handleEvents();
+    } else if (this.phase === 'dead') {
+      g.update(dt * 0.45); // slow-motion crash
+      this.handleEvents();
+      if (this.overTimer > 0) {
+        this.overTimer -= dt;
+        if (this.overTimer <= 0) this.finishRun();
+      }
+    }
+
+    const scroll = g.p.s - before;
+    this.fx.update(this.phase === 'paused' ? 0 : dt, scroll);
+    this.env.update(g.p.s);
+    this.traffic.sync(g, this.time);
+    this.coins.sync(g.pickups, g.p.s, this.time);
+    this.player.update(g, this.phase === 'paused' ? 0 : dt, this.time, this.fx);
+    this.cam.update(g, this.phase === 'paused' ? 0 : dt, this.stage.baseFov, this.player.root.position);
+    this.stage.followSun(g.p.x * 0.5, -6);
+    this.stage.sky.update(this.phase === 'paused' ? 0 : dt, this.stage.camera.position);
+    this.snow.update(this.time, g.p.s);
+
+    if (this.phase === 'playing') {
+      this.audio.setEngine(g.speed, true);
+      this.uiTimer -= dt;
+      if (this.uiTimer <= 0) {
+        this.uiTimer = 0.06;
+        this.ui.updateHud({ score: g.score, distance: g.distance, coins: g.coins, progress: g.checkpointProgress });
+        this.ui.setSpeedFx((g.speed - 24) / 16);
+      }
+    }
+
+    if (render) this.stage.render();
+    this.measure(dt);
+  }
+
+  private handleEvents(): void {
+    const g = this.game;
+    for (const e of g.drainEvents() as GameEvent[]) {
+      switch (e.type) {
+        case 'coin': {
+          this.audio.coin();
+          haptic('light');
+          this.sparkle(e.pickup.x, e.pickup.y, -(e.pickup.s - g.p.s));
+          break;
+        }
+        case 'jump':
+          this.audio.jump();
+          this.puff(g.p.x, 6);
+          break;
+        case 'land':
+          this.audio.land(e.hard);
+          if (e.hard) {
+            this.puff(g.p.x, 16);
+            this.cam.addShake(0.35);
+            haptic('medium');
+          }
+          break;
+        case 'lane':
+          this.audio.lane();
+          haptic('light');
+          break;
+        case 'bump':
+          this.audio.bump();
+          this.cam.addShake(0.2);
+          break;
+        case 'duck':
+          this.audio.duck();
+          break;
+        case 'launch':
+          this.audio.launch();
+          this.cam.addShake(0.4);
+          this.puff(g.p.x, 22);
+          haptic('medium');
+          break;
+        case 'checkpoint':
+          this.audio.checkpoint();
+          this.ui.toast('checkpoint');
+          haptic('success');
+          break;
+        case 'crash':
+          this.onCrash();
+          break;
+      }
+    }
+  }
+
+  private sparkle(x: number, y: number, z: number): void {
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      this.fx.emit({
+        x,
+        y,
+        z,
+        vx: Math.cos(a) * 2.6,
+        vy: Math.sin(a) * 2.6 + 1.5,
+        vz: 1,
+        max: 0.45,
+        size: 0.22,
+        gravity: 3,
+        color: i % 2 ? 0xffe27a : 0xffffff,
+      });
+    }
+  }
+
+  private puff(x: number, n: number): void {
+    for (let i = 0; i < n; i++) {
+      this.fx.emit({
+        x: x + (Math.random() - 0.5) * 0.8,
+        y: 0.1,
+        z: 0.3 + Math.random() * 0.4,
+        vx: (Math.random() - 0.5) * 5,
+        vy: 0.8 + Math.random() * 1.8,
+        vz: 1 + Math.random() * 3,
+        max: 0.5 + Math.random() * 0.4,
+        size: 0.35 + Math.random() * 0.35,
+        grow: 1.4,
+        gravity: 2,
+        drag: 1.5,
+        color: 0xf4faff,
+      });
+    }
+  }
+
+  /** Frame-time watchdog: trade resolution (then shadows) for steady frame rate on weak phones. */
+  private measure(dt: number): void {
+    this.fpsAcc += dt;
+    this.fpsFrames++;
+    if (this.fpsAcc >= 0.5) {
+      const fps = this.fpsFrames / this.fpsAcc;
+      this.stats.fps = fps;
+      this.fpsAcc = 0;
+      this.fpsFrames = 0;
+      if (!this.lockQuality && !this.manual && this.phase !== 'loading') {
+        if (fps < 46) {
+          this.slowFor += 0.5;
+          this.fastFor = 0;
+        } else if (fps > 58) {
+          this.fastFor += 0.5;
+          this.slowFor = 0;
+        } else {
+          this.slowFor = this.fastFor = 0;
+        }
+        if (this.slowFor >= 1.5 && this.quality < QUALITY.length - 1) {
+          this.applyQuality(this.quality + 1);
+          this.slowFor = 0;
+        } else if (this.fastFor >= 8 && this.quality > 0) {
+          this.applyQuality(this.quality - 1);
+          this.fastFor = 0;
+        }
+      }
+    }
+    const info = this.stage.renderer.info.render;
+    this.stats.drawCalls = info.calls;
+    this.stats.triangles = info.triangles;
+    this.stats.quality = this.quality;
+  }
+
+  /** Localised string helper for tests / debug overlays. */
+  text(key: Parameters<typeof t>[1]): string {
+    return t(this.ui.lang, key);
+  }
+}

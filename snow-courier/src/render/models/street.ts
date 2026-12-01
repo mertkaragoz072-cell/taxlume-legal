@@ -1,0 +1,221 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { GeoBuilder } from '../geom';
+import { PAL } from '../palette';
+import { LAYOUT } from '../layout';
+import { Rng } from '../../core/rng';
+import { CFG } from '../../core/config';
+import { cityBuilding, pineGroup, skyscraper, villageHouse, type Builders } from './buildings';
+import { stampCar } from './vehicles';
+import { bench, cone, giftBox, hydrant, lampPost, mailbox, newsStand, pineTree, snowPile, trafficLight, trashBin } from './props';
+
+export type Theme = 'village' | 'downtown';
+
+export interface SideGeo {
+  std: THREE.BufferGeometry;
+  glow: THREE.BufferGeometry;
+  decal: THREE.BufferGeometry;
+}
+
+const L = LAYOUT.chunk;
+
+/** One side of the street for one 40 m chunk. Built on the +x side; the left side is mirrored at runtime. */
+export function buildSide(theme: Theme, seed: number, shadows: boolean): SideGeo {
+  const rng = new Rng(seed * 7919 + (theme === 'village' ? 11 : 97));
+  const b = new GeoBuilder();
+  const g = b.g;
+  const d = new GeoBuilder();
+  const B: Builders = { b, g };
+
+  // --- Buildings along the block (and the soft shadows they throw across the street) ---
+  let z = -rng.range(0, 1.5);
+  const minLen = theme === 'village' ? 11 : 8;
+  const maxLen = theme === 'village' ? 14 : 13;
+  while (z > -L + 6) {
+    let len = rng.range(minLen, maxLen);
+    if (z - len < -L - 2) len = -L - z + rng.range(0, 1.5);
+    const zc = z - len / 2;
+    if (theme === 'village') {
+      const h = villageHouse(B, rng, zc, len);
+      if (shadows) shadowFor(d, LAYOUT.facade + 1.5, zc, len, h.height);
+    } else {
+      const h = cityBuilding(B, rng, zc, len);
+      if (shadows) shadowFor(d, LAYOUT.facade, zc, len, h.height);
+    }
+    z -= len + (theme === 'village' ? rng.range(0.5, 2.5) : rng.range(0, 1.2));
+  }
+
+  // --- Backdrop: skyline or forest ---------------------------------------
+  if (theme === 'downtown') {
+    skyscraper(B, rng, rng.range(26, 34), -rng.range(5, L - 5));
+    if (rng.chance(0.6)) skyscraper(B, rng, rng.range(40, 54), -rng.range(5, L - 5));
+  } else {
+    pineGroup(B, rng, 26, -rng.range(6, L - 6), 4);
+    pineGroup(B, rng, 34, -rng.range(6, L - 6), 4);
+  }
+
+  // --- Sidewalk furniture --------------------------------------------------
+  const curbX = LAYOUT.curbOut + 0.55;
+  const lampZ = -rng.range(4, 12);
+  b.place(curbX, 0, lampZ, 0, 1, () => lampPost(b, g, -1));
+  b.place(curbX, 0, lampZ - 20, 0, 1, () => lampPost(b, g, -1));
+  if (theme === 'downtown') {
+    b.place(curbX + 0.3, 0, -rng.range(14, 30), 0, 1, () => trafficLight(b, g, -1, rng.pick(['red', 'red', 'green'] as const)));
+  }
+  // A few items, spread along the block
+  const items: ((x: number, zz: number) => void)[] = [
+    (x, zz) => b.place(x, 0, zz, 0, 1, () => mailbox(b, rng.pick([0x3f86dc, 0xd9433a]))),
+    (x, zz) => b.place(x, 0, zz, 0, 1, () => trashBin(b, rng.pick([0x2fa3a6, 0x3f86dc, 0x2f8f4e]))),
+    (x, zz) => b.place(x, 0, zz, 0, 1, () => hydrant(b)),
+    (x, zz) => b.place(x, 0, zz, Math.PI / 2, 1, () => bench(b)),
+    (x, zz) => b.place(x, 0, zz, 0, 1, () => newsStand(b)),
+    (x, zz) => cone(b, x, zz),
+    (x, zz) => b.place(x, 0, zz, 0, 1, () => snowPile(b, 0.7, 0.5)),
+    (x, zz) => giftBox(b, x, zz, 0.5, rng.pick([PAL.red, 0x2f8fd0, 0xf0a030]), PAL.frame),
+  ];
+  const count = theme === 'downtown' ? 5 : 3;
+  for (let i = 0; i < count; i++) {
+    const zz = -((i + 0.5) * (L / count)) + rng.range(-2.5, 2.5);
+    rng.pick(items)(LAYOUT.curbOut + rng.range(0.9, 1.7), zz);
+  }
+  // Street trees in the downtown, decorated pines in the village
+  for (let i = 0; i < (theme === 'downtown' ? 2 : 1); i++) {
+    const zz = -rng.range(3, L - 3);
+    b.place(LAYOUT.sidewalkOut - 0.9, 0, zz, 0, 0.62, () => pineTree(b, g, 1, true, rng.next()));
+  }
+
+  // --- Parked, snowed-in cars in the parking strip -----------------------
+  const slots = Math.floor(L / 6.4);
+  for (let i = 0; i < slots; i++) {
+    if (!rng.chance(theme === 'downtown' ? 0.34 : 0.2)) continue;
+    const zz = -(i + 0.5) * 6.4 - rng.range(-0.4, 0.4);
+    const kind = rng.chance(0.6) ? 'sedan' : 'suv';
+    stampCar(b, g, kind, rng.pick(PAL.carBodies), 6.15, zz, rng.range(-0.04, 0.04), 1);
+  }
+
+  // --- Snow banks along the curb ---------------------------------------
+  for (let i = 0; i < 14; i++) {
+    const zz = -rng.range(0, L);
+    b.sphere(rng.range(0.45, 0.9), LAYOUT.curbOut - 0.1 + rng.range(-0.1, 0.3), 0.0, zz, PAL.snow, { sy: 0.42, sx: 0.9, seg: 7, ao: 0.1, noGround: true });
+  }
+  return { std: b.build(), glow: g.build(), decal: d.build() };
+}
+
+function shadowFor(d: GeoBuilder, x: number, zc: number, len: number, h: number): void {
+  const hh = Math.min(h, 15);
+  const dx = LAYOUT.shadowDx * hh;
+  const dz = LAYOUT.shadowDz * hh;
+  d.decal(
+    [
+      [x, zc - len / 2],
+      [x, zc + len / 2],
+      [x + dx, zc + len / 2 + dz],
+      [x + dx, zc - len / 2 + dz],
+    ],
+    0.05,
+    0x2c4c9c,
+    [0.3, 0.3, 0.0, 0.0],
+  );
+}
+
+export interface RoadParts {
+  /** Curbs, snow lumps, garlands: lit geometry. */
+  std: THREE.BufferGeometry;
+  glow: THREE.BufferGeometry;
+  /** Opaque painted lane markings (ground material). */
+  paint: THREE.BufferGeometry;
+}
+
+/** Everything in a chunk that is not on one specific side: curbs, lane dashes and the overhead light strands. */
+export function buildRoadParts(theme: Theme, seed: number): RoadParts {
+  const rng = new Rng(seed * 104729 + 5);
+  const b = new GeoBuilder();
+  const g = b.g;
+  const p = new GeoBuilder();
+  p.groundAO = 0;
+  // Curbs (both sides)
+  for (const s of [-1, 1]) {
+    b.rbox(0.38, 0.26, L, 0.06, s * (LAYOUT.road + 0.17), 0.13, -L / 2, PAL.curb, { ao: 0.1 });
+    b.rbox(0.42, 0.06, L, 0.03, s * (LAYOUT.road + 0.17), 0.28, -L / 2, PAL.snow, { ao: 0, noGround: true });
+  }
+  // Dashed lane lines
+  const dashLen = 2.6;
+  const period = 5.2;
+  for (const x of [-1.5, 1.5]) {
+    for (let z = -0.4; z > -L; z -= period) {
+      p.plane(0.2, dashLen, x, 0.012, z - dashLen / 2, 0xffffff);
+    }
+  }
+  // Road edge lines
+  for (const x of [-4.62, 4.62]) p.plane(0.14, L, x, 0.012, -L / 2, 0xf3f6ff, { alpha: 1 });
+  // Overhead strand of lights across the street, hung between the facades
+  const strands = theme === 'downtown' ? 1 : 1;
+  for (let i = 0; i < strands; i++) {
+    const z = -rng.range(8, L - 8);
+    const y = theme === 'downtown' ? 9.2 : 6.4;
+    const a = { x: -LAYOUT.facade + 0.4, y, z };
+    const c = { x: LAYOUT.facade - 0.4, y, z };
+    // Reuse the garland helper style inline to avoid a circular import.
+    const n = 48;
+    for (let k = 0; k <= n; k++) {
+      const t = k / n;
+      const x = a.x + (c.x - a.x) * t;
+      const yy = y - 1.7 * 4 * t * (1 - t);
+      b.sphere(0.12, x, yy, z, k % 2 ? 0x2c7f4b : 0x37955a, { seg: 5, ao: 0, noGround: true });
+      if (k % 3 === 1) g.gem(0.075, x, yy - 0.18, z + 0.1, PAL.lights[(k + seed) % PAL.lights.length]);
+      if (k % 6 === 3) b.sphere(0.12, x, yy - 0.24, z, PAL.red, { seg: 5, ao: 0, noGround: true });
+    }
+  }
+  return { std: b.build(), glow: g.build(), paint: p.build() };
+}
+
+/** Wide, flat meshes shared by all chunks of a theme (a single instance each). */
+export function buildGroundPlanes(): {
+  road: THREE.BufferGeometry;
+  sidewalk: THREE.BufferGeometry;
+  ground: THREE.BufferGeometry;
+  tracks: THREE.BufferGeometry;
+} {
+  // Road, UV scaled so one texture tile = 6m.
+  const road = new THREE.PlaneGeometry(LAYOUT.road * 2, L);
+  road.rotateX(-Math.PI / 2);
+  road.translate(0, 0, -L / 2);
+  scaleUV(road, (LAYOUT.road * 2) / 6, L / 6);
+
+  const sideGeo = (x0: number, x1: number, y: number, tile: number): THREE.BufferGeometry => {
+    const w = x1 - x0;
+    const geo = new THREE.PlaneGeometry(w, L);
+    geo.rotateX(-Math.PI / 2);
+    geo.translate((x0 + x1) / 2, y, -L / 2);
+    scaleUV(geo, w / tile, L / tile);
+    return geo;
+  };
+  const pavers = mergeGeos([sideGeo(LAYOUT.curbOut, LAYOUT.sidewalkOut, 0.26, 4.5), sideGeo(-LAYOUT.sidewalkOut, -LAYOUT.curbOut, 0.26, 4.5)]);
+  const ground = mergeGeos([sideGeo(LAYOUT.sidewalkOut, 60, 0.18, 8), sideGeo(-60, -LAYOUT.sidewalkOut, 0.18, 8)]);
+
+  // Tyre tracks: two decal strips per lane
+  const tr: THREE.BufferGeometry[] = [];
+  for (const lane of [-3, 0, 3]) {
+    const geo = new THREE.PlaneGeometry(2.6, L);
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(lane, 0.02, -L / 2);
+    scaleUV(geo, 1, L / 10);
+    tr.push(geo);
+  }
+  return { road, sidewalk: pavers, ground, tracks: mergeGeos(tr) };
+}
+
+function mergeGeos(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const out = mergeGeometries(list, false);
+  for (const l of list) l.dispose();
+  out.computeBoundingSphere();
+  return out;
+}
+
+function scaleUV(geo: THREE.BufferGeometry, u: number, v: number): void {
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v);
+  uv.needsUpdate = true;
+}
+
+export const CHUNK_LENGTH = CFG.track.chunkLength;

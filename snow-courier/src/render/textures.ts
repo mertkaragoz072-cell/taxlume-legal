@@ -1,0 +1,225 @@
+import * as THREE from 'three';
+import { Rng } from '../core/rng';
+
+function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  if (!ctx) throw new Error('2D canvas unavailable');
+  return [c, ctx];
+}
+
+function finish(c: HTMLCanvasElement, repeat = true, srgb = true): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(c);
+  if (repeat) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+  }
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  return t;
+}
+
+/** Draws a soft blob that wraps around the tile edges so the texture tiles seamlessly. */
+function wrapBlob(ctx: CanvasRenderingContext2D, size: number, x: number, y: number, r: number, color: string, a: number): void {
+  for (const ox of [-size, 0, size]) {
+    for (const oy of [-size, 0, size]) {
+      const cx = x + ox;
+      const cy = y + oy;
+      if (cx + r < 0 || cx - r > size || cy + r < 0 || cy - r > size) continue;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, color.replace('A', String(a)));
+      g.addColorStop(1, color.replace('A', '0'));
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
+  }
+}
+
+/** Fine sparkle/grain so large snow areas never look flat. */
+function grain(ctx: CanvasRenderingContext2D, size: number, rng: Rng, amount: number): void {
+  const img = ctx.getImageData(0, 0, size, size);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const n = (rng.next() - 0.5) * amount;
+    d[i] = Math.min(255, Math.max(0, d[i] + n));
+    d[i + 1] = Math.min(255, Math.max(0, d[i + 1] + n));
+    d[i + 2] = Math.min(255, Math.max(0, d[i + 2] + n * 0.9));
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+/** Tileable snow: powder-blue base, soft drifts, a sprinkle of glitter. */
+export function snowTexture(seed = 3): THREE.CanvasTexture {
+  const size = 512;
+  const [c, ctx] = canvas(size, size);
+  const rng = new Rng(seed);
+  ctx.fillStyle = '#eef5ff';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 70; i++) {
+    wrapBlob(ctx, size, rng.range(0, size), rng.range(0, size), rng.range(30, 110), 'rgba(255,255,255,A)', rng.range(0.35, 0.8));
+  }
+  for (let i = 0; i < 55; i++) {
+    wrapBlob(ctx, size, rng.range(0, size), rng.range(0, size), rng.range(24, 90), 'rgba(176,205,238,A)', rng.range(0.18, 0.4));
+  }
+  grain(ctx, size, rng, 9);
+  // Glitter
+  for (let i = 0; i < 160; i++) {
+    ctx.fillStyle = `rgba(255,255,255,${rng.range(0.5, 1)})`;
+    const s = rng.range(0.8, 1.8);
+    ctx.fillRect(rng.range(0, size), rng.range(0, size), s, s);
+  }
+  return finish(c);
+}
+
+/** Tileable cleared asphalt with slush and a dusting of snow, for the downtown zone. */
+export function asphaltTexture(seed = 5): THREE.CanvasTexture {
+  const size = 512;
+  const [c, ctx] = canvas(size, size);
+  const rng = new Rng(seed);
+  ctx.fillStyle = '#6f788c';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 80; i++) {
+    wrapBlob(ctx, size, rng.range(0, size), rng.range(0, size), rng.range(30, 120), 'rgba(88,96,114,A)', rng.range(0.25, 0.6));
+  }
+  for (let i = 0; i < 40; i++) {
+    wrapBlob(ctx, size, rng.range(0, size), rng.range(0, size), rng.range(18, 70), 'rgba(205,220,240,A)', rng.range(0.15, 0.4));
+  }
+  grain(ctx, size, rng, 26);
+  for (let i = 0; i < 90; i++) {
+    ctx.fillStyle = `rgba(255,255,255,${rng.range(0.25, 0.7)})`;
+    const s = rng.range(0.8, 2.2);
+    ctx.fillRect(rng.range(0, size), rng.range(0, size), s, s);
+  }
+  return finish(c);
+}
+
+/** Soft, irregular double groove: tyre tracks pressed into the snow. Alpha-blended decal. */
+export function tireTrackTexture(): THREE.CanvasTexture {
+  const w = 128;
+  const h = 512;
+  const [c, ctx] = canvas(w, h);
+  ctx.clearRect(0, 0, w, h);
+  const rng = new Rng(11);
+  for (const cx of [40, 88]) {
+    let drift = 0;
+    for (let y = 0; y < h; y += 2) {
+      drift += (rng.next() - 0.5) * 0.25;
+      drift *= 0.96;
+      const wob = Math.sin(y * 0.015 + cx) * 1.6 + drift;
+      const width = 9 + Math.sin(y * 0.05 + cx * 2) * 2.5;
+      const a = 0.15 + Math.sin(y * 0.011 + cx) * 0.05 + rng.range(-0.015, 0.015);
+      const grad = ctx.createLinearGradient(cx + wob - width, 0, cx + wob + width, 0);
+      grad.addColorStop(0, 'rgba(110,140,185,0)');
+      grad.addColorStop(0.5, `rgba(110,140,185,${a})`);
+      grad.addColorStop(1, 'rgba(110,140,185,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(cx + wob - width, y, width * 2, 2);
+    }
+  }
+  const t = finish(c, true, true);
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
+/** Big soft cloud puff for the sky sprites. */
+export function cloudTexture(): THREE.CanvasTexture {
+  const [c, ctx] = canvas(256, 128);
+  ctx.clearRect(0, 0, 256, 128);
+  const puffs = [
+    [70, 74, 40],
+    [112, 60, 46],
+    [160, 68, 42],
+    [196, 80, 30],
+    [40, 86, 26],
+    [128, 86, 44],
+  ];
+  for (const [x, y, r] of puffs) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.6, 'rgba(255,255,255,0.55)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  return finish(c, false, true);
+}
+
+/** Embossed gold star for the coin faces. */
+export function coinFaceTexture(): THREE.CanvasTexture {
+  const s = 128;
+  const [c, ctx] = canvas(s, s);
+  const g = ctx.createRadialGradient(s * 0.4, s * 0.38, 4, s / 2, s / 2, s * 0.52);
+  g.addColorStop(0, '#fff2a8');
+  g.addColorStop(0.55, '#ffc92e');
+  g.addColorStop(1, '#e8960c');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+  ctx.translate(s / 2, s / 2);
+  ctx.strokeStyle = '#d58a0a';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.37, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#ffe27a';
+  ctx.strokeStyle = '#d58a0a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? s * 0.26 : s * 0.11;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  return finish(c, false, true);
+}
+
+/** Radial falloff for blob shadows under objects. */
+export function blobShadowTexture(): THREE.CanvasTexture {
+  const [c, ctx] = canvas(64, 64);
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
+  g.addColorStop(0, 'rgba(30,50,110,0.55)');
+  g.addColorStop(0.6, 'rgba(30,50,110,0.25)');
+  g.addColorStop(1, 'rgba(30,50,110,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  return finish(c, false, true);
+}
+
+/** Pale paving slabs with a light dusting of snow, for the sidewalks. */
+export function paverTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const [c, ctx] = canvas(size, size);
+  const rng = new Rng(21);
+  ctx.fillStyle = '#b3b9d2';
+  ctx.fillRect(0, 0, size, size);
+  const n = 4;
+  const cell = size / n;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const t = rng.range(-10, 10);
+      ctx.fillStyle = `rgb(${186 + t},${192 + t},${214 + t})`;
+      ctx.fillRect(i * cell + 3, j * cell + 3, cell - 6, cell - 6);
+    }
+  }
+  ctx.strokeStyle = 'rgba(120,128,160,0.55)';
+  ctx.lineWidth = 4;
+  for (let i = 0; i <= n; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * cell, 0);
+    ctx.lineTo(i * cell, size);
+    ctx.moveTo(0, i * cell);
+    ctx.lineTo(size, i * cell);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 46; i++) {
+    wrapBlob(ctx, size, rng.range(0, size), rng.range(0, size), rng.range(20, 80), 'rgba(255,255,255,A)', rng.range(0.4, 0.85));
+  }
+  grain(ctx, size, rng, 8);
+  return finish(c);
+}

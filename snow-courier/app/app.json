@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Snow Courier",
+    "slug": "snow-courier",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#58b2ff",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.karagozstudios.snowcourier",
+      "buildNumber": "1",
+      "requireFullScreen": true,
+      "config": { "usesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "com.karagozstudios.snowcourier",
+      "versionCode": 1,
+      "adaptiveIcon": { "backgroundColor": "#58b2ff", "foregroundImage": "./assets/icon.png" },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        { "image": "./assets/splash.png", "imageWidth": 260, "resizeMode": "contain", "backgroundColor": "#58b2ff" }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,96 @@
+name: Snow Courier
+
+# Snow Courier lives in its own folder with its own toolchain, so it has its own
+# workflow: Golden Town's CI (ci.yml) is untouched by changes here and vice versa.
+on:
+  push:
+    paths:
+      - "snow-courier/**"
+      - ".github/workflows/snow-courier.yml"
+  pull_request:
+    paths:
+      - "snow-courier/**"
+      - ".github/workflows/snow-courier.yml"
+
+concurrency:
+  group: snow-courier-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: snow-courier
+
+jobs:
+  web:
+    name: Typecheck, unit tests, production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: snow-courier/package-lock.json
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      # Includes the "is every generated track survivable?" autopilot sweep and the geometry budgets.
+      - name: Unit tests
+        run: npm test
+      - name: Build (single self-contained HTML file)
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snow-courier-web
+          path: snow-courier/dist/index.html
+
+  e2e:
+    name: Touch playtest in a real browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: snow-courier/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Playtest the production build (taps, swipes, crash, pause, 90 s autopilot)
+        run: |
+          npx vite preview --port 4173 &
+          sleep 4
+          node e2e/playtest.mjs http://localhost:4173/
+      - name: Offline check (no network requests)
+        run: node e2e/offline.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snow-courier-playtest-screenshots
+          path: snow-courier/e2e/out/playtest
+
+  app:
+    name: Native shell compiles (Expo, iOS + Android bundles)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            snow-courier/package-lock.json
+            snow-courier/app/package-lock.json
+      - run: npm ci
+      - run: npm run build && node scripts/embed-for-app.mjs
+      - run: npm ci
+        working-directory: snow-courier/app
+      - run: npx tsc --noEmit
+        working-directory: snow-courier/app
+      - name: Bundle for Android and iOS
+        run: npx expo export --platform android --platform ios --output-dir /tmp/export
+        working-directory: snow-courier/app

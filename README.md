@@ -8,9 +8,10 @@ React Native. Turkish by default, with an in-app English toggle.
 | Path            | What it is                                                 |
 | --------------- | ---------------------------------------------------------- |
 | `town-economy/` | The game itself. Start here — it has its own README.       |
+| `snow-courier/` | Snow Courier: a 3D endless runner prototype (own README).  |
 | `privacy.html`  | Hosted legal pages for Taxlume, an earlier app of ours.    |
 | `terms.html`    | Ditto — not Golden Town's; see `town-economy/docs/`.       |
-| `.github/`      | CI: typecheck, lint, format, translation parity and tests. |
+| `.github/`      | CI: Golden Town checks (`ci.yml`), Snow Courier checks.    |
 
 ## Running the game
 

@@ -1,0 +1,114 @@
+import { CFG, laneX } from './config';
+import type { Game } from './game';
+import { SPECS, type Command } from './types';
+
+/**
+ * A deliberately simple autopilot. It only looks at what a player can see:
+ * the obstacles and coins ahead. It drives the unit tests (is every generated
+ * track survivable?) and the `?autoplay` demo mode.
+ */
+export class Autopilot {
+  private jumpedFor = new Set<number>();
+  private duckedFor = new Set<number>();
+
+  /** Returns commands to issue this frame. */
+  think(g: Game): Command[] {
+    const out: Command[] = [];
+    const p = g.p;
+    const v = Math.max(g.speed, 8);
+
+    // Score each lane: how far can we drive before something solid blocks it?
+    const blockedAt = [Infinity, Infinity, Infinity];
+    const softCount = [0, 0, 0];
+    const coinScore = [0, 0, 0];
+    const look = 14 + v * 1.25;
+    const prep = 0.3 * v + 3; // a jump / duck needs this much run-up
+    for (const o of g.obstacles) {
+      const sp = SPECS[o.kind];
+      if (!sp.solid && o.kind !== 'ramp') continue;
+      const front = o.s - sp.len / 2 - (p.s + CFG.player.halfL);
+      const back = o.s + sp.len / 2 - (p.s - CFG.player.halfL);
+      if (back < 0 || front > look) continue;
+      if (o.kind === 'arch') continue; // spans every lane, handled by ducking
+      if (sp.jumpable) {
+        // Fine to enter if there is time to jump, otherwise it blocks the lane.
+        softCount[o.lane]++;
+        if (front < prep) blockedAt[o.lane] = Math.min(blockedAt[o.lane], Math.max(0, front));
+        continue;
+      }
+      // Cars, trucks, pedestrians and ramps (the bot never tries to use one) block the lane.
+      blockedAt[o.lane] = Math.min(blockedAt[o.lane], Math.max(0, front));
+    }
+    for (const c of g.pickups) {
+      if (c.taken) continue;
+      const d = c.s - p.s;
+      if (d < 0 || d > look) continue;
+      for (let l = 0; l < CFG.lane.count; l++) if (Math.abs(c.x - laneX(l)) < 0.2) coinScore[l]++;
+    }
+
+    // Pick the lane that stays open longest, tie-break by coins and proximity.
+    let best = p.lane;
+    let bestVal = -Infinity;
+    for (let l = 0; l < CFG.lane.count; l++) {
+      const open = Math.min(blockedAt[l], look);
+      // Lanes we cross on the way must stay open long enough to cross them.
+      let pathOk = true;
+      const dir = Math.sign(l - p.lane);
+      for (let k = p.lane + dir; dir !== 0 && k !== l + dir; k += dir) {
+        const steps = Math.abs(k - p.lane);
+        if (blockedAt[k] < 3 + v * 0.2 * steps) pathOk = false;
+      }
+      if (!pathOk) continue;
+      const val =
+        open * 10 + coinScore[l] * 2 - softCount[l] * 25 - Math.abs(l - p.lane) * 8 + (l === p.lane ? 4 : 0);
+      if (val > bestVal) {
+        bestVal = val;
+        best = l;
+      }
+    }
+    if (best < p.lane) out.push('left');
+    else if (best > p.lane) out.push('right');
+
+    // Timing for jumpable / duckable obstacles in the lane we're in (or entering).
+    for (const o of g.obstacles) {
+      const sp = SPECS[o.kind];
+      if (!sp.jumpable && !sp.duckable) continue;
+      if (o.kind !== 'arch' && Math.abs(o.x - p.x) > sp.w / 2 + 0.2 && o.lane !== p.lane) continue;
+      const front = o.s - sp.len / 2 - (p.s + CFG.player.halfL);
+      if (front < -sp.len) continue;
+      if (sp.jumpable && !this.jumpedFor.has(o.id) && front <= 0.3 * v && front > -0.5) {
+        this.jumpedFor.add(o.id);
+        out.push('jump');
+      }
+      if (sp.duckable && !this.duckedFor.has(o.id) && front <= 0.17 * v && front > -sp.len) {
+        this.duckedFor.add(o.id);
+        out.push('duck');
+      }
+    }
+    if (this.jumpedFor.size > 256) this.jumpedFor.clear();
+    if (this.duckedFor.size > 256) this.duckedFor.clear();
+    return out;
+  }
+}
+
+/** Runs a headless game with the autopilot; returns the final state. */
+export function simulate(
+  g: Game,
+  seconds: number,
+  opts: { fps?: number } = {},
+): { survived: boolean; distance: number; coins: number; time: number; killer: string | null } {
+  const bot = new Autopilot();
+  const dt = 1 / (opts.fps ?? 60);
+  g.start();
+  for (let t = 0; t < seconds && g.state === 'playing'; t += dt) {
+    for (const c of bot.think(g)) g.command(c);
+    g.update(dt);
+  }
+  return {
+    survived: g.state === 'playing',
+    distance: g.distance,
+    coins: g.coins,
+    time: g.time,
+    killer: g.killedBy ? g.killedBy.kind : null,
+  };
+}

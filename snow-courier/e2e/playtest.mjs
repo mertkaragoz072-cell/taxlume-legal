@@ -1,0 +1,212 @@
+// End-to-end playtest in a real (software-GL) Chromium with emulated touch.
+//   node e2e/playtest.mjs [baseUrl]
+// Starts the game with real taps and swipes, checks every mechanic, then exits non-zero on any failure.
+import { mkdirSync } from 'node:fs';
+import { launch } from './browser.mjs';
+
+const base = process.argv[2] ?? 'http://localhost:5173/';
+const out = 'e2e/out/playtest';
+mkdirSync(out, { recursive: true });
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+};
+
+const browser = await launch();
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+const page = await context.newPage();
+const errors = [];
+page.on('console', (m) => {
+  if (m.type() === 'error') errors.push(m.text());
+});
+page.on('pageerror', (e) => errors.push(e.message));
+const cdp = await context.newCDPSession(page);
+
+await page.goto(`${base}?q=0`);
+await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
+const S = () => page.evaluate(() => {
+  const a = window.app, g = a.game;
+  return { phase: a.phase, state: g.state, lane: g.p.lane, x: +g.p.x.toFixed(2), y: +g.p.y.toFixed(2), grounded: g.p.grounded, duckT: +g.p.duckT.toFixed(2), speed: +g.speed.toFixed(1), dist: Math.round(g.distance), coins: g.coins, score: g.score, calls: a.stats.drawCalls, tris: a.stats.triangles };
+});
+const advance = (s) => page.evaluate((s) => window.app.advance(s), s);
+
+// --- real touch gestures through CDP ---------------------------------------------------------
+async function swipe(dx, dy, startX = 195, startY = 520) {
+  const pt = (x, y) => [{ x, y, id: 1 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(startX, startY) });
+  const steps = 4;
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(startX + (dx * i) / steps, startY + (dy * i) / steps) });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+const tapSelector = async (sel) => {
+  const box = await page.locator(sel).boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+};
+
+// 1. Menu ---------------------------------------------------------------------------------------
+let s = await S();
+check('loads into the menu', s.phase === 'menu', s.phase);
+check('menu shows the PLAY button', await page.locator('#btnPlay').isVisible());
+await page.screenshot({ path: `${out}/01-menu.png` });
+
+// 2. Tap PLAY -----------------------------------------------------------------------------------
+await tapSelector('#btnPlay');
+await advance(0.6);
+s = await S();
+check('tapping PLAY starts a run', s.phase === 'playing' && s.state === 'playing', s.phase);
+check('the HUD is visible', await page.locator('#hud').isVisible());
+check('rider moves forward continuously', s.dist > 0 && s.speed > 5, `dist ${s.dist} speed ${s.speed}`);
+
+// Clear the road so mechanics are tested in isolation.
+await page.evaluate(() => { const g = window.app.game; g.freezeTrack = true; g.obstacles = []; g.pickups = []; });
+
+// 3. Swipes: lanes ------------------------------------------------------------------------------
+await swipe(-110, 0);
+await advance(0.4);
+s = await S();
+check('swipe left moves to the left lane', s.lane === 0 && Math.abs(s.x + 3) < 0.15, `lane ${s.lane} x ${s.x}`);
+await swipe(110, 0);
+await advance(0.1);
+await swipe(110, 0);
+await advance(0.4);
+s = await S();
+check('two swipes right reach the right lane', s.lane === 2 && Math.abs(s.x - 3) < 0.15, `lane ${s.lane} x ${s.x}`);
+await swipe(120, 0); // already at the edge
+s = await S();
+check('cannot leave the 3-lane road', s.lane === 2);
+await swipe(-240, 0); // one long drag chains two lane changes
+await advance(0.4);
+s = await S();
+check('a long drag chains lane changes', s.lane === 0, `lane ${s.lane}`);
+await swipe(110, 0);
+await advance(0.4);
+
+// 4. Jump & duck --------------------------------------------------------------------------------
+await swipe(0, -110);
+await advance(0.2);
+s = await S();
+check('swipe up jumps', s.y > 1 && !s.grounded, `y ${s.y}`);
+await page.screenshot({ path: `${out}/02-jump.png` });
+await advance(0.8);
+s = await S();
+check('the rider lands again', s.grounded && s.y === 0, `y ${s.y}`);
+await swipe(0, 110);
+await advance(0.05);
+s = await S();
+check('swipe down ducks', s.duckT > 0, `duckT ${s.duckT}`);
+await page.screenshot({ path: `${out}/03-duck.png` });
+await advance(1);
+
+// 5. Hand-built obstacles through the real game rules ---------------------------------------------
+/** Advances in small steps until the next obstacle's front edge is `lead` seconds of travel away. */
+const advanceUntilLead = (lead) =>
+  page.evaluate((lead) => {
+    const a = window.app, g = a.game;
+    for (let i = 0; i < 600; i++) {
+      const o = g.obstacles[0];
+      const gap = o.s - (o.kind === 'arch' ? 0.6 : o.kind === 'barrier' ? 0.45 : 2) - (g.p.s + 0.85);
+      if (gap <= lead * g.speed) return true;
+      a.advance(1 / 60, 1 / 60);
+    }
+    return false;
+  }, lead);
+
+const place = (list) => page.evaluate((list) => {
+  const a = window.app, g = a.game;
+  g.obstacles = list.map((o, i) => ({ id: 880000 + i + Math.floor(Math.random() * 1e5), variant: 0, ...o }));
+  g.pickups = [];
+}, list);
+
+await page.evaluate(() => { const g = window.app.game; g.p.lane = 1; g.p.x = 0; });
+let ps = (await S()).dist;
+const sNow = () => page.evaluate(() => window.app.game.p.s);
+let pos = await sNow();
+await place([{ kind: 'barrier', lane: 1, x: 0, s: pos + 40 }]);
+await advanceUntilLead(0.3);
+await swipe(0, -110); // jump over it, 0.3s before contact
+await advance(2.2);
+s = await S();
+check('jumping clears a low barrier', s.state === 'playing', s.state);
+
+pos = await sNow();
+await place([{ kind: 'arch', lane: 1, x: 0, s: pos + 40 }]);
+await advanceUntilLead(0.17);
+await swipe(0, 110);
+await advance(2);
+s = await S();
+check('ducking passes under the festive arch', s.state === 'playing', s.state);
+
+pos = await sNow();
+await place([{ kind: 'ramp', lane: 1, x: 0, s: pos + 20 }, { kind: 'sedan', lane: 1, x: 0, s: pos + 20 + 3.75 + 2.2 + 2.3 }]);
+let peak = 0;
+for (let i = 0; i < 12; i++) {
+  await advance(0.25);
+  peak = Math.max(peak, (await S()).y);
+}
+s = await S();
+check('a ramp launches the rider over a car', s.state === 'playing' && peak > 3, `peak ${peak.toFixed(1)}m`);
+
+pos = await sNow();
+await place([{ kind: 'sedan', lane: 1, x: 0, s: pos + 18 }]);
+await advance(2);
+s = await S();
+check('driving into a car ends the run', s.state === 'dead' && s.phase === 'dead', s.state);
+await page.screenshot({ path: `${out}/04-crash.png` });
+
+// 6. Game over panel --------------------------------------------------------------------------------
+await advance(3);
+check('game-over panel appears', await page.locator('#over').isVisible());
+await page.waitForTimeout(450); // let the CSS pop-in finish
+await page.screenshot({ path: `${out}/05-gameover.png` });
+const best = await page.evaluate(() => JSON.parse(localStorage.getItem('snowcourier.profile') || '{}').best ?? 0);
+check('best score is persisted', best > 0, `best ${best}`);
+
+// 7. Retry -------------------------------------------------------------------------------------------
+await tapSelector('#btnRetry');
+await advance(0.5);
+s = await S();
+check('TRY AGAIN starts a fresh run', s.phase === 'playing' && s.coins === 0 && s.dist < 20, `dist ${s.dist}`);
+
+// 8. Pause / resume -----------------------------------------------------------------------------------
+await tapSelector('#btnPause');
+await advance(0.2);
+const d1 = (await S()).dist;
+await advance(1);
+const d2 = (await S()).dist;
+check('pause freezes the game', (await S()).phase === 'paused' && d1 === d2 && (await page.locator('#pause').isVisible()), `${d1} → ${d2}`);
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${out}/06-pause.png` });
+await tapSelector('#btnResume');
+await advance(0.5);
+check('resume continues the run', (await S()).phase === 'playing' && (await S()).dist > d2);
+
+// 9. Long autopilot run: endless generation, speed ramp, coins, performance ------------------------------
+// A fresh page in autoplay mode: the built-in autopilot drives (same code the unit tests use).
+await page.goto(`${base}?q=0&autoplay=1`);
+await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
+const speeds = [];
+for (let i = 0; i < 6; i++) {
+  await advance(15);
+  const t = await S();
+  speeds.push(t.speed);
+  if (t.state !== 'playing') break;
+}
+s = await S();
+check('autopilot survives 90 s of endless road', s.state === 'playing', `${s.dist} m, ${s.coins} coins`);
+check('speed increases gradually', speeds[speeds.length - 1] > speeds[0] + 4 && speeds.every((v, i) => i === 0 || v >= speeds[i - 1] - 0.2), speeds.join(' → '));
+check('coins are collected', s.coins > 100, `${s.coins}`);
+check('draw calls stay mobile-friendly', s.calls < 150, `${s.calls}`);
+check('triangle count stays mobile-friendly', s.tris < 380000, `${s.tris}`);
+await page.evaluate(() => { window.app.ui.hideHint(); });
+await advance(0.1);
+await page.screenshot({ path: `${out}/07-run-late.png` });
+
+check('no console errors or exceptions', errors.length === 0, errors.slice(0, 3).join(' | '));
+await browser.close();
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+process.exit(failed.length ? 1 : 0);

@@ -1,0 +1,371 @@
+import { CFG, laneX } from './config';
+import { Rng, clamp } from './rng';
+import { SPECS, type Obstacle, type ObstacleKind, type Pickup } from './types';
+import { flightTime, rampLaunchVy, timeAbove } from './speed';
+
+type NewObstacle = Omit<Obstacle, 'id'>;
+type NewPickup = Omit<Pickup, 'id' | 'taken'>;
+
+interface Row {
+  obstacles: NewObstacle[];
+  pickups: NewPickup[];
+  /** Length of the row along the track (m), including landing margin. */
+  len: number;
+  /** Lane that stays free of ground obstacles for the whole row. */
+  exitLane: number;
+}
+
+interface Ctx {
+  rng: Rng;
+  /** Start of the row (m). */
+  s: number;
+  /** Lane the player is guaranteed to be able to be in on entry. */
+  lane: number;
+  /** Expected speed when the player gets here (m/s). */
+  v: number;
+  /** 0 → 1 difficulty ramp. */
+  d: number;
+}
+
+type PatternId =
+  | 'coins'
+  | 'cars'
+  | 'barriers'
+  | 'barrierWall'
+  | 'arch'
+  | 'ramp'
+  | 'snowmen'
+  | 'crosswalk'
+  | 'trucks'
+  | 'mixed';
+
+const CAR_KINDS: ObstacleKind[] = ['sedan', 'sedan', 'suv'];
+const COIN_Y = 0.95;
+const COIN_SPACING = 2.4;
+
+const ob = (kind: ObstacleKind, lane: number, s: number, variant: number): NewObstacle => ({
+  kind,
+  lane,
+  x: kind === 'arch' || kind === 'crosswalk' ? 0 : laneX(lane),
+  s,
+  variant,
+});
+
+const coin = (lane: number, s: number, y = COIN_Y): NewPickup => ({ x: laneX(lane), y, s });
+
+function coinLine(lane: number, s0: number, n: number, y = COIN_Y): NewPickup[] {
+  const out: NewPickup[] = [];
+  for (let i = 0; i < n; i++) out.push(coin(lane, s0 + i * COIN_SPACING, y));
+  return out;
+}
+
+/** Coins following the exact path of a standard jump started at `sTakeoff`. */
+function jumpArc(lane: number, sTakeoff: number, v: number, n = 5): NewPickup[] {
+  const { jumpV, gravity } = CFG.player;
+  const air = (2 * jumpV) / gravity;
+  const out: NewPickup[] = [];
+  for (let i = 1; i <= n; i++) {
+    const t = (air * i) / (n + 1);
+    out.push(coin(lane, sTakeoff + v * t, COIN_Y + jumpV * t - 0.5 * gravity * t * t));
+  }
+  return out;
+}
+
+const neighbours = (lane: number): number[] =>
+  [lane - 1, lane, lane + 1].filter((l) => l >= 0 && l < CFG.lane.count);
+
+const pickExit = (c: Ctx): number => c.rng.pick(neighbours(c.lane));
+
+const otherLanes = (exit: number): number[] =>
+  Array.from({ length: CFG.lane.count }, (_, i) => i).filter((i) => i !== exit);
+
+const variant = (rng: Rng): number => rng.int(0, 7);
+
+// --------------------------------------------------------------------------
+// Patterns. Each guarantees `exitLane` is free of every ground obstacle.
+// --------------------------------------------------------------------------
+
+function coinsRow(c: Ctx): Row {
+  const exit = pickExit(c);
+  const n = c.rng.int(5, 9);
+  const pickups = coinLine(exit, c.s, n);
+  // Sometimes the run snakes over to a neighbouring lane half-way.
+  if (c.rng.chance(0.4)) {
+    const nb = neighbours(exit).filter((l) => l !== exit);
+    const to = c.rng.pick(nb);
+    const half = Math.floor(n / 2);
+    for (let i = half; i < n; i++) pickups[i].x = laneX(to);
+    return { obstacles: [], pickups, len: n * COIN_SPACING, exitLane: to };
+  }
+  return { obstacles: [], pickups, len: n * COIN_SPACING, exitLane: exit };
+}
+
+function carsRow(c: Ctx): Row {
+  const exit = pickExit(c);
+  const blocked = otherLanes(exit);
+  const count = c.d > 0.25 && c.rng.chance(0.5 + c.d * 0.3) ? blocked.length : 1;
+  const lanes = c.rng.chance(0.5) ? blocked : [...blocked].reverse();
+  const obstacles: NewObstacle[] = [];
+  let len = 8;
+  for (let i = 0; i < count; i++) {
+    const kind = c.rng.pick(CAR_KINDS);
+    const off = c.rng.range(-2.5, 2.5);
+    const s = c.s + 5 + off;
+    obstacles.push(ob(kind, lanes[i], s, variant(c.rng)));
+    len = Math.max(len, 5 + off + SPECS[kind].len);
+  }
+  const pickups = coinLine(exit, c.s, Math.max(3, Math.floor((len + 2) / COIN_SPACING)));
+  return { obstacles, pickups, len: len + 2, exitLane: exit };
+}
+
+function trucksRow(c: Ctx): Row {
+  const exit = pickExit(c);
+  const blocked = otherLanes(exit);
+  const obstacles: NewObstacle[] = [];
+  let len = 9;
+  for (const lane of blocked) {
+    const kind: ObstacleKind = c.rng.chance(0.5) ? 'van' : 'truck';
+    const off = c.rng.range(-1.5, 1.5);
+    obstacles.push(ob(kind, lane, c.s + 6 + off, variant(c.rng)));
+    len = Math.max(len, 6 + off + SPECS[kind].len / 2 + 2);
+  }
+  return {
+    obstacles,
+    pickups: coinLine(exit, c.s, Math.max(4, Math.floor(len / COIN_SPACING))),
+    len: len + 4,
+    exitLane: exit,
+  };
+}
+
+/** Low obstacles in some lanes; the exit lane stays free. Jump or dodge. */
+function barriersRow(c: Ctx): Row {
+  const exit = pickExit(c);
+  const blocked = otherLanes(exit);
+  const lanes = c.rng.chance(0.5) ? blocked : blocked.slice(0, 1);
+  const obstacles = lanes.map((l) => ob('barrier', l, c.s + 5, variant(c.rng)));
+  return {
+    obstacles,
+    pickups: coinLine(exit, c.s, 5),
+    len: 10,
+    exitLane: exit,
+  };
+}
+
+/** Barriers across the whole road: the player has to jump. Coins trace the jump. */
+function barrierWallRow(c: Ctx): Row {
+  const lane = c.lane;
+  const lead = 0.3 * c.v; // takeoff happens this far before the barrier
+  const sBarrier = c.s + lead;
+  const obstacles = [0, 1, 2].map((l) => ob('barrier', l, sBarrier, variant(c.rng)));
+  const air = (2 * CFG.player.jumpV) / CFG.player.gravity;
+  return {
+    obstacles,
+    pickups: jumpArc(lane, c.s, c.v),
+    len: air * c.v + 3,
+    exitLane: lane,
+  };
+}
+
+/** Festive arch across the road: duck underneath. */
+function archRow(c: Ctx): Row {
+  const lane = c.lane;
+  const obstacles = [ob('arch', 1, c.s + 6, variant(c.rng))];
+  return {
+    obstacles,
+    pickups: coinLine(lane, c.s + 2, 5, 0.65),
+    len: 12,
+    exitLane: lane,
+  };
+}
+
+/** A ramp that launches over a short row of cars; an alternative lane stays free. */
+function rampRow(c: Ctx): Row {
+  const ramp = SPECS.ramp;
+  const rampLane = c.rng.pick(neighbours(c.lane));
+  const vy = rampLaunchVy(c.v);
+  const above = timeAbove(ramp.h, vy, SPECS.suv.h + 0.4) * c.v; // metres of clean flight
+  const carRoom = above - 4.5;
+  const cars: NewObstacle[] = [];
+  let carEnd = 0;
+  const first = c.rng.pick(['sedan', 'suv'] as const);
+  if (carRoom > SPECS[first].len) {
+    cars.push(ob(first, rampLane, 0, variant(c.rng)));
+    carEnd = SPECS[first].len;
+    if (carRoom > carEnd + 0.6 + SPECS.sedan.len && c.rng.chance(0.6)) {
+      cars.push(ob('sedan', rampLane, 0, variant(c.rng)));
+      carEnd += 0.6 + SPECS.sedan.len;
+    }
+  }
+  // Place the cars after the ramp end, leaving a 2.2m runway to get airborne.
+  const rampStart = c.s + 2;
+  const rampEnd = rampStart + ramp.len;
+  let cursor = rampEnd + 2.2;
+  for (const car of cars) {
+    car.s = cursor + SPECS[car.kind].len / 2;
+    cursor += SPECS[car.kind].len + 0.6;
+  }
+  const obstacles: NewObstacle[] = [ob('ramp', rampLane, rampStart + ramp.len / 2, 0), ...cars];
+  // Alternative lane(s): exactly one free lane that is reachable from `c.lane`.
+  const free = c.rng.pick(neighbours(c.lane).filter((l) => l !== rampLane));
+  const third = otherLanes(rampLane).find((l) => l !== free);
+  if (third !== undefined && c.d > 0.5 && c.rng.chance(0.6)) {
+    obstacles.push(ob(c.rng.pick(CAR_KINDS), third, rampEnd + 3, variant(c.rng)));
+  }
+  const fall = flightTime(ramp.h, vy) * c.v;
+  const pickups: NewPickup[] = [];
+  const n = 6;
+  const flightT = flightTime(ramp.h, vy);
+  for (let i = 1; i <= n; i++) {
+    const t = (flightT * i) / (n + 1);
+    pickups.push({
+      x: laneX(rampLane),
+      y: ramp.h + COIN_Y + vy * t - 0.5 * CFG.player.gravity * t * t,
+      s: rampEnd + c.v * t,
+    });
+  }
+  pickups.push(...coinLine(free, c.s, 4));
+  return {
+    obstacles,
+    pickups,
+    len: 2 + ramp.len + fall + 4,
+    exitLane: free,
+  };
+}
+
+function snowmenRow(c: Ctx): Row {
+  const exit = pickExit(c);
+  const blocked = otherLanes(exit);
+  const lanes = c.rng.chance(0.5) ? blocked : [c.rng.pick(blocked)];
+  return {
+    obstacles: lanes.map((l) => ob('snowman', l, c.s + 5, variant(c.rng))),
+    pickups: coinLine(exit, c.s, 5),
+    len: 10,
+    exitLane: exit,
+  };
+}
+
+function crosswalkRow(c: Ctx): Row {
+  const exit = pickExit(c);
+  const blocked = otherLanes(exit);
+  const lanes = c.d > 0.55 && c.rng.chance(0.4) ? blocked : [c.rng.pick(blocked)];
+  const obstacles: NewObstacle[] = [ob('crosswalk', 1, c.s + 5, 0)];
+  for (const l of lanes) obstacles.push(ob('grandma', l, c.s + 5 + c.rng.range(-0.6, 0.6), variant(c.rng)));
+  return { obstacles, pickups: coinLine(exit, c.s, 5), len: 11, exitLane: exit };
+}
+
+/** One lane with a car, another with a barrier, one clear. */
+function mixedRow(c: Ctx): Row {
+  const exit = pickExit(c);
+  const [a, b] = otherLanes(exit);
+  const carLane = c.rng.chance(0.5) ? a : b;
+  const lowLane = carLane === a ? b : a;
+  const low: ObstacleKind = c.rng.chance(0.5) ? 'barrier' : 'snowman';
+  return {
+    obstacles: [
+      ob(c.rng.pick(CAR_KINDS), carLane, c.s + 5, variant(c.rng)),
+      ob(low, lowLane, c.s + 5.5, variant(c.rng)),
+    ],
+    pickups: coinLine(exit, c.s, 5),
+    len: 11,
+    exitLane: exit,
+  };
+}
+
+const PATTERNS: Record<PatternId, (c: Ctx) => Row> = {
+  coins: coinsRow,
+  cars: carsRow,
+  barriers: barriersRow,
+  barrierWall: barrierWallRow,
+  arch: archRow,
+  ramp: rampRow,
+  snowmen: snowmenRow,
+  crosswalk: crosswalkRow,
+  trucks: trucksRow,
+  mixed: mixedRow,
+};
+
+/** Pattern unlock distances (m) and relative weights. */
+const UNLOCK: Record<PatternId, { from: number; weight: number }> = {
+  coins: { from: 0, weight: 2 },
+  cars: { from: 0, weight: 5 },
+  barriers: { from: 0, weight: 3 },
+  barrierWall: { from: 220, weight: 3 },
+  arch: { from: 320, weight: 3 },
+  mixed: { from: 420, weight: 3 },
+  ramp: { from: 520, weight: 3.5 },
+  snowmen: { from: 650, weight: 2.5 },
+  crosswalk: { from: 780, weight: 2.5 },
+  trucks: { from: 950, weight: 3 },
+};
+
+export interface TrackRows {
+  obstacles: Obstacle[];
+  pickups: Pickup[];
+}
+
+/**
+ * Endless, deterministic obstacle stream. Rows are generated lazily ahead of
+ * the player; consecutive rows always keep a reachable free lane.
+ */
+let generation = 0;
+
+export class TrackGenerator {
+  private rng: Rng;
+  /** Ids never repeat across runs, so views can safely key their meshes by id. */
+  private nextId = ++generation * 1_000_000;
+  /** End of the last generated row: the next gap starts here. */
+  private cursor: number = CFG.track.firstRow - 22;
+  private lane = 1;
+  private last: PatternId | null = null;
+  private lastWasHeavy = false;
+
+  constructor(seed: number) {
+    this.rng = new Rng(seed);
+  }
+
+  /** Generates rows until the track is built up to `untilS`. */
+  fill(untilS: number, expectedSpeed: number): TrackRows {
+    const out: TrackRows = { obstacles: [], pickups: [] };
+    while (this.cursor < untilS) {
+      const d = clamp(this.cursor / 3600, 0, 1);
+      const gap = this.gapFor(expectedSpeed, d);
+      const rowStart = this.cursor + gap;
+      const row = this.makeRow(rowStart, expectedSpeed * 1.04, d);
+      for (const o of row.obstacles) out.obstacles.push({ ...o, id: this.nextId++ });
+      for (const p of row.pickups) out.pickups.push({ ...p, id: this.nextId++, taken: false });
+      // Guide coins through the gap: they lead from the previous free lane to this row's.
+      if (row.exitLane !== this.lane || this.rng.chance(0.35)) {
+        const n = Math.max(2, Math.floor((gap * 0.6) / COIN_SPACING));
+        const g0 = this.cursor + gap * 0.2;
+        for (let i = 0; i < n; i++) {
+          const f = i / (n - 1);
+          const x = laneX(this.lane) * (1 - f) + laneX(row.exitLane) * f;
+          out.pickups.push({ id: this.nextId++, x, y: COIN_Y, s: g0 + i * COIN_SPACING, taken: false });
+        }
+      }
+      this.cursor = rowStart + row.len;
+      this.lane = row.exitLane;
+    }
+    return out;
+  }
+
+  /** Space (m) between rows: the player needs ~1.1s at the start, ~0.75s late. */
+  private gapFor(speed: number, d: number): number {
+    const reaction = 1.15 - 0.4 * d;
+    const heavy = this.lastWasHeavy ? 1.15 : 1;
+    return Math.max(16, speed * reaction * heavy) + this.rng.range(0, 6);
+  }
+
+  private makeRow(s: number, v: number, d: number): Row {
+    const ids = (Object.keys(PATTERNS) as PatternId[]).filter(
+      (id) => s >= UNLOCK[id].from && id !== this.last,
+    );
+    const id = this.rng.weighted(
+      ids,
+      ids.map((p) => UNLOCK[p].weight),
+    );
+    this.last = id;
+    this.lastWasHeavy = id === 'ramp' || id === 'barrierWall' || id === 'arch';
+    return PATTERNS[id]({ rng: this.rng, s, lane: this.lane, v, d });
+  }
+}
