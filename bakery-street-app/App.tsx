@@ -429,7 +429,7 @@ function Shell({ world, storage, problems }: { world: World; storage: NativeStor
         <View pointerEvents="box-none" style={{ position: "absolute", left: insets.left, right: insets.right, top: insets.top, bottom: insets.bottom }}>
           {overlay === "photo" ? null : <Chrome sceneId={sceneId} overlay={overlay} setOverlay={setOverlay} navSelect={navSelect} />}
           {overlay === "photo" ? <Pressable onPress={() => setOverlay(null)} accessibilityLabel="Fotoğraf modundan çık" style={{ position: "absolute", left: -insets.left, right: -insets.right, top: -insets.top, bottom: -insets.bottom, zIndex: 30 }} /> : null}
-          <Present show={sceneId === "interior" && !overlay && !panel}><GoalPill onPress={(tab) => act.openShop(tab)} /><TillPill />{world.rescue?.touring ? null : <TipBar />}</Present>
+          <Present show={sceneId === "interior" && !overlay && !panel && !world.rescue?.touring}><GoalPill onPress={(tab) => act.openShop(tab)} /><TillPill /><TipBar /></Present>
           <Present show={!!world.rescue?.touring && !overlay && !panel && (sceneId === "interior" || sceneId === "town")}><PanelBoundary onFail={failPanel}><GuideCard /></PanelBoundary></Present>
           <Present show={sceneId === "interior" && !!panel}><PanelBoundary onFail={failPanel}>{panel ? <CafePanel id={panel.id} side={panel.side} /> : null}</PanelBoundary></Present>
           {sceneId === "market" ? <PanelBoundary onFail={failPanel}><MarketPanel /></PanelBoundary> : null}

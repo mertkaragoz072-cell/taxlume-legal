@@ -428,6 +428,11 @@ export function GuideCard() {
   const beat = rescue?.beat() as any;
   const index = rescue?.tour ?? 0;
   const enter = React.useRef(new Animated.Value(0)).current;
+  const talk = React.useRef(new Animated.Value(0)).current;
+  React.useEffect(() => {                                       // a gentle nod while she talks
+    const loop = Animated.loop(Animated.sequence([Animated.timing(talk, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(talk, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true })]));
+    loop.start(); return () => loop.stop();
+  }, [talk]);
   const [escaped, setEscaped] = React.useState(false);
   React.useEffect(() => {
     if (!beat) { world.scenes.interior.guideFocus = null; world.scenes.town.guideFocus = null; return; }
@@ -451,36 +456,47 @@ export function GuideCard() {
     else if (r?.message) act.toast(r.message, 3000);
   };
   const total = TOUR_DONE;
+  const nineH = u * 46, nineW = nineH * (242 / 386), lean = u * 12;     // Nine stands at the left, a head taller than her speech card
+  const bob = talk.interpolate({ inputRange: [0, 1], outputRange: [0, -u * 0.8] });
+  const tilt = talk.interpolate({ inputRange: [0, 1], outputRange: ["-1.5deg", "1.5deg"] });
   return (
-    <Animated.View pointerEvents="box-none" style={{ position: "absolute", left: u * 1.2, right: u * 1.2, ...(beat.top ? { top: u * 12.5 } : { bottom: navHeight(u) + u * 1.2 }), opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [beat.top ? -24 : 24, 0] }) }], zIndex: 17 }}>
-      <View style={{ borderRadius: u * 3, backgroundColor: "#FFF8EA", borderWidth: u * 0.5, borderColor: "#B57B45", padding: u * 1.6, gap: u * 1, shadowColor: "#3B2412", shadowOpacity: 0.35, shadowRadius: u * 2, shadowOffset: { width: 0, height: u } }}>
-        <View style={{ flexDirection: "row", gap: u * 1.4, alignItems: "flex-start" }}>
-          <View style={{ width: u * 15, height: u * 15, borderRadius: u * 7.5, backgroundColor: "#FFE6BC", borderWidth: u * 0.45, borderColor: C.honey, overflow: "hidden", alignItems: "center", justifyContent: "flex-end" }}>
-            <Image source={ASSET_MODULES["assets/icons/face-grandma.webp"]} style={{ width: u * 14.5, height: u * 14.5, resizeMode: "contain" }} />
+    <Animated.View pointerEvents="box-none" style={{ position: "absolute", left: u * 0.6, right: u * 1.2, ...(beat.top ? { top: u * 22 } : { bottom: navHeight(u) + u * 0.6 }), opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [beat.top ? -24 : 24, 0] }) }], zIndex: 17 }}>
+      <View pointerEvents="box-none" style={{ flexDirection: "row", alignItems: "flex-end" }}>
+        {/* Fındık Nine herself, big, breathing and nodding as she talks */}
+        <Animated.View pointerEvents="none" style={{ width: nineW, height: nineH, marginRight: -lean, zIndex: 2, transform: [{ translateY: bob }, { rotate: tilt }] }}>
+          <View style={{ position: "absolute", left: nineW * 0.12, right: nineW * 0.12, bottom: -u * 0.4, height: u * 2.4, borderRadius: 99, backgroundColor: "rgba(40,24,12,0.28)" }} />
+          <Image source={ASSET_MODULES["assets/icons/nine-big.webp"]} style={{ width: nineW, height: nineH, resizeMode: "contain" }} />
+        </Animated.View>
+        {/* her speech card */}
+        <View style={{ flex: 1, marginBottom: u * 1.5 }}>
+          <View style={{ position: "absolute", top: -u * 3.4, left: lean + u * 1.5, zIndex: 3, flexDirection: "row", alignItems: "center", gap: u * 0.8, paddingVertical: u * 0.7, paddingHorizontal: u * 2, borderRadius: 99, backgroundColor: C.terracotta, borderWidth: u * 0.4, borderColor: "#FFF1D8", shadowColor: "#3B2412", shadowOpacity: 0.3, shadowRadius: u, shadowOffset: { width: 0, height: u * 0.4 } }}>
+            <Text allowFontScaling={false} style={{ color: "#FFF8EA", fontFamily: FONT.bold, fontSize: fs(u, TYPE.body) }}>Fındık Nine</Text>
+            <Text allowFontScaling={false} style={{ color: "#FFE0C2", fontFamily: FONT.regular, fontSize: fs(u, TYPE.tiny) }}>Market'in sahibi</Text>
           </View>
-          <View style={{ flex: 1, gap: u * 0.3 }}>
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <Text allowFontScaling={false} style={{ flex: 1, color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>Fındık Nine · Market'in sahibi</Text>
-              <Text allowFontScaling={false} style={{ color: C.honeyDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.tiny) }}>{`${index + 1}/${total}`}</Text>
+          <View style={{ borderRadius: u * 3.2, backgroundColor: "#FFF8EA", borderWidth: u * 0.55, borderColor: "#B57B45", paddingTop: u * 3, paddingBottom: u * 1.6, paddingRight: u * 1.8, paddingLeft: lean + u * 1.6, gap: u * 1, shadowColor: "#3B2412", shadowOpacity: 0.35, shadowRadius: u * 2, shadowOffset: { width: 0, height: u } }}>
+            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: u }}>
+              <Text allowFontScaling={false} style={{ flex: 1, color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.heading) }}>{beat.title}</Text>
+              <View style={{ paddingHorizontal: u * 1.1, paddingVertical: u * 0.3, borderRadius: 99, backgroundColor: "#F3DFC0" }}>
+                <Text allowFontScaling={false} style={{ color: C.honeyDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.tiny) }}>{`${index + 1}/${total}`}</Text>
+              </View>
             </View>
-            <Text allowFontScaling={false} style={{ color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.heading) }}>{beat.title}</Text>
-          </View>
-        </View>
-        <Text allowFontScaling={false} style={{ color: "#4A2E1A", fontFamily: FONT.regular, fontSize: fs(u, TYPE.body), lineHeight: fs(u, TYPE.body) * 1.38 }}>{beat.say}</Text>
-        {beat.tip ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1, paddingVertical: u * 0.9, paddingHorizontal: u * 1.2, borderRadius: u * 1.6, backgroundColor: waiting ? "#FFEFC7" : C.greenPale, borderWidth: u * 0.3, borderColor: waiting ? C.honey : C.green }}>
-            <Text allowFontScaling={false} style={{ fontSize: fs(u, TYPE.body) }}>{waiting ? "👉" : "✓"}</Text>
-            <Text allowFontScaling={false} style={{ flex: 1, color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{`${beat.tip}${prog ? `  (${prog.have}/${prog.need})` : ""}`}</Text>
-          </View>
-        ) : null}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1.2 }}>
-          <Pressable onPress={() => { act.sfx("tap"); rescue.skipTour(); }} accessibilityRole="button" accessibilityLabel="Rehberi geç" hitSlop={8} style={{ paddingVertical: u * 1, paddingHorizontal: u * 1.2 }}>
-            <Text allowFontScaling={false} style={{ color: C.honeyDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>Geç</Text>
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            {beat.action && waiting ? <Btn label={beat.action.label} onPress={doAction} />
-              : waiting ? (escaped ? <Btn variant="alt" label="Devam" onPress={() => { act.sfx("tap"); rescue.next(true); }} /> : <Btn label="Seni bekliyorum…" disabled />)
-              : <Btn label={index === total - 1 ? "Teşekkürler Nine" : "Devam"} onPress={() => { act.sfx("tap"); rescue.next(); }} />}
+            <Text allowFontScaling={false} style={{ color: "#4A2E1A", fontFamily: FONT.regular, fontSize: fs(u, TYPE.body), lineHeight: fs(u, TYPE.body) * 1.38 }}>{beat.say}</Text>
+            {beat.tip ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1, paddingVertical: u * 0.9, paddingHorizontal: u * 1.2, borderRadius: u * 1.6, backgroundColor: waiting ? "#FFEFC7" : C.greenPale, borderWidth: u * 0.3, borderColor: waiting ? C.honey : C.green }}>
+                <Text allowFontScaling={false} style={{ fontSize: fs(u, TYPE.body) }}>{waiting ? "👉" : "✓"}</Text>
+                <Text allowFontScaling={false} style={{ flex: 1, color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{`${beat.tip}${prog ? `  (${prog.have}/${prog.need})` : ""}`}</Text>
+              </View>
+            ) : null}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1.2 }}>
+              <Pressable onPress={() => { act.sfx("tap"); rescue.skipTour(); }} accessibilityRole="button" accessibilityLabel="Rehberi geç" hitSlop={8} style={{ paddingVertical: u * 1, paddingHorizontal: u * 0.8 }}>
+                <Text allowFontScaling={false} style={{ color: C.honeyDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>Geç</Text>
+              </Pressable>
+              <View style={{ flex: 1 }}>
+                {beat.action && waiting ? <Btn label={beat.action.label} onPress={doAction} />
+                  : waiting ? (escaped ? <Btn variant="alt" label="Devam" onPress={() => { act.sfx("tap"); rescue.next(true); }} /> : <Btn label="Seni bekliyorum…" disabled />)
+                  : <Btn label={index === total - 1 ? "Teşekkürler Nine" : "Devam ›"} onPress={() => { act.sfx("tap"); rescue.next(); }} />}
+              </View>
+            </View>
           </View>
         </View>
       </View>
