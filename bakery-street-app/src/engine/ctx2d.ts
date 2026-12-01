@@ -1,7 +1,7 @@
 // A Canvas 2D context on top of React Native Skia, covering exactly what the game's scene code uses (paths, gradients, clipping, images,
 // text, blend modes, blur). It lets the scenes be drawn in immediate mode like they were on the web, but natively on iOS and Android.
 import {
-  BlendMode, ClipOp, FilterMode, MipmapMode, PaintStyle, Skia, StrokeCap, StrokeJoin, TileMode,
+  BlendMode, ClipOp, FillType, FilterMode, MipmapMode, PaintStyle, Skia, StrokeCap, StrokeJoin, TileMode,
   type SkCanvas, type SkColor, type SkFont, type SkImage, type SkImageFilter, type SkColorFilter, type SkPaint, type SkPath, type SkPathEffect, type SkShader, type SkSurface,
 } from "@shopify/react-native-skia";
 import { Platform } from "react-native";
@@ -219,7 +219,11 @@ export class Ctx2D {
       }
     }
   }
-  fill() { this.sk.drawPath(this.path, this.paint(this.fillStyle, false)); }
+  fill(rule?: string) {                                     // 'evenodd': inner shapes cut holes (the guide's spotlight)
+    if (rule === "evenodd") this.path.setFillType(FillType.EvenOdd);
+    this.sk.drawPath(this.path, this.paint(this.fillStyle, false));
+    if (rule === "evenodd") this.path.setFillType(FillType.Winding);
+  }
   stroke() { this.sk.drawPath(this.path, this.paint(this.strokeStyle, true)); }
   clip() { this.sk.clipPath(this.path, ClipOp.Intersect, true); }
   fillRect(x: number, y: number, w: number, h: number) { this.sk.drawRect(Skia.XYWHRect(x, y, w, h), this.paint(this.fillStyle, false)); }

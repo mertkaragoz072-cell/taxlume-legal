@@ -246,7 +246,7 @@ export class TownScene {
     this.drawSparks(ctx);
     if (this.guideFocus) {                                       // Fındık Nine's pointer
       const sp = TOWN_SPOTS.find((s) => s.id === this.guideFocus);
-      if (sp?.box) { const [x0, y0, x1, y1] = sp.box; drawGuideMark(ctx, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) * 0.58, (y1 - y0) * 0.56, y0 + 10, this.t); }
+      if (sp?.box) { const [x0, y0, x1, y1] = sp.box; drawGuideMark(ctx, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 + 8, (y1 - y0) / 2 + 8, y0 + 10, this.t); }
     }
     const np = this.nextProject();
     if (np && np.id !== 'festival') this.repairPlate(ctx, np);

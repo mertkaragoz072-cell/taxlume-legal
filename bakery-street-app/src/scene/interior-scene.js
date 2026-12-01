@@ -314,12 +314,12 @@ export class InteriorScene {
     const id = this.guideFocus;
     if (!id) return;
     let x, y, rx, ry, top;
-    if (id === 'pamuk') { x = PAMUK.x + this.shift('floor'); y = PAMUK.y - 90; rx = 120; ry = 130; top = PAMUK.y - 225; }
+    if (id === 'pamuk') { const d = this.warpAt(PAMUK.y); x = PAMUK.x + this.shift('floor'); y = PAMUK.y - 95 + d; rx = 95; ry = 120; top = PAMUK.y - 225 + d; }   // Pamuk stands on the warped floor
     else {
       const a = AREAS.find((q) => q.id === id); if (!a) return;
-      const r = this.rects[a.id] ?? a; x = r.x + r.w / 2; y = r.y + r.h / 2; rx = r.w * 0.62 + 20; ry = r.h * 0.62 + 20; top = r.y - 30;
+      const r = this.rects[a.id] ?? a; x = r.x + r.w / 2; y = r.y + r.h / 2; rx = r.w / 2 + 14; ry = r.h / 2 + 14; top = r.y - 24;
     }
-    drawGuideMark(ctx, x, y, rx, ry, top, this.t);
+    drawGuideMark(ctx, x, y, rx, ry, Math.max(top, 330), this.t);   // the arrow never hides under the top bar
   }
 
   tipArrow(ctx) {
