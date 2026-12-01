@@ -1672,7 +1672,8 @@ export const fr = {
   },
   invest: {
     sectionNote:
-      "Investis dans l'or, les obligations, l'immobilier, le pétrole, le grain, les actions et la crypto. Les prix évoluent indépendamment de l'offre : tu peux gagner, mais aussi perdre.",
+      "Les prix des placements évoluent indépendamment de l'offre : tu peux gagner, mais aussi perdre. De nouveaux placements s'ouvrent à mesure que ta ville grandit.",
+    lockedTitle: "S'OUVRE PLUS TARD",
     portfolioLabel: "Valeur des placements",
     holdingLabel: "Tu possèdes : {qty}",
     avgCostLabel: "Coût moyen {price} 🪙",
@@ -1795,8 +1796,7 @@ export const fr = {
     },
     invest: {
       title: "Fais un placement",
-      description:
-        "Achète de l'or, du pétrole ou une action dans l'onglet Placements. Un autre marché, un autre avantage.",
+      description: "Achète de l'or dans l'onglet Placements. Un autre marché, un autre avantage.",
     },
     quest: {
       title: "Termine un objectif du jour",

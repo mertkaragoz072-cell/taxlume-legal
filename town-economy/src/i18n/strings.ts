@@ -1633,7 +1633,8 @@ export const STRINGS = {
     },
     invest: {
       sectionNote:
-        "Altın, tahvil, gayrimenkul, petrol, tahıl, hisse ve kriptoya yatırım yap. Fiyatlar arzdan bağımsız dalgalanır — kâr da edebilirsin, zarar da.",
+        "Yatırım araçlarının fiyatı arzdan bağımsız dalgalanır — kâr da edebilirsin, zarar da. Kasaban büyüdükçe yeni araçlar açılır.",
+      lockedTitle: "SONRA AÇILACAK",
       portfolioLabel: "Yatırım Değeri",
       holdingLabel: "Elinde: {qty}",
       avgCostLabel: "Ort. maliyet {price} 🪙",
@@ -1743,7 +1744,7 @@ export const STRINGS = {
       },
       invest: {
         title: "Bir yatırım al",
-        description: "Yatırım sekmesinden altın, petrol ya da hisse al. Ayrı bir piyasa, ayrı bir fırsat.",
+        description: "Yatırım sekmesinden altın al. Ayrı bir piyasa, ayrı bir fırsat.",
       },
       quest: {
         title: "Bir günlük hedefi tamamla",
@@ -3612,7 +3613,8 @@ export const STRINGS = {
     },
     invest: {
       sectionNote:
-        "Invest in gold, bonds, real estate, oil, grain, stocks and crypto. Prices move independently of supply — you can profit, or you can lose.",
+        "Investment prices move independently of supply — you can profit, or you can lose. New instruments open as your town grows.",
+      lockedTitle: "OPENS LATER",
       portfolioLabel: "Investment Value",
       holdingLabel: "You own: {qty}",
       avgCostLabel: "Avg. cost {price} 🪙",
@@ -3722,7 +3724,7 @@ export const STRINGS = {
       },
       invest: {
         title: "Make an investment",
-        description: "Buy gold, oil or a stock on the Invest tab. A separate market, a separate edge.",
+        description: "Buy gold on the Invest tab. A separate market, a separate edge.",
       },
       quest: {
         title: "Finish a daily goal",

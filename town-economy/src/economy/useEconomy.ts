@@ -1,7 +1,7 @@
 import { backfillHistory } from "./priceHistory";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { ACHIEVEMENTS } from "./achievements";
-import { ASSETS, ASSETS_BY_ID, AssetId } from "./assets";
+import { ASSETS, ASSETS_BY_ID, AssetId, isAssetUnlocked } from "./assets";
 import { DECISION_TEMPLATES_BY_ID } from "./decisions";
 import { applyGuildGoodsIn, applyGuildGoodsOut } from "./guildTrade";
 import { DIFFICULTIES, DifficultyId } from "./difficulty";
@@ -604,12 +604,19 @@ export function trade(state: EconomyState, goodId: GoodId, side: "buy" | "sell",
     },
   };
 }
-function tradeAsset(state: EconomyState, assetId: AssetId, side: "buy" | "sell", qty: number): EconomyState {
+export function tradeAsset(
+  state: EconomyState,
+  assetId: AssetId,
+  side: "buy" | "sell",
+  qty: number
+): EconomyState {
   if (state.gameOver) return state;
   const as = state.assets[assetId];
   const price = as.price;
 
   if (side === "buy") {
+    // Higher-tier assets open with the town's rank.
+    if (!isAssetUnlocked(ASSETS_BY_ID[assetId], state.townRankIndex)) return state;
     const affordable = Math.floor(state.cash / price);
     const amount = Math.min(qty, affordable);
     if (amount <= 0) return state;

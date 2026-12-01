@@ -1641,7 +1641,8 @@ export const de = {
   },
   invest: {
     sectionNote:
-      "Investiere in Gold, Anleihen, Immobilien, Öl, Getreide, Aktien und Krypto. Die Preise bewegen sich unabhängig vom Angebot – du kannst gewinnen, aber auch verlieren.",
+      "Die Preise der Anlagen bewegen sich unabhängig vom Angebot – du kannst gewinnen, aber auch verlieren. Mit deiner Stadt wachsen auch die Möglichkeiten: neue Anlagen öffnen sich.",
+    lockedTitle: "SPÄTER VERFÜGBAR",
     portfolioLabel: "Anlagewert",
     holdingLabel: "Du besitzt: {qty}",
     avgCostLabel: "Ø Kosten {price} 🪙",
@@ -1760,7 +1761,7 @@ export const de = {
     },
     invest: {
       title: "Eine Anlage kaufen",
-      description: "Kaufe im Anlagen-Tab Gold, Öl oder eine Aktie. Ein eigener Markt, ein eigener Vorteil.",
+      description: "Kaufe im Anlagen-Tab Gold. Ein eigener Markt, ein eigener Vorteil.",
     },
     quest: {
       title: "Ein Tagesziel erreichen",

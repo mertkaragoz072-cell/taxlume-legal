@@ -1659,7 +1659,8 @@ export const es = {
   },
   invest: {
     sectionNote:
-      "Invierte en oro, bonos, inmuebles, petróleo, grano, acciones y cripto. Los precios se mueven independientemente de la oferta: puedes ganar, pero también perder.",
+      "Los precios de las inversiones se mueven independientemente de la oferta: puedes ganar, pero también perder. Se abren inversiones nuevas a medida que crece tu ciudad.",
+    lockedTitle: "SE ABRIRÁN MÁS ADELANTE",
     portfolioLabel: "Valor de inversión",
     holdingLabel: "Tienes: {qty}",
     avgCostLabel: "Coste medio {price} 🪙",
@@ -1778,7 +1779,7 @@ export const es = {
     },
     invest: {
       title: "Haz una inversión",
-      description: "Compra oro, petróleo o una acción en la pestaña Inversión. Otro mercado, otra ventaja.",
+      description: "Compra oro en la pestaña Inversión. Otro mercado, otra ventaja.",
     },
     quest: {
       title: "Termina una meta diaria",
