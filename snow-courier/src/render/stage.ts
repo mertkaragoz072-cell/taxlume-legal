@@ -8,7 +8,7 @@ const SUN_DIR = new THREE.Vector3(0.55, 0.66, -0.5).normalize();
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(70, 1, 0.1, 330);
+  readonly camera = new THREE.PerspectiveCamera(70, 1, 0.1, 250);
   readonly sun = new THREE.DirectionalLight(0xfff0d4, 2.6);
   readonly sky = new Sky();
   private shadowsOn = true;
@@ -31,7 +31,7 @@ export class Stage {
 
     const scene = this.scene;
     scene.background = new THREE.Color(PAL.fog);
-    scene.fog = new THREE.Fog(PAL.fog, 70, 235);
+    scene.fog = new THREE.Fog(PAL.fog, 55, 200);
     scene.add(this.sky.group);
 
     // Image-based ambient light from a hand-made gradient dome: blue above, snow below.

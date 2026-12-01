@@ -11,7 +11,7 @@ const L = LAYOUT.chunk;
 const SIDE_VARIANTS = 4;
 const ROAD_VARIANTS = 3;
 /** Chunks kept ahead of the one under the rider: (AHEAD + 1) * 40 m must cover the fog distance. */
-const AHEAD = 5;
+const AHEAD = 4;
 const BEHIND = 2;
 
 interface ThemeSet {
