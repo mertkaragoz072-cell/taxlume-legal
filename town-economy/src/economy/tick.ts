@@ -96,6 +96,7 @@ import {
   LOST_TREASURE_CHANCE,
   LOST_TREASURE_MIN_AMOUNT,
   LOST_TREASURE_PCT_OF_CASH,
+  LOST_TREASURE_MAX_PER_RANK,
   MAX_PRICE_STEP_PCT,
   MINI_QUEST_CHANCE,
   QUOTA_BANNER_MIN_BONUS,
@@ -830,7 +831,13 @@ export function tick(state: EconomyState): EconomyState {
   }
 
   if (Math.random() < LOST_TREASURE_CHANCE) {
-    const treasureAmount = Math.max(LOST_TREASURE_MIN_AMOUNT, Math.round(cash * LOST_TREASURE_PCT_OF_CASH));
+    const treasureAmount = Math.max(
+      LOST_TREASURE_MIN_AMOUNT,
+      Math.min(
+        Math.round(cash * LOST_TREASURE_PCT_OF_CASH),
+        LOST_TREASURE_MAX_PER_RANK * (state.townRankIndex + 1)
+      )
+    );
     cash += treasureAmount;
     dailyCashEarned += treasureAmount;
     newEvents.push({

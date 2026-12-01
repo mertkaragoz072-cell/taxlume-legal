@@ -36,3 +36,20 @@ describe("save code round trip", () => {
     expect(result).toEqual({ ok: false, reason: "version" });
   });
 });
+
+describe("save code from an older build", () => {
+  it("fills in investment assets the old save did not have", () => {
+    const old = initialState();
+    // Pretend the save was written before the newer assets existed.
+    const assets = { ...old.assets } as Record<string, unknown>;
+    delete assets.bond;
+    delete assets.crypto;
+    const code = encodeSaveCode({ ...old, assets } as typeof old);
+    const result = decodeSaveCode(code);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.state.assets.bond.price).toBeGreaterThan(0);
+      expect(result.state.assets.crypto.holding).toBe(0);
+    }
+  });
+});

@@ -1,4 +1,4 @@
-import { SAVE_VERSION } from "./persist";
+import { SAVE_VERSION, withAllAssets } from "./persist";
 import { EconomyState } from "./types";
 
 interface SaveFile {
@@ -120,7 +120,7 @@ export function decodeSaveCode(code: string): DecodeSaveCodeResult {
       return { ok: false, reason: "corrupt" };
     }
     if (parsed.version !== SAVE_VERSION) return { ok: false, reason: "version" };
-    return { ok: true, state: parsed.state };
+    return { ok: true, state: withAllAssets(parsed.state) };
   } catch {
     return { ok: false, reason: "corrupt" };
   }
