@@ -71,32 +71,57 @@ test('saving keeps the steps; a broken save is cleaned; an open Market means the
   assert.ok(c.rescue.state().steps.every((s) => s.done));
 });
 
-test("Nine's walk-through: reading beats wait for Devam, doing beats move on by themselves, skip ends it, an old save with an open Market skips it", async () => {
-  const { TOUR, TOUR_DONE } = await import('../src/game/rescue.js');
-  const { game, player, town, rescue } = make();
+test("Nine's walk-through: the café waits, the first guest orders a coffee and waits; reading beats need Devam, doing beats move on; skip ends it", async () => {
+  const { TOUR_DONE } = await import('../src/game/rescue.js');
+  const { Cafe } = await import('../src/game/customers.js');
+  const { CAFE } = await import('../src/data/economy.js');
+  const clock = { now: 1_700_000_000_000 }, player = { gold: 0, gems: 0 }, game = new Game(player, {}, () => clock.now);
+  new Progression(game); const town = new Town(game); new Life(game, LIFE, () => 0.99); const rescue = new Rescue(game);
+  const cafe = new Cafe(game, { rng: () => 0.5 });
+  cafe.setActive(true); game.tick();
+  const run = (sec) => { for (let i = 0; i < sec; i++) { clock.now += 1000; game.tick(); } };
   assert.equal(rescue.beat().id, 'welcome');
-  assert.equal(rescue.next(), true);
-  assert.equal(rescue.beat().id, 'oven');
-  assert.equal(rescue.next(), false);                         // a beat to do: not by Devam
-  game.startProduction('bread');
-  game.emit('change', { type: 'x' });
-  assert.equal(rescue.beat().id, 'showcase');
+  run(60);
+  assert.equal(cafe.customers.length, 0, 'nobody comes before Nine is done talking');
   rescue.next();
   assert.equal(rescue.beat().id, 'guest');
-  assert.equal(rescue.next(true), true);                       // the escape after a while
-  rescue.next();                                                // pamuk
+  run(2);
+  assert.equal(cafe.customers.length, 1);
+  const guest = cafe.customers[0];
+  assert.equal(guest.look, 'oldman');
+  assert.equal(cafe.orderOf(guest).product, 'coffee');
+  game.emit('change', { type: 'x' });
+  assert.equal(rescue.beat().id, 'order');
+  run(CAFE.orderPatienceSec + 60);
+  assert.equal(cafe.customers.length, 1, 'the first guest waits as long as the lesson takes');
+  rescue.next();
+  assert.equal(rescue.beat().id, 'coffee');
+  assert.equal(game.startProduction('coffee').ok, true);
+  game.emit('change', { type: 'x' });
+  assert.equal(rescue.beat().id, 'brew');
+  run(4);                                                         // the lesson's coffee is ready in a few seconds
+  assert.ok(game.products.coffee > 0 || game.stats.soldTotal > 0);
+  game.emit('change', { type: 'x' });
+  if (rescue.beat().id === 'serve1') cafe.deliver(cafe.orderOf(guest).id);
+  game.emit('change', { type: 'x' });
+  assert.equal(rescue.beat().id, 'paid');
+  assert.equal(rescue.guestGate(), null, 'after the first sale the café runs normally');
+  rescue.next();
+  assert.equal(rescue.beat().id, 'oven');
+  assert.equal(rescue.next(), false);
+  game.startProduction('bread'); game.emit('change', { type: 'x' });
+  assert.equal(rescue.beat().id, 'showcase');
+  rescue.next(); rescue.next();                                   // showcase, counter
+  assert.equal(rescue.beat().id, 'pamuk');
+  rescue.next();
   assert.equal(rescue.beat().id, 'square');
   rescue.readLetter();
-  assert.equal(rescue.beat().id, 'serve');
   game.stats.served = 5; game.products.bread = 1; game.emit('change', { type: 'x' });
-  assert.equal(rescue.beat().id, 'bread');
-  rescue.giveBread();
-  assert.equal(rescue.beat().id, 'pay');
-  player.gold = 200; rescue.pay();
+  rescue.giveBread(); player.gold = 200; rescue.pay();
   assert.equal(rescue.beat().id, 'opened');
   rescue.next(); rescue.next();
   assert.equal(rescue.touring, false);
-  assert.equal(TOUR.length, TOUR_DONE);
-  const b = make(); b.rescue.skipTour(); assert.equal(b.rescue.touring, false);
+  assert.equal(rescue.tour, TOUR_DONE);
+  const b = make(); b.rescue.skipTour(); assert.equal(b.rescue.touring, false); assert.equal(b.rescue.guestGate(), null);
   const c = make(); c.town.opened.add('market'); c.rescue.importState({ read: true, gave: true, shown: true }); assert.equal(c.rescue.touring, false);
 });

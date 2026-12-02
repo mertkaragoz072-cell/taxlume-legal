@@ -437,8 +437,9 @@ export function GuideCard() {
   React.useEffect(() => {
     if (!beat) { world.scenes.interior.guideFocus = null; world.scenes.town.guideFocus = null; return; }
     if (guideWalked !== index) { guideWalked = index; act.go(beat.scene); }   // walks there once per beat: the player may look around without being pulled back
-    world.scenes.interior.guideFocus = beat.scene === "interior" ? beat.focus ?? null : null;
-    world.scenes.town.guideFocus = beat.scene === "town" ? beat.focus ?? null : null;
+    const focus = typeof beat.focus === "function" ? beat.focus(world.game) : beat.focus ?? null;   // e.g. the table the first guest sat at
+    world.scenes.interior.guideFocus = beat.scene === "interior" ? focus : null;
+    world.scenes.town.guideFocus = beat.scene === "town" ? focus : null;
     enter.setValue(0);
     Animated.timing(enter, { toValue: 1, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     setEscaped(false);

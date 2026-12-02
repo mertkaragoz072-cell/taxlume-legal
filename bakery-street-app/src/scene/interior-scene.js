@@ -317,7 +317,8 @@ export class InteriorScene {
     if (id === 'pamuk') { const d = this.warpAt(PAMUK.y); x = PAMUK.x + this.shift('floor'); y = PAMUK.y - 95 + d; rx = 95; ry = 120; top = PAMUK.y - 225 + d; }   // Pamuk stands on the warped floor
     else {
       const a = AREAS.find((q) => q.id === id); if (!a) return;
-      const r = this.rects[a.id] ?? a; x = r.x + r.w / 2; y = r.y + r.h / 2; rx = r.w / 2 + 14; ry = r.h / 2 + 14; top = r.y - 24;
+      const r = this.rects[a.id] ?? a, up = a.id.startsWith('table') ? 150 : 0, d = a.id.startsWith('table') ? this.warpAt(depthOf(a)) : 0;   // a table: the guest sitting at it and their order bubble too
+      x = r.x + r.w / 2; y = r.y + d + (r.h - up) / 2; rx = r.w / 2 + 14; ry = (r.h + up) / 2 + 14; top = r.y + d - up - 24;
     }
     drawGuideMark(ctx, x, y, rx, ry, Math.max(top, 330), this.t);   // the arrow never hides under the top bar
   }

@@ -29,14 +29,29 @@ const SERVED = () => TOWN_UNLOCKS.market?.served ?? 5;
 export const TOUR = [
   { id: 'welcome', scene: 'interior', title: 'Fırının yeni sahibi',
     say: 'Hoş geldin evlat. Ben Fındık, meydanın öbür ucundaki dükkânın sahibiyim. Bu fırın kırk yıl bu kasabaya ekmek verdi, sonra bir kış kapandı. Bu sabah bacasından yeniden duman çıktığını görünce dayanamadım, geldim. Gel, sana her şeyi göstereyim.' },
-  { id: 'oven', scene: 'interior', focus: 'oven', title: 'Yüz yıllık taş fırın',
-    say: 'Her şey burada başlar. Bu taş fırını kasabanın ilk fırıncısı kendi elleriyle örmüş. Rahmetli kocam derdi ki: bir kasabayı ayakta tutan, sabah ilk yanan ışıktır.',
-    tip: 'Fırına dokun ve ilk ekmeğini pişir.', waitFor: (g) => g.stats.producedTotal > 0 || Object.keys(g.jobs).length > 0 },
-  { id: 'showcase', scene: 'interior', focus: 'showcase', title: 'Vitrin',
-    say: 'Pişen her şey bu vitrine dizilir. Garson kedin buradan alır, müşterine götürür. Vitrin dolu oldukça kimse aç dönmez.' },
   { id: 'guest', scene: 'interior', focus: 'table1', title: 'İlk müşterin',
-    say: 'Bak, kapıdan ilk müşterin giriyor. Ne istediği başının üstündeki balonda yazar. Vitrinde varsa garson götürür; acelen varsa müşteriye dokunup kendin de servis edebilirsin.',
-    tip: 'İlk satışını yap.', waitFor: (g) => g.stats.soldTotal > 0 },
+    say: 'Bak, kapı açıldı! Muhtar Rıfat her sabah buraya uğrardı; fırının yeniden açıldığını duyunca ilk o gelmiş. Bir masaya oturmasını bekle.',
+    tip: 'Müşterinin masaya oturmasını bekle.', waitFor: (g) => !!g.cafe?.customers.some((c) => c.orderId) || g.stats.soldTotal > 0 },
+  { id: 'order', scene: 'interior', focus: (g) => { const c = g.cafe?.customers.find((x) => x.orderId); return c ? `table${c.table + 1}` : 'table1'; }, title: 'Sipariş balonu',
+    say: 'Müşterinin ne istediği başının üstündeki balonda yazar. Muhtar sabah kahvesi istiyor. Balonun altındaki çubuk sabrını gösterir: çok bekletirsen kalkıp gider. Ama bugün acele yok, ben onu oyalarım.' },
+  { id: 'coffee', scene: 'interior', focus: 'coffee', title: 'Kahve makinesi',
+    say: 'Kahveler bu makineden çıkar. Makineye dokun, açılan listeden kahveyi seç. Malzemeler depodan kendiliğinden gelir.',
+    tip: 'Kahve makinesine dokun ve bir kahve yap.', waitFor: (g) => (g.jobs.coffee ?? []).length > 0 || (g.queue?.coffee ?? []).length > 0 || g.products.coffee > 0 || g.stats.soldTotal > 0 },
+  { id: 'brew', scene: 'interior', focus: 'coffee', title: 'Makine çalışıyor',
+    say: 'Makinenin üstündeki çubuk dolunca kahve hazır olur. Bu sürede başka bir şey de hazırlayabilirsin; her makine kendi işini yapar.',
+    tip: 'Kahvenin hazır olmasını bekle.', waitFor: (g) => g.products.coffee > 0 || g.stats.soldTotal > 0 },
+  { id: 'serve1', scene: 'interior', focus: (g) => { const c = g.cafe?.customers.find((x) => x.orderId); return c ? `table${c.table + 1}` : 'table1'; }, title: 'Servis',
+    say: 'Kahve vitrine geldi! Garson kedin onu alıp müşteriye götürür. Acelen varsa müşterinin kendisine dokun, siparişi sen ver.',
+    tip: 'Siparişi müşteriye ulaştır.', waitFor: (g) => g.stats.soldTotal > 0 },
+  { id: 'paid', scene: 'interior', title: 'İlk kazancın',
+    say: 'Muhtar memnun ayrıldı, bahşiş bile bıraktı! Kazandığın altınlar üstteki sayaca eklenir; yanındaki yıldız tecrübeni gösterir. Ne kadar çok servis edersen kafen o kadar büyür.' },
+  { id: 'oven', scene: 'interior', focus: 'oven', title: 'Yüz yıllık taş fırın',
+    say: 'Şimdi kafenin kalbine gel. Bu taş fırını kasabanın ilk fırıncısı kendi elleriyle örmüş. Ekmek, kruvasan, pasta, hepsi burada pişer. Rahmetli kocam derdi ki: bir kasabayı ayakta tutan, sabah ilk yanan ışıktır.',
+    tip: 'Fırına dokun ve bir ekmek pişir.', waitFor: (g) => (g.stats.produced?.bread ?? 0) > 0 || (g.jobs.oven ?? []).length > 0 || (g.queue?.oven ?? []).length > 0 },
+  { id: 'showcase', scene: 'interior', focus: 'showcase', title: 'Vitrin',
+    say: 'Pişen her şey bu vitrine dizilir, garson müşterilere buradan götürür. Vitrini dolu tut: müşteri geldiğinde hazır bulursa hiç beklemez. Makine meşgulken yeni siparişler sıraya da eklenir.' },
+  { id: 'counter', scene: 'interior', focus: 'counter', title: 'Üretim tezgâhı',
+    say: 'Şu tezgâhta siparişi kendi ellerinle de hazırlayabilirsin: malzemeleri kaseye koyar, karıştırır, servis edersin. Makineden hızlıdır ve müşteriler el emeğine bayılır. Acele etme, istediğin zaman dene.' },
   { id: 'pamuk', scene: 'interior', focus: 'pamuk', top: true, title: 'Pamuk',
     say: 'Kapının yanındaki şu beyaz yumağı gördün mü? O Pamuk, fırının eski kedisi. Fırın kapanınca bile buradan ayrılmadı. Acıkınca ona süt ver; mutlu bir kedi, kafeye mutlu müşteri getirir.' },
   { id: 'square', scene: 'town', focus: 'market', title: 'Kapalı dükkân',
@@ -57,6 +72,7 @@ export const TOUR = [
     say: 'Şu panoya her sabah Kasaba Gazetesi asılır; kasabada ne olup bittiğini oradan öğrenirsin. Meydanın her köşesi bir el bekliyor: çeşme, bahçe, lambalar… Kasaba seninle birlikte büyüyecek. Ben hep dükkânımdayım.' },
 ];
 export const TOUR_DONE = TOUR.length;
+const TOUR_GUEST = TOUR.findIndex((b) => b.id === 'guest');
 const STUCK_FLOUR = 4;
 
 export class Rescue {
@@ -78,15 +94,30 @@ export class Rescue {
   advance() {
     let moved = false;
     while (this.touring && TOUR[this.tour].waitFor?.(this.game)) { this.tour += 1; moved = true; }
-    if (moved) this.game.emit('tour', { beat: this.beat() });
+    if (moved) { this.onBeat(); this.game.emit('tour', { beat: this.beat() }); }
     return moved;
+  }
+  /** How the café runs during the first minutes: 'hold' (nobody comes yet), 'tutorial' (only the first guest, who waits as long as it
+   *  takes), or null (normal service). Read by Cafe.tick. */
+  guestGate() {
+    if (!this.touring) return null;
+    if (this.tour < TOUR_GUEST) return 'hold';
+    return (this.game.stats.soldTotal ?? 0) > 0 ? null : 'tutorial';
+  }
+  /** Entering a beat: the machine started in the tutorial finishes in a few seconds (nobody waits for a 16 s coffee while reading). */
+  onBeat() {
+    const b = this.beat();
+    if (b?.id === 'brew') {
+      const now = this.game.clock();
+      for (const j of this.game.jobs.coffee ?? []) j.startedAt = Math.min(j.startedAt, now - Math.max(0, j.duration - 3) * 1000);
+    }
   }
   /** Devam: past a beat to read (a beat that waits is only skipped by doing it, or by `force` after the escape delay). */
   next(force = false) {
     const b = this.beat();
     if (!b) return false;
     if (b.waitFor && !b.waitFor(this.game) && !force) return false;
-    this.tour += 1; this.advance();
+    this.tour += 1; this.onBeat(); this.advance();
     this.game.emit('tour', { beat: this.beat() }); this.game.emit('change', { type: 'tour' });
     return true;
   }

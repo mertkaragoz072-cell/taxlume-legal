@@ -97,12 +97,15 @@ export class Cafe {
       this.holds[k] -= dt;
       if (this.holds[k] <= 0) { delete this.holds[k]; changed = true; this.game.emit('customer', { type: 'tableFree', table: +k }); }
     }
+    const gate = this.game.rescue?.guestGate?.() ?? null;            // Fındık Nine's first minutes: nobody comes, then only the first guest
+    if (gate === 'tutorial' && !this.customers.length) { this.tutorialGuest(); changed = true; }
     for (const c of [...this.customers]) {
+      if (gate) continue;                                             // the first guest waits as long as the lesson takes
       c.patience -= dt;
       if (c.patience <= 0) { this.leave(c, false); changed = true; }
     }
-    this.spawnIn -= dt;
-    if (this.spawnIn <= 0) {
+    if (!gate) this.spawnIn -= dt;
+    if (!gate && this.spawnIn <= 0) {
       this.spawnIn = this.nextInterval();
       if (this.queued().length < this.queueCap()) { this.arrive(); changed = true; }
     }
@@ -167,6 +170,16 @@ export class Cafe {
     return pool[Math.floor(this.rng() * pool.length)];
   }
 
+  /** The tutorial's first guest: Muhtar Rıfat, a plain guest who orders a coffee (taught on the coffee machine). */
+  tutorialGuest() {
+    const c = this.arrive();
+    delete c.vip; delete c.type; delete c.critic;
+    if (this.looks.includes('oldman')) c.look = 'oldman';
+    c.tutorial = true;
+    this.seatQueued();
+    return c;
+  }
+
   arrive() {
     const c = { id: this.nextId++, look: this.pickLook(), state: 'queued', table: null, orderId: null, patience: ms(this.cfg.queuePatienceSec) };
     if (this.rollVip()) c.vip = true;
@@ -202,6 +215,7 @@ export class Cafe {
   }
 
   makeOrder(c) {
+    if (c.tutorial && this.game.productsDef.coffee) { const o = { id: this.nextId++, product: 'coffee', price: this.game.productsDef.coffee.price, status: 'open', customerId: c.id }; this.orders.push(o); return o; }   // the lesson's coffee, nothing extra
     const ids = Object.keys(this.game.productsDef).filter((id) => this.game.isUnlocked(id));     // recipes the player has not bought are never ordered
     let pool = ids;
     if ((c.type === 'gourmet' || c.type === 'kid') && ids.length >= 2) {                       // gourmets order from the dearer half, kids from the cheaper half

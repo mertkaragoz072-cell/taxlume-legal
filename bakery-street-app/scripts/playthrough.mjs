@@ -29,7 +29,7 @@ export function playthrough({ days = 30, minutes = 30, seed: s0 = 1 } = {}) {
   const game = new Game({ gold: PLAYER.gold, gems: 0 }, {}, () => clock.now);
   const prog = new Progression(game), town = new Town(game), ex = new Exploration(game, { rng }), research = new Research(game);
   const shop = new Shop(game), quests = new Quests(game), daily = new DailyReward(game), till = new Till(game), goals = new DailyGoals(game);
-  const cafe = new Cafe(game, { rng }); const album = new Album(game, cafe.looks); const life = new Life(game, undefined, rng); const ach = new Achievements(game); const branch = new Branch(game); const meta = new Meta(game, rng); const rescue = new Rescue(game);
+  const cafe = new Cafe(game, { rng }); const album = new Album(game, cafe.looks); const life = new Life(game, undefined, rng); const ach = new Achievements(game); const branch = new Branch(game); const meta = new Meta(game, rng); const rescue = new Rescue(game); rescue.skipTour();   // the robot knows the game: no walk-through
   const log = [], seen = new Set();
   const mile = (key, text) => { if (!seen.has(key)) { seen.add(key); log.push({ day: curDay, min: Math.round(curMin), text }); } };
   let curDay = 0, curMin = 0;
