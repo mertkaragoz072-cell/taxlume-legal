@@ -25,7 +25,7 @@ async function open({ date = '2026-12-10T10:00:00', profile = {}, locale = 'en-U
   await page.addInitScript((p) => {
     if (!localStorage.getItem('snowcourier.profile')) localStorage.setItem('snowcourier.profile', JSON.stringify(p));
   }, { runs: 9, tutorial: true, totalCoins: 6000, best: 1000, streak: { last: '2026-12-10', count: 1 }, ...profile });
-  await page.goto(`${base}?q=0&adms=600`);
+  await page.goto(`${base}?q=1&adms=600`);
   await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
   const tap = async (sel) => {
     const box = await page.locator(sel).first().boundingBox();
@@ -111,7 +111,7 @@ async function open({ date = '2026-12-10T10:00:00', profile = {}, locale = 'en-U
   await page.screenshot({ path: `${out}/colour-help.png` });
 
   // Everything is still there after a reload.
-  await page.goto(`${base}?q=0`);
+  await page.goto(`${base}?q=1`);
   await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
   st = await page.evaluate(() => window.app.profile.settings);
   check('settings survive a reload', st.music === false && st.leftHand === true && st.colorAssist === true && st.reduceMotion === true && st.haptics === false, JSON.stringify(st));

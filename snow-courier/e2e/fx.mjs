@@ -41,6 +41,17 @@ for (const q of [0, 1, 2]) {
     const st = await page.evaluate(() => ({ calls: window.app.stats.drawCalls, tris: window.app.stats.triangles }));
     check(st.calls > 0 && st.calls < 150 && st.tris < 380000, `q${q} ${name}: ${st.calls} draw calls, ${st.tris} triangles`);
   }
+  // The picture card and the clip read the canvas right after a frame: that must give the finished picture, not black.
+  const px = await page.evaluate(() => {
+    const a = window.app; a.stage.render();
+    const c = document.createElement('canvas'); const src = a.stage.renderer.domElement;
+    c.width = 64; c.height = 64;
+    const g = c.getContext('2d'); g.drawImage(src, 0, 0, 64, 64);
+    const d = g.getImageData(0, 0, 64, 64).data; let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+    return sum / (64 * 64 * 3);
+  });
+  check(px > 20, `q${q}: the canvas can be read back after a frame (mean ${px.toFixed(0)})`);
   await page.close();
 }
 await browser.close();

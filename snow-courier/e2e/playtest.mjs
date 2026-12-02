@@ -4,6 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { launch } from './browser.mjs';
 
+// Runs at quality 1 (shadows + the light camera): the mechanics do not need the full bloom pipeline, which is slow in software GL.
 const base = process.argv[2] ?? 'http://localhost:5173/';
 const out = 'e2e/out/playtest';
 mkdirSync(out, { recursive: true });
@@ -24,7 +25,7 @@ page.on('console', (m) => {
 page.on('pageerror', (e) => errors.push(e.message));
 const cdp = await context.newCDPSession(page);
 
-await page.goto(`${base}?q=0&adms=700`);
+await page.goto(`${base}?q=1&adms=700`);
 await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
 const S = () => page.evaluate(() => {
   const a = window.app, g = a.game;
@@ -291,7 +292,7 @@ await tapSelector('#btnBoardClose');
 
 // 9. Long autopilot run: endless generation, speed ramp, coins, performance ------------------------------
 // A fresh page in autoplay mode: the built-in autopilot drives (same code the unit tests use).
-await page.goto(`${base}?q=0&autoplay=1`);
+await page.goto(`${base}?q=1&autoplay=1`);
 await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
 const speeds = [];
 for (let i = 0; i < 6; i++) {
@@ -313,7 +314,7 @@ await page.screenshot({ path: `${out}/07-run-late.png` });
 
 // 9b. The guided first run, with real swipes ------------------------------------------------------------------------
 await page.evaluate(() => localStorage.clear());
-await page.goto(`${base}?q=0`);
+await page.goto(`${base}?q=1`);
 await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
 await tapSelector('#btnPlay');
 await advance(0.5);
@@ -341,7 +342,7 @@ check('lesson 5 (deliver) finishes the tutorial and starts the real run', (await
 check('the guided run never hurt the rider, and hands over safely', (await S()).state === 'playing' && (await page.evaluate(() => window.app.game.obstacles.filter((o) => o.s < window.app.game.p.s + 40).length)) === 0);
 
 // 10. Garage: buy and wear an outfit with real taps -----------------------------------------------------------------
-await page.goto(`${base}?q=0`);
+await page.goto(`${base}?q=1`);
 await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
 // A returning player gets the daily-bonus calendar: day 1 pays 50 gold.
 check('the daily-bonus calendar greets a returning player', await page.locator('#streakModal.show').isVisible());
