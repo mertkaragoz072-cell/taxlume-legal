@@ -16,6 +16,9 @@ export type CameraMode = 'menu' | 'follow';
  */
 export class CameraRig {
   private x = 0;
+  /** Sideways lean of the shot towards a shop or customer at the kerb (m), eased in and out. */
+  private bias = 0;
+  biasTarget = 0;
   private y = 3.5;
   private lookY = 1.6;
   private roll = 0;
@@ -59,7 +62,8 @@ export class CameraRig {
     const dead = game.state === 'dead';
 
     // --- follow shot ------------------------------------------------------
-    const targetX = dead ? riderPos.x * 0.7 : p.x * 0.62;
+    this.bias = damp(this.bias, this.reduceMotion ? 0 : this.biasTarget, 2.6, dt);
+    const targetX = dead ? riderPos.x * 0.7 : p.x * 0.62 + this.bias;
     this.x = damp(this.x, targetX, 8, dt);
     this.duckDip = damp(this.duckDip, p.duckT > 0 ? 0.35 : 0, 10, dt);
     // A mountain-ramp flight reaches 9 m: above 3 m the camera climbs and looks up faster so the rider stays in frame.

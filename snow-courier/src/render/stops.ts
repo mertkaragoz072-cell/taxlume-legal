@@ -8,10 +8,11 @@ import { beamGeometry, beamMaterial, customerGeometry, deliveryStripGeometry, it
 const SHOP_COLOR = 0xffb12e;
 const CUSTOMER_COLOR = 0x35e08a;
 /** Pavement position of stalls and customers (m from the centre line). */
-const STALL_X = 9.2;
-const CUSTOMER_X = 8.7;
-/** The shopkeeper stands behind the counter, a little behind the stall's middle. */
-const VENDOR_X = 9.15;
+const STALL_X = 7.2;
+/** Where the customer stands, in the parking strip right beside the edge lane (exported: the confetti goes there). */
+export const CUSTOMER_X = 6.2;
+/** The shopkeeper waits in front of the counter, at the kerb, so the order is handed over right beside the lane. */
+const VENDOR_X = 5.6;
 /** The raised hand of a figure (scale 1.25): out to the side and up, from its feet. */
 const HAND = { x: 0.74, y: 2.0 };
 /** Where the order sits on the bike: in the crate behind the rider. */
@@ -88,6 +89,7 @@ export class StopsView {
   private fly(a: () => THREE.Vector3, b: () => THREE.Vector3, dur: number, arc: number, spin: number): void {
     const mesh = this.spare.pop() ?? new THREE.Mesh(this.parcel, mats.std);
     mesh.visible = true;
+    mesh.castShadow = false;
     this.group.add(mesh);
     this.flights.push({ mesh, t: 0, dur, arc, a, b, spin });
   }
@@ -103,7 +105,7 @@ export class StopsView {
       f.mesh.position.lerpVectors(a, b, Math.min(1, e));
       f.mesh.position.y += Math.sin(Math.PI * u) * f.arc;
       f.mesh.rotation.set(f.t * f.spin, f.t * f.spin * 0.6, f.t * f.spin * 0.4);
-      f.mesh.scale.setScalar(1 + 0.25 * Math.sin(Math.PI * u));
+      f.mesh.scale.setScalar(1.45 + 0.3 * Math.sin(Math.PI * u));
       if (u >= 1) {
         this.group.remove(f.mesh);
         this.spare.push(f.mesh);
@@ -162,7 +164,7 @@ export class StopsView {
       karm.add(holding);
       keeper.add(kbody, karm);
       keeper.scale.setScalar(1.25);
-      keeper.position.set(stop.side * VENDOR_X, 0.22, 0);
+      keeper.position.set(stop.side * VENDOR_X, 0, 0);
       root.add(keeper);
       obj.arm = karm;
       obj.figure = keeper;
@@ -257,7 +259,7 @@ export class StopsView {
           // The shopkeeper holds the order up; at the hand-over the arm swings out, then they cheer.
           const swing = sinceToss < 0.4 ? Math.sin(Math.min(1, sinceToss / 0.16) * Math.PI * 0.5) * (1 - Math.min(1, Math.max(0, sinceToss - 0.16) / 0.24)) : 0;
           o.arm.rotation.z = -0.2 + Math.sin(t * 5) * 0.12 - swing * 1.0 + (sinceToss < 90 && sinceToss > 0.4 ? Math.sin(t * 12) * 0.5 : 0);
-          o.figure.position.y = 0.22 + (sinceToss < 90 && sinceToss > 0.3 ? Math.abs(Math.sin(t * 6)) * 0.2 : Math.abs(Math.sin(t * 3)) * 0.03);
+          o.figure.position.y = sinceToss < 90 && sinceToss > 0.3 ? Math.abs(Math.sin(t * 6)) * 0.2 : Math.abs(Math.sin(t * 3)) * 0.03;
         } else if (o.thrown && !stop.done) {
           // Arms up, ready to catch.
           o.arm.rotation.z = -0.55 + Math.sin(t * 20) * 0.08;

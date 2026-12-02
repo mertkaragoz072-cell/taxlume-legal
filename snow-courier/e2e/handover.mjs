@@ -15,7 +15,9 @@ await page.goto(`${base}?q=0`);
 await page.waitForFunction(() => window.ready === true, null, { timeout: 90000 });
 const fails = [];
 const check = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) fails.push(what); };
+const only = process.env.ONLY;
 for (const [name, lane, side] of [['right', 2, 1], ['left', 0, -1]]) {
+  if (only && only !== name) continue;
   await page.evaluate(({ lane, side }) => {
     const a = window.app; a.startRun(); a.ui.hideHint();
     const g = a.game; g.freezeTrack = true; g.obstacles = []; g.pickups = []; g.droneDueS = 1e9; g.speed = 24;
@@ -38,7 +40,7 @@ for (const [name, lane, side] of [['right', 2, 1], ['left', 0, -1]]) {
   const taken = await page.evaluate(() => !!window.app.game.order);
   check(taken, `${name}: the order is taken when riding past the shop in the ${name} lane`);
   // the customer: carry the order past a customer on the far side, then on the near one
-  for (const cside of [side, -side]) {
+  for (const cside of process.env.NOCUSTOMERS ? [] : [side, -side]) {
     await page.evaluate(({ cside }) => {
       const a = window.app, g = a.game;
       g.stops = [{ id: 7100 + cside + 5, kind: 'customer', s: g.p.s + 70, lane: 1, side: cside, item: 0, done: false }];

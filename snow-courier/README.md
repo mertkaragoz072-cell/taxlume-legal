@@ -43,12 +43,15 @@ part of the simulation (the hitbox moves with the picture), so changing it means
 
 ## The game
 
-* **The goal — deliveries.** Colourful market stalls stand along the road (a light pillar and a glowing pad mark
-  the lane to ride through). Take the order from the stall, carry it for ~11 s of riding, and the customer waving
-  on the pavement takes it from you as you ride past — in any lane. A delivery pays a score bonus that grows
-  with every delivery (100 → 300); missing a shop just means waiting for the next one. The progress bar at the
-  top shows the current leg (to the next shop, or to the customer) and the chip under the score names the order
-  and the distance.
+* **The goal — deliveries.** A food stall stands at the kerb beside the **left or the right lane** (never the middle
+  one; the generator puts it in the lane next to it, `shopRow` in `core/track.ts`), with the shopkeeper waiting in
+  front of it and a glowing pad on the road. Ride past in that lane and the shopkeeper tosses the order into your
+  crate. Carry it for ~11 s of riding: the customer waits at the kerb, and as you draw level you throw the
+  parcel across to them (the throw is timed to land on the delivery, the rider leans towards them) — from any
+  lane. The stretch of kerb with a shop or a customer is kept clear of parked cars, and the shot leans a little
+  towards it so the hand-over stays in view. A delivery pays a score bonus that grows with every delivery
+  (100 → 300); missing a shop just means waiting for the next one. The progress bar at the top shows the current
+  leg (to the next shop, or to the customer) and the chip under the score names the order and the distance.
 * **Speed** eases from 17 m/s towards 40 m/s (`core/speed.ts`).
 * **Power-ups** float in the safe lane every ~15 s of riding: **magnet** (9 s, coins fly to you), **shield**
   (survives one crash, then 1.2 s of invulnerability) and **turbo** (5 s, +30 % speed, invulnerable, smashes
@@ -247,6 +250,7 @@ node e2e/features.mjs # settings, special orders, drone, daily challenge, upgrad
                       # zones and the mountain ramp, through the real UI (the clock is faked for the seasons)
 node e2e/clip.mjs     # records a highlight clip of a run in the browser, shares it, checks the replay is exact
 node e2e/zones.mjs, e2e/creatures.mjs, e2e/ui3.mjs   # screenshots of the new zones, creatures and screens
+node e2e/handover.mjs # the shopkeeper's hand-over and the throw to the customer, frame by frame, on both sides
 node e2e/riders.mjs   # close-ups of the three machines and their riders from the quarter, side and behind
 node e2e/fx.mjs       # the post-processing camera on every rung of the ladder: WebGL errors, budgets, side-by-side PNGs
 node e2e/scenes.mjs   # hand-built situations → PNGs in e2e/out/scenes for visual review

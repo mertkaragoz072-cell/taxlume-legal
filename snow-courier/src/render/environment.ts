@@ -19,8 +19,12 @@ const BEHIND = 2;
 interface ThemeSet {
   right: SideGeo[];
   left: SideGeo[];
+  /** The same streets without parked cars, for a stretch where a shop or a customer stands at the kerb. */
+  kerbRight: SideGeo[];
+  kerbLeft: SideGeo[];
   road: RoadParts[];
 }
+const KERB_VARIANTS = 2;
 
 /** The scenery changes every zone, in this order. */
 const ZONES: readonly Theme[] = ['village', 'downtown', 'lake', 'harbor'];
@@ -29,6 +33,10 @@ const ZONES: readonly Theme[] = ['village', 'downtown', 'lake', 'harbor'];
 export class Environment {
   readonly group = new THREE.Group();
   private chunks = new Map<number, THREE.Group>();
+  /** Which kerb of each chunk is kept clear (bit 1: left, bit 2: right). */
+  private masks = new Map<number, number>();
+  /** Tells which kerbs of chunk k must be clear of parked cars (see StopsView), as a bit mask. */
+  kerbAt?: (k: number) => number;
   private sets = {} as Record<Theme, ThemeSet>;
   private tunnel = {} as Record<TunnelPiece, SideGeo[]>;
   private tunnelRoad: RoadParts[] = [];
@@ -80,7 +88,7 @@ export class Environment {
   async prepare(onProgress: (t: number) => void): Promise<void> {
     this.planes = buildGroundPlanes();
     const themes: Theme[] = [...ZONES];
-    const total = themes.length * (SIDE_VARIANTS * 2 + ROAD_VARIANTS) + 5;
+    const total = themes.length * (SIDE_VARIANTS * 2 + ROAD_VARIANTS + KERB_VARIANTS * 2) + 5;
     let done = 0;
     const tick = async (): Promise<void> => {
       done++;
@@ -88,11 +96,20 @@ export class Environment {
       await new Promise<void>((r) => setTimeout(r, 0));
     };
     for (const theme of themes) {
-      const set: ThemeSet = { right: [], left: [], road: [] };
+      const set: ThemeSet = { right: [], left: [], kerbRight: [], kerbLeft: [], road: [] };
       for (let i = 0; i < SIDE_VARIANTS; i++) {
         set.right.push(buildSide(theme, i + 1, true));
         await tick();
         set.left.push(buildSide(theme, i + 101, false));
+        await tick();
+      }
+      for (let i = 0; i < KERB_VARIANTS; i++) {
+        // only the streets with parked cars need a clear version; the lake and the harbour have none
+        if (theme === 'village' || theme === 'downtown') {
+          set.kerbRight.push(buildSide(theme, i + 1, true, true));
+          set.kerbLeft.push(buildSide(theme, i + 101, false, true));
+        }
+        await tick();
         await tick();
       }
       for (let i = 0; i < ROAD_VARIANTS; i++) {
@@ -122,9 +139,16 @@ export class Environment {
     const k0 = Math.floor(playerS / L);
     for (let k = k0 - BEHIND; k <= k0 + AHEAD; k++) {
       let c = this.chunks.get(k);
+      const want = this.kerbAt?.(k) ?? 0;
+      // a shop or a customer appeared in this stretch: swap in the street without its parked cars
+      if (c && this.masks.get(k) !== want) {
+        this.group.remove(c);
+        c = undefined;
+      }
       if (!c) {
-        c = this.makeChunk(k);
+        c = this.makeChunk(k, want);
         this.chunks.set(k, c);
+        this.masks.set(k, want);
         this.group.add(c);
       }
       c.position.z = -(k * L - playerS);
@@ -133,12 +157,13 @@ export class Environment {
       if (k < k0 - BEHIND || k > k0 + AHEAD) {
         this.group.remove(c);
         this.chunks.delete(k);
+        this.masks.delete(k);
         // Geometry is shared between chunks: only the (cheap) mesh objects are dropped.
       }
     }
   }
 
-  private makeChunk(k: number): THREE.Group {
+  private makeChunk(k: number, mask = 0): THREE.Group {
     const theme = this.themeAt(k);
     const set = this.sets[theme];
     const rng = new Rng(Math.imul(k, 2654435761) >>> 0);
@@ -188,8 +213,11 @@ export class Environment {
       if (mirror) g.scale.x = -1;
       chunk.add(g);
     };
-    addSide(rng.pick(set.right), false);
-    addSide(rng.pick(set.left), true);
+    const right = rng.pick(set.right);
+    const left = rng.pick(set.left);
+    // (the picks above are always made, so the rest of the chunk is the same with or without clear kerbs)
+    addSide(mask & 2 && set.kerbRight.length ? set.kerbRight[Math.abs(k) % set.kerbRight.length] : right, false);
+    addSide(mask & 1 && set.kerbLeft.length ? set.kerbLeft[Math.abs(k) % set.kerbLeft.length] : left, true);
     return chunk;
   }
 

@@ -335,6 +335,8 @@ await swipe(0, 110);
 await advance(3);
 check('lesson 3 (duck) completes and the shop lesson follows', (await page.evaluate(() => window.app.tutorial?.step)) === 'shop', await tutText());
 await page.screenshot({ path: `${out}/09-tutorial-shop.png` });
+// the shop stands at the kerb: its pad is in the right-hand lane, so move over to it
+await swipe(110, 0);
 await advance(7);
 check('lesson 4 (shop) takes the order', (await page.evaluate(() => window.app.tutorial?.step)) === 'deliver' && (await page.evaluate(() => !!window.app.game.order)), await tutText());
 for (let i = 0; i < 45 && (await page.evaluate(() => window.app.tutorial)) !== null; i++) await advance(1);

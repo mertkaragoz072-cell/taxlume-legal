@@ -20,8 +20,11 @@ export interface SideGeo {
 
 const L = LAYOUT.chunk;
 
-/** One side of the street for one 40 m chunk. Built on the +x side; the left side is mirrored at runtime. */
-export function buildSide(theme: Theme, seed: number, shadows: boolean): SideGeo {
+/**
+ * One side of the street for one 40 m chunk. Built on the +x side; the left side is mirrored at runtime.
+ * `kerb`: nothing parked in the parking strip, because a shop or a customer stands there (see StopsView).
+ */
+export function buildSide(theme: Theme, seed: number, shadows: boolean, kerb = false): SideGeo {
   if (theme === 'lake') return buildLakeSide(seed);
   if (theme === 'harbor') return buildHarborSide(seed);
   const rng = new Rng(seed * 7919 + (theme === 'village' ? 11 : 97));
@@ -90,7 +93,9 @@ export function buildSide(theme: Theme, seed: number, shadows: boolean): SideGeo
   // --- Parked, snowed-in cars in the parking strip -----------------------
   const slots = Math.floor(L / 6.4);
   for (let i = 0; i < slots; i++) {
-    if (!rng.chance(theme === 'downtown' ? 0.34 : 0.2)) continue;
+    // the draws are made either way, so a kerb variant is the same street minus its parked cars
+    const want = rng.chance(theme === 'downtown' ? 0.34 : 0.2);
+    if (!want || kerb) continue;
     const zz = -(i + 0.5) * 6.4 - rng.range(-0.4, 0.4);
     const kind = rng.chance(0.6) ? 'sedan' : 'suv';
     stampCar(b, g, kind, rng.pick(PAL.carBodies), 6.15, zz, rng.range(-0.04, 0.04), 1);

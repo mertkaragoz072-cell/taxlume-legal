@@ -26,7 +26,7 @@ import { PlayerView } from './render/player';
 import type { FxMode } from './render/postfx';
 import { Stage } from './render/stage';
 import { CoinView, prewarmTraffic, TrafficView } from './render/traffic';
-import { StopsView } from './render/stops';
+import { CUSTOMER_X, StopsView } from './render/stops';
 import { Atmosphere } from './render/atmosphere';
 import { Tutorial, type TutorialStep } from './tutorial';
 import { Ui, type GameOverData, type HudState, type MissionsView, type UiHandlers } from './ui/ui';
@@ -492,6 +492,14 @@ export class App {
     prewarmTraffic();
     this.stops.prewarm();
     this.stops.onReach = (side) => this.player.reach(side);
+    // A shop or a customer stands in the parking strip next to the edge lane: keep that stretch of kerb clear of parked cars.
+    this.env.kerbAt = (k) => {
+      let mask = 0;
+      const lo = k * CFG.track.chunkLength - 5;
+      const hi = (k + 1) * CFG.track.chunkLength + 5;
+      for (const s of this.game.stops) if (s.s >= lo && s.s < hi) mask |= s.side < 0 ? 1 : 2;
+      return mask;
+    };
     this.powerups.prewarm();
     this.ui.setLoading(1);
     this.resize();
@@ -1125,6 +1133,7 @@ export class App {
     this.hazards.sync(g, this.time);
     this.player.update(g, this.phase === 'paused' ? 0 : dt, this.time, this.fx);
     this.updateTrail(g);
+    this.cam.biasTarget = this.kerbLean(g);
     this.cam.update(g, this.phase === 'paused' ? 0 : dt, this.stage.baseFov, this.player.anchor.position);
     this.atmosphere.update(g.p.s);
     this.stage.followSun(g.p.x * 0.5, -6);
@@ -1168,6 +1177,17 @@ export class App {
       this.stage.render();
     }
     this.measure(dt);
+  }
+
+  /** The shot leans towards the kerb when the shop (empty-handed) or the customer (carrying) is close, so the hand-over is in view. */
+  private kerbLean(g: Game): number {
+    for (const s of g.stops) {
+      if (s.done) continue;
+      if (s.kind === 'shop' ? g.order : !g.order) continue;
+      const dz = s.s - g.p.s;
+      if (dz > -6 && dz < 26) return s.side * 1.5;
+    }
+    return 0;
   }
 
   /** The marks in the snow: what the road is made of decides how they look, the scene's light how bright. */
@@ -1244,7 +1264,7 @@ export class App {
           this.audio.deliver();
           this.ui.toast(e.kind === 'hot' && e.late ? 'popCold' : 'delivered', [`+${e.reward}`, e.tip > 0 ? `+${e.tip} ${t(this.ui.lang, 'tip')}` : '', e.extra > 0 ? `+${e.extra} ${t(this.ui.lang, 'careful')}` : ''].filter(Boolean).join('  ·  '));
           haptic('success');
-          this.confetti(e.stop.side * 8.9, 2.2, -(e.stop.s - g.p.s));
+          this.confetti(e.stop.side * CUSTOMER_X, 2.2, -(e.stop.s - g.p.s));
           break;
         case 'missed':
           this.ui.toast('missed');
