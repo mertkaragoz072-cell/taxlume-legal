@@ -4,6 +4,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Platform, StyleSheet, View } from 'react-native';
+import mobileAds, { AdEventType, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { GAME_HTML } from './gameHtml';
 
@@ -11,8 +12,51 @@ import { GAME_HTML } from './gameHtml';
 const STORAGE_PREFIX = 'snowcourier.native.';
 const KEYS = ['profile'];
 
+/**
+ * Rewarded ad unit. The default is Google's TEST unit, so a build can never serve (or be flagged for
+ * clicking) live ads by accident. Set EXPO_PUBLIC_ADMOB_REWARDED_ID to the real unit for store builds.
+ */
+const REWARDED_UNIT = process.env.EXPO_PUBLIC_ADMOB_REWARDED_ID ?? TestIds.REWARDED;
+
+type AdResult = 'rewarded' | 'dismissed' | 'failed';
+
+/** Loads and shows one rewarded video. Resolves 'rewarded' only if the player earned the reward. */
+function showRewarded(): Promise<AdResult> {
+  return new Promise((resolve) => {
+    const ad = RewardedAd.createForAdRequest(REWARDED_UNIT, { requestNonPersonalizedAdsOnly: true });
+    let earned = false;
+    let settled = false;
+    let loaded = false;
+    const unsubs: (() => void)[] = [];
+    const done = (r: AdResult): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(loadTimer);
+      unsubs.forEach((u) => u());
+      resolve(r);
+    };
+    // Give up if no ad could be loaded in a reasonable time.
+    const loadTimer = setTimeout(() => {
+      if (!loaded) done('failed');
+    }, 20000);
+    unsubs.push(
+      ad.addAdEventListener(RewardedAdEventType.LOADED, () => {
+        loaded = true;
+        ad.show().catch(() => done('failed'));
+      }),
+      ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
+        earned = true;
+      }),
+      ad.addAdEventListener(AdEventType.CLOSED, () => done(earned ? 'rewarded' : 'dismissed')),
+      ad.addAdEventListener(AdEventType.ERROR, () => done('failed')),
+    );
+    ad.load();
+  });
+}
+
 type GameMessage =
   | { type: 'haptic'; kind: 'light' | 'medium' | 'heavy' | 'success' | 'error' }
+  | { type: 'ad'; placement: string; id: number }
   | { type: 'save'; key: string; value: unknown }
   | { type: 'pause' | 'resume' | 'runStart' | 'crash' };
 
@@ -45,6 +89,14 @@ export default function App() {
   useKeepAwake(); // a run is a continuous session: do not let the screen dim mid-game
   const web = useRef<WebView>(null);
   const [saved, setSaved] = useState<string | null>(null);
+
+  // Start the ad SDK once; the game asks for ads through the `ad` message below.
+  useEffect(() => {
+    mobileAds()
+      .initialize()
+      .then(() => web.current?.injectJavaScript(toPage({ type: 'adReady', ready: true })))
+      .catch(() => web.current?.injectJavaScript(toPage({ type: 'adReady', ready: false })));
+  }, []);
 
   // Load the persisted state BEFORE the page starts, so the first frame already knows the best score.
   useEffect(() => {
@@ -87,6 +139,10 @@ export default function App() {
       return;
     }
     if (msg.type === 'haptic') playHaptic(msg.kind);
+    else if (msg.type === 'ad') {
+      const id = msg.id;
+      void showRewarded().then((result) => web.current?.injectJavaScript(toPage({ type: 'adResult', id, result })));
+    }
     else if (msg.type === 'save' && KEYS.includes(msg.key)) {
       void AsyncStorage.setItem(STORAGE_PREFIX + msg.key, JSON.stringify(msg.value));
     }

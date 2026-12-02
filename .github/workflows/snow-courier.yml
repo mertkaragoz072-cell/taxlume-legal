@@ -59,13 +59,14 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - name: Playtest the production build (taps, swipes, crash, pause, 90 s autopilot)
+      # One step so the preview server started here is still up for every check.
+      - name: Playtest, audio and offline checks on the production build
         run: |
           npx vite preview --port 4173 &
           sleep 4
           node e2e/playtest.mjs http://localhost:4173/
-      - name: Offline check (no network requests)
-        run: node e2e/offline.mjs
+          node e2e/audio.mjs "http://localhost:4173/?q=3"
+          node e2e/offline.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

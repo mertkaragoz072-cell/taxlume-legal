@@ -53,7 +53,26 @@ pressed up to 0.16 s before landing is buffered.
 * **Close calls**: squeezing past a car within ~0.5 m, or skimming over the top of one, pays a bonus.
 * **Ramp tricks**: after a ramp launch a sideways swipe is a barrel roll instead of a lane change; each landed
   roll pays points (up to four per flight).
-* **Garage**: gold from your runs buys rider outfits (5 colourways). The gold wallet and outfits persist.
+* **Garage**: gold from your runs buys eight outfits: scooter colourways, a reindeer, a crowned gold scooter,
+  an off-road bike and two snowmobiles, with four hats. The gold wallet and outfits persist.
+* **A journey with weather** (`core/world.ts`): by distance the day turns to dusk, night (moon, stars, windows
+  that light up), dawn, with an **icy stretch** (steering is half as quick, the road turns glossy blue, rows are
+  spaced wider) and a **blizzard** (heavy wind-blown snow, fog closes in). Both are announced on screen.
+* **Moving obstacles**: kids on sleds slide across the road (jump them) and big snowballs roll down at you
+  (dodge them). They always meet the rider at their nominal spot, so the "one reachable free lane" guarantee
+  of the track generator still holds.
+* **Delivery tips**: beating the time budget of an order pays up to +50 % (bar under the order chip). Being late
+  only loses the tip.
+* **Daily missions and achievements** (`missions.ts`): three missions per day (same for everyone, one of each
+  kind), sixteen lifetime achievements, gold paid when the run ends and listed on the game-over card.
+* **Second chance and double gold**: after a crash you may watch a rewarded ad to ride on (once per run); after
+  a run you may watch one to double its gold. See *Ads* below.
+* **Best runs**: a local top-ten board.
+* **Guided first run**: the very first run is a harmless tutorial (lane, jump, duck, take an order, deliver);
+  missed lessons are offered again and it can be skipped.
+* **Music** (`audio/audio.ts`): three public-domain carols by place — Jingle Bells in the village, We Wish You a
+  Merry Christmas downtown, Silent Night at night — with tempo following the speed, a busier arrangement on
+  combos, a wind bed that swells in a blizzard, and ducking on a crash.
 * **Obstacles**: sedans, SUVs, vans, trucks (solid, dodge them) · road barriers and snowmen (jump) ·
   Christmas arches (duck) · pedestrians on crosswalks · **ramps** that launch you over the cars behind them.
 * **Gold coins** trace jump arcs, ramp flights and lane changes, so following the coins is usually the safe line.
@@ -78,6 +97,7 @@ src/
     models/      rider, vehicles, props, buildings, street — all procedural
     environment.ts  endless street: ring of pre-built 40 m chunks, village ⇄ downtown zones
     traffic.ts      pooled obstacle meshes + all coins in one InstancedMesh
+    atmosphere.ts   sky, fog, sun, stars and snow strength from the distance (day/night/blizzard)
     stops.ts        stalls, pick-up pads, light pillars and customers of the delivery loop
     powerups.ts     floating power-up pickups (the shield bubble / turbo flame / magnet arc live in player.ts)
     particles.ts    CPU particle pool (1 draw call) + GPU snowfall
@@ -85,7 +105,8 @@ src/
   ui/        DOM HUD, menu, pause, game-over (no framework)
   audio/     Web Audio synth: engine, effects, "Jingle Bells" bell loop
   input/     swipe + keyboard
-  platform/  native bridge (haptics, saved state) and safe localStorage
+  platform/  native bridge (haptics, saved state), rewarded ads, safe localStorage
+  missions.ts, tutorial.ts, leaderboard.ts, skins.ts   meta game: missions/achievements, guided run, best runs, outfits
   app.ts     wires everything, owns the frame loop, adaptive quality
 app/         Expo (React Native) shell that hosts dist/index.html in a WebView
 tests/       vitest: rules, autopilot sweep, geometry budgets
@@ -120,13 +141,16 @@ Key decisions:
 ## Testing
 
 ```bash
-npm test         # 55 unit tests: control feel, collisions, ramps, the order loop (pick-up, carry, deliver,
-                 # rewards), power-ups, combo, near misses, tricks, determinism, geometry budgets, regressions found in review, and an autopilot
+npm test         # 91 unit tests: control feel, collisions, ramps, the order loop (pick-up, carry, deliver,
+                 # rewards, tips), power-ups, combo, near misses, tricks, the day/night/ice cycle, moving
+                 # obstacles, missions and the tutorial, determinism, geometry budgets, regressions found in review, and an autopilot
                  # that must survive 24 seeds × 180 s (and 30 fps) of generated track and deliver orders
 npm run e2e      # real touch events through CDP: tap PLAY, swipe lanes/jump/duck, jump a barrier, duck an
-                 # arch, ramp over a car, take and deliver an order, pick up a shield, ramp trick, buy an outfit, crash, game-over, retry, pause/resume, 90 s autopilot,
+                 # arch, ramp over a car, take and deliver an order, pick up a shield, ramp trick, buy an outfit, the guided first run, crash,
+                 # second chance via a test ad, double gold, leaderboard, game-over, retry, pause/resume, 90 s autopilot,
                  # console-error and performance-budget assertions
 node e2e/scenes.mjs   # hand-built situations → PNGs in e2e/out/scenes for visual review
+node e2e/audio.mjs    # runs every sound effect and all three carols in a real audio context
 node e2e/offline.mjs  # loads dist/index.html from file:// and proves it makes no network requests
 ```
 
@@ -148,6 +172,19 @@ HTML, native haptics, keep-awake, auto-pause on background and Android back, and
 copy of record for the player profile (injected before the page starts). It is checked on CI by bundling for
 both platforms; see "Known limits" below.
 
+## Ads, privacy and the leaderboard
+
+* **Rewarded ads** go through `platform/ads.ts`. In the native app the shell shows a real rewarded video with
+  `react-native-google-mobile-ads`; in a browser (and in the shared demo page) a clearly labelled **test ad**
+  plays on screen instead (4 s, `?adms=` to change). The shell uses **Google's test ad units and sample app
+  ids** until you set `EXPO_PUBLIC_ADMOB_REWARDED_ID` and replace the app ids in `app/app.json`.
+* Before real ads go live you still need: your own AdMob app and ad unit, a consent flow (UMP / App Tracking
+  Transparency; the shell currently requests non-personalised ads only), and a privacy policy that mentions ads.
+  None of that is decided for you here.
+* The **leaderboard is local** (top ten on the device). The game also tells the shell about every finished run
+  (`leaderboard` message), which is the hook for Game Center / Play Games or your own server; that part is not
+  built because it needs a backend decision.
+
 ## Known limits (honest list)
 
 * The native shell has been type-checked and bundled for iOS and Android with Hermes, but **has not been run
@@ -155,8 +192,7 @@ both platforms; see "Known limits" below.
   budgets and the adaptive ladder are there to protect it, not proof of it.
 * Sound is synthesised and verified to run without errors, but nobody has listened to the mix yet.
 * Bundle id, icon and store texts are placeholders. The icon is a render of the game itself.
-* Not in this prototype (by design, but the code is shaped for them): power-ups, longer missions or timed
-  orders, bike skins, leaderboards, ads/IAP, more zones.
+* Not in this prototype: an online leaderboard, in-app purchases, a consent flow for ads, weekly events.
 
 ## Credits
 

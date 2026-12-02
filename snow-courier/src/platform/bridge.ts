@@ -3,7 +3,12 @@
  * Everything degrades gracefully in a plain browser.
  */
 export type HapticKind = 'light' | 'medium' | 'heavy' | 'success' | 'error';
-export type NativeCommand = { type: 'pause' } | { type: 'resume' } | { type: 'mute'; value: boolean };
+export type NativeCommand =
+  | { type: 'pause' }
+  | { type: 'resume' }
+  | { type: 'mute'; value: boolean }
+  | { type: 'adResult'; id: number; result: 'rewarded' | 'dismissed' | 'failed' }
+  | { type: 'adReady'; ready: boolean };
 
 interface RNWebView {
   postMessage(msg: string): void;

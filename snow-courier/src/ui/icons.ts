@@ -52,6 +52,10 @@ const POWER_ICONS = {
 
 export const powerIcon = (kind: 'magnet' | 'shield' | 'turbo'): string => POWER_ICONS[kind];
 
+export const TROPHY_ICON = svg(
+  `<path d="M9 4h14v7a7 7 0 0 1-14 0z" fill="#ffc92e"/><path d="M9 7H4v2a5 5 0 0 0 5 5M23 7h5v2a5 5 0 0 1-5 5" fill="none" stroke="#e8960c" stroke-width="2.500" stroke-linecap="round"/><rect x="14" y="17" width="4" height="5" fill="#e8960c"/><rect x="9" y="22" width="14" height="5" rx="2" fill="#d58a0a"/>`,
+);
+
 export const COIN_ICON = svg(
   `<circle cx="16" cy="16" r="12" fill="#ffc92e" stroke="#d58a0a" stroke-width="3"/><path d="M16 8.500l2.200 5 5.300.4-4 3.500 1.200 5.200-4.700-2.800-4.700 2.800 1.200-5.200-4-3.500 5.300-.4z" fill="#ffe27a"/>`,
 );

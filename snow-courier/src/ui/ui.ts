@@ -1,5 +1,6 @@
 import { detectLang, t, type Lang, type StrKey } from '../i18n';
-import { COIN_ICON, itemIcon, powerIcon, SHOP_ICON } from './icons';
+import { COIN_ICON, itemIcon, powerIcon, SHOP_ICON, TROPHY_ICON } from './icons';
+import type { BoardEntry } from '../leaderboard';
 
 export interface UiHandlers {
   onPlay(): void;
@@ -16,6 +17,9 @@ export interface UiHandlers {
   /** The garage sheet opened or closed (the 3D rider moves up to stay visible). */
   onGarage(open: boolean): void;
   onSkipTutorial(): void;
+  /** Watch an ad to double this run's gold: resolves with the extra gold (0 if the ad was not completed). */
+  onDouble(): Promise<number>;
+  board(): BoardEntry[];
 }
 
 export interface MissionsView {
@@ -37,6 +41,10 @@ export interface GameOverData {
   score: number;
   best: number;
   record: boolean;
+  /** Place on the local board (0 = best), if it made the top ten. */
+  rank: number | null;
+  /** Offer "double the gold" (a rewarded ad)? */
+  canDouble: boolean;
   /** Missions completed and achievements unlocked by this run, and the gold they paid. */
   rewards: { lines: string[]; gold: number };
 }
@@ -94,6 +102,7 @@ export class Ui {
 <div id="menu" class="screen">
   <div class="menu-top">
     <button id="btnSound" class="btn round" aria-label="sound"><span class="ico ico-sound"></span></button>
+    <button id="btnBoard" class="btn round" aria-label="leaderboard"><span class="wico big">${TROPHY_ICON}</span></button>
     <button id="btnLang" class="btn round txt" aria-label="language">TR</button>
   </div>
   <div class="logo big"><span class="l1" data-t="title1"></span><span class="l2" data-t="title2"></span></div>
@@ -147,6 +156,34 @@ export class Ui {
   </div>
 </div>
 
+<div id="boardSheet" class="screen modal sheetwrap">
+  <div class="card sheet tall">
+    <div class="sheet-head"><h2 data-t="board"></h2></div>
+    <div id="boardList" class="mlist"></div>
+    <button id="btnBoardClose" class="btn ghost wide"><span data-t="close"></span></button>
+  </div>
+</div>
+
+<div id="revive" class="screen modal">
+  <div class="card revive">
+    <h2 data-t="reviveTitle"></h2>
+    <div id="reviveRing" class="ring"><b id="reviveCount">5</b></div>
+    <button id="btnRevive" class="btn primary wide ad"><span class="adplay">▶</span> <span data-t="reviveWatch"></span></button>
+    <button id="btnNoRevive" class="btn ghost wide"><span data-t="reviveNo"></span></button>
+  </div>
+</div>
+
+<div id="adOverlay" class="screen modal adscreen">
+  <div class="card adcard">
+    <div class="adtag" data-t="adLabel"></div>
+    <div class="adart"><span>🎁</span></div>
+    <div id="adCount" class="adcount">4</div>
+    <div class="adbar"><u id="adBar"></u></div>
+    <button id="btnAdClaim" class="btn primary wide" style="display:none"><span data-t="claim"></span></button>
+    <button id="btnAdClose" class="btn tiny">✕</button>
+  </div>
+</div>
+
 <div id="pause" class="screen modal">
   <div class="card">
     <h2 data-t="paused"></h2>
@@ -160,6 +197,7 @@ export class Ui {
   <div class="card over">
     <h2 data-t="gameOver"></h2>
     <div id="newBest" class="newbest"><span data-t="newBest"></span></div>
+    <div id="oRank" class="rankline"></div>
     <div id="oRewards" class="rewards"></div>
     <div class="stats">
       <div class="stat"><span data-t="distance"></span><b id="oDist">0</b></div>
@@ -168,6 +206,7 @@ export class Ui {
       <div class="stat total"><span data-t="score"></span><b id="oScore">0</b></div>
       <div class="stat sub"><span data-t="best"></span><b id="oBest">0</b></div>
     </div>
+    <button id="btnDouble" class="btn secondary wide ad"><span class="adplay">▶</span> <span data-t="double"></span> <b id="doubleAmt"></b></button>
     <button id="btnRetry" class="btn primary wide"><span data-t="retry"></span></button>
     <button id="btnHomeO" class="btn ghost wide"><span data-t="home"></span></button>
   </div>
@@ -189,6 +228,9 @@ export class Ui {
     tap('btnPlay', () => this.h.onPlay());
     tap('btnGarage', () => this.openGarage());
     tap('btnMissions', () => this.openMissions());
+    tap('btnBoard', () => this.openBoard());
+    tap('btnBoardClose', () => this.show('boardSheet', false));
+    tap('btnDouble', () => void this.doDouble());
     tap('btnSkipTut', () => this.h.onSkipTutorial());
     tap('btnMissionsClose', () => this.show('missionsSheet', false));
     tap('btnGarageClose', () => this.closeGarage());
@@ -262,6 +304,11 @@ export class Ui {
     this.el.oScore.textContent = fmt(d.score);
     this.el.oBest.textContent = fmt(d.best);
     this.el.newBest.classList.toggle('on', d.record);
+    this.el.btnDouble.style.display = d.canDouble && d.coins > 0 ? '' : 'none';
+    this.el.btnDouble.classList.remove('used');
+    this.el.doubleAmt.textContent = `+${fmt(d.coins)}`;
+    this.doubleCoins = d.coins;
+    this.el.oRank.textContent = d.rank === null ? '' : `${t(this.lang, 'rank')}: #${d.rank + 1}`;
     const rw = this.el.oRewards;
     rw.textContent = '';
     rw.classList.toggle('on', d.rewards.lines.length > 0);
@@ -359,6 +406,128 @@ export class Ui {
     host.appendChild(el);
     while (host.children.length > 3) host.firstElementChild?.remove();
     window.setTimeout(() => el.remove(), 1300);
+  }
+
+  private doubleCoins = 0;
+
+  private async doDouble(): Promise<void> {
+    const btn = this.el.btnDouble;
+    if (btn.classList.contains('used') || btn.classList.contains('busy')) return;
+    btn.classList.add('busy');
+    const extra = await this.h.onDouble();
+    btn.classList.remove('busy');
+    if (extra > 0) {
+      btn.classList.add('used');
+      this.el.doubleAmt.textContent = '✓';
+      this.el.oCoins.textContent = `${fmt(this.doubleCoins)} → ${fmt(this.doubleCoins * 2)}`;
+    }
+  }
+
+  /** The second-chance offer after a crash. Resolves true if the player accepts in time. */
+  reviveOffer(seconds: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const ring = this.el.reviveRing;
+      const count = this.el.reviveCount;
+      const start = performance.now();
+      let done = false;
+      const finish = (v: boolean): void => {
+        if (done) return;
+        done = true;
+        window.clearInterval(timer);
+        this.show('revive', false);
+        resolve(v);
+      };
+      const timer = window.setInterval(() => {
+        const left = seconds - (performance.now() - start) / 1000;
+        ring.style.setProperty('--f', `${Math.max(0, (left / seconds) * 100).toFixed(1)}%`);
+        count.textContent = String(Math.max(0, Math.ceil(left)));
+        if (left <= 0) finish(false);
+      }, 80);
+      this.el.btnRevive.onclick = (e) => {
+        e.stopPropagation();
+        finish(true);
+      };
+      this.el.btnNoRevive.onclick = (e) => {
+        e.stopPropagation();
+        finish(false);
+      };
+      for (const id of ['btnRevive', 'btnNoRevive']) this.el[id].onpointerdown = (e) => e.stopPropagation();
+      ring.style.setProperty('--f', '100%');
+      count.textContent = String(Math.ceil(seconds));
+      this.show('over', false);
+      this.show('revive', true);
+    });
+  }
+
+  /** A clearly labelled test ad for browsers and demos. Resolves true if it played to the end and was claimed. */
+  playTestAd(ms: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const overlay = this.el.adOverlay;
+      const start = performance.now();
+      let done = false;
+      const claim = this.el.btnAdClaim;
+      const close = this.el.btnAdClose;
+      claim.style.display = 'none';
+      close.style.display = 'none';
+      const finish = (v: boolean): void => {
+        if (done) return;
+        done = true;
+        window.clearInterval(timer);
+        window.clearTimeout(closeTimer);
+        overlay.classList.remove('show');
+        resolve(v);
+      };
+      const timer = window.setInterval(() => {
+        const el = performance.now() - start;
+        const left = Math.max(0, (ms - el) / 1000);
+        this.el.adBar.style.width = `${Math.min(100, (el / ms) * 100).toFixed(1)}%`;
+        this.el.adCount.textContent = left > 0 ? String(Math.ceil(left)) : '';
+        if (left <= 0) {
+          window.clearInterval(timer);
+          claim.style.display = '';
+          close.style.display = 'none';
+        }
+      }, 60);
+      const closeTimer = window.setTimeout(() => (close.style.display = ''), Math.min(1500, ms / 2));
+      claim.onclick = (e) => {
+        e.stopPropagation();
+        finish(true);
+      };
+      close.onclick = (e) => {
+        e.stopPropagation();
+        finish(false);
+      };
+      for (const b of [claim, close]) b.onpointerdown = (e) => e.stopPropagation();
+      this.el.adBar.style.width = '0%';
+      this.el.adCount.textContent = String(Math.ceil(ms / 1000));
+      overlay.classList.add('show');
+    });
+  }
+
+  private openBoard(): void {
+    const list = this.el.boardList;
+    list.textContent = '';
+    const rows = this.h.board();
+    if (rows.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'mrow';
+      empty.textContent = t(this.lang, 'noRuns');
+      list.appendChild(empty);
+    }
+    rows.forEach((r, i) => {
+      const row = document.createElement('div');
+      row.className = `brow${i === 0 ? ' first' : ''}`;
+      const rank = document.createElement('b');
+      rank.textContent = `#${i + 1}`;
+      const score = document.createElement('span');
+      score.className = 'bscore';
+      score.textContent = fmt(r.score);
+      const meta = document.createElement('em');
+      meta.textContent = `${fmt(r.distance)} ${t(this.lang, 'meters')} · ${r.deliveries} · ${r.day}`;
+      row.append(rank, score, meta);
+      list.appendChild(row);
+    });
+    this.show('boardSheet', true);
   }
 
   private openMissions(): void {

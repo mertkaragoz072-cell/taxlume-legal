@@ -24,7 +24,7 @@ page.on('console', (m) => {
 page.on('pageerror', (e) => errors.push(e.message));
 const cdp = await context.newCDPSession(page);
 
-await page.goto(`${base}?q=0`);
+await page.goto(`${base}?q=0&adms=700`);
 await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
 const S = () => page.evaluate(() => {
   const a = window.app, g = a.game;
@@ -216,7 +216,11 @@ await page.screenshot({ path: `${out}/04-crash.png` });
 
 // 6. Game over panel --------------------------------------------------------------------------------
 await advance(3);
-check('game-over panel appears', await page.locator('#over').isVisible());
+await page.waitForSelector('#revive', { state: 'visible', timeout: 5000 });
+check('after a crash the second-chance offer appears', await page.locator('#revive').isVisible());
+await tapSelector('#btnNoRevive');
+await page.waitForSelector('#over', { state: 'visible', timeout: 5000 });
+check('declining it shows the game-over panel', await page.locator('#over').isVisible());
 await page.waitForTimeout(450); // let the CSS pop-in finish
 await page.screenshot({ path: `${out}/05-gameover.png` });
 const best = await page.evaluate(() => JSON.parse(localStorage.getItem('snowcourier.profile') || '{}').best ?? 0);
@@ -241,6 +245,48 @@ await page.screenshot({ path: `${out}/06-pause.png` });
 await tapSelector('#btnResume');
 await advance(0.5);
 check('resume continues the run', (await S()).phase === 'playing' && (await S()).dist > d2);
+
+// 8b. Second chance for a (test) ad, double gold, leaderboard ---------------------------------------------------------
+await page.evaluate(() => { const a = window.app; a.startRun(); a.ui.hideHint(); const g = a.game; g.freezeTrack = true; g.obstacles = []; g.pickups = []; g.stops = []; g.p.s += 220; });
+await advance(0.5);
+pos = await sNow();
+await place([{ kind: 'sedan', lane: 1, x: 0, s: pos + 16 }]);
+await advance(3);
+await page.waitForSelector('#revive', { state: 'visible', timeout: 5000 });
+await tapSelector('#btnRevive');
+await page.waitForSelector('#adOverlay.show', { timeout: 5000 });
+check('accepting the offer plays the (test) ad', await page.locator('#adOverlay.show').count() === 1);
+await page.waitForSelector('#btnAdClaim', { state: 'visible', timeout: 6000 });
+const distBefore = await page.evaluate(() => window.app.game.distance);
+await tapSelector('#btnAdClaim');
+await advance(0.3);
+s = await S();
+const inv = await page.evaluate(() => window.app.game.invuln);
+check('watching the ad puts the rider back on the road, protected, without counting the slide', s.state === 'playing' && s.phase === 'playing' && inv > 1 && s.dist <= distBefore + 20, `dist ${distBefore.toFixed(0)} → ${s.dist}, invuln ${inv.toFixed(1)}`);
+await page.screenshot({ path: `${out}/06b-revived.png` });
+await advance(3);
+await page.evaluate(() => { window.app.game.coins = 40; });
+pos = await sNow();
+await place([{ kind: 'sedan', lane: (await S()).lane, x: (await S()).lane === 1 ? 0 : (await S()).lane === 0 ? -3 : 3, s: pos + 16 }]);
+await advance(3);
+await page.waitForSelector('#over', { state: 'visible', timeout: 5000 });
+check('only one second chance per run', !(await page.locator('#revive').isVisible()) && (await page.locator('#over').isVisible()));
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${out}/06c-gameover-double.png` });
+check('game over offers to double the gold', await page.locator('#btnDouble').isVisible());
+const walletBefore = await page.evaluate(() => window.app.wallet);
+await tapSelector('#btnDouble');
+await page.waitForSelector('#btnAdClaim', { state: 'visible', timeout: 6000 });
+await tapSelector('#btnAdClaim');
+await page.waitForTimeout(200);
+const walletAfter = await page.evaluate(() => window.app.wallet);
+check('the ad pays the run’s gold a second time', walletAfter === walletBefore + 40 && (await page.locator('#btnDouble.used').count()) === 1, `${walletBefore} → ${walletAfter}`);
+await tapSelector('#btnHomeO');
+await tapSelector('#btnBoard');
+await page.waitForTimeout(250);
+check('the leaderboard lists the runs, best first', (await page.locator('#boardList .brow').count()) >= 2 && (await page.locator('#boardList .brow.first').count()) === 1);
+await page.screenshot({ path: `${out}/06d-board.png` });
+await tapSelector('#btnBoardClose');
 
 // 9. Long autopilot run: endless generation, speed ramp, coins, performance ------------------------------
 // A fresh page in autoplay mode: the built-in autopilot drives (same code the unit tests use).

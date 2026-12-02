@@ -4,7 +4,9 @@ import type { GameEvent } from './core/types';
 import { AudioFx } from './audio/audio';
 import { SwipeInput } from './input/swipe';
 import { achName, missionText, t, type Lang, type StrKey } from './i18n';
-import { haptic, onNativeCommand, post } from './platform/bridge';
+import { haptic, isNative, onNativeCommand, post } from './platform/bridge';
+import { NativeAds, SimulatedAds, type Ads } from './platform/ads';
+import { insertScore } from './leaderboard';
 import { loadProfile, saveProfile, type Profile } from './platform/storage';
 import { CameraRig } from './render/camera';
 import { Environment } from './render/environment';
@@ -57,6 +59,8 @@ export class App {
   readonly audio = new AudioFx();
   readonly ui: Ui;
   readonly input: SwipeInput;
+  /** Rewarded ads: the native SDK in the app, an on-screen test ad in a browser. */
+  ads: Ads;
   profile: Profile = loadProfile();
   phase: Phase = 'loading';
   autopilot: Autopilot | null = null;
@@ -111,9 +115,13 @@ export class App {
         missions: () => this.missionsView(),
         onGarage: (open) => this.cam.setGarage(open),
         onSkipTutorial: () => this.endTutorial(),
+        onDouble: () => this.doubleGold(),
+        board: () => this.profile.board,
       },
       this.profile.lang ?? undefined,
     );
+    const adMs = Number(new URLSearchParams(location.search).get('adms')) || 4000;
+    this.ads = isNative() ? new NativeAds() : new SimulatedAds((ms) => this.ui.playTestAd(ms), adMs);
     this.ui.setSoundIcon(!this.profile.muted);
     this.player.setSkin(this.profile.skin);
     this.input = new SwipeInput(document.getElementById('app') as HTMLElement, (c) => {
@@ -208,6 +216,8 @@ export class App {
     }
   }
 
+  private revived = false;
+  private doubled = false;
   private tutorial: Tutorial | null = null;
   private tutShown: TutorialStep | null = null;
   private sceneTimer = 0;
@@ -325,6 +335,8 @@ export class App {
     this.phase = 'playing';
     this.input.enabled = true;
     this.overTimer = 0;
+    this.revived = false;
+    this.doubled = false;
     this.popped.clear();
     g.start();
     this.ui.showHud();
@@ -411,6 +423,54 @@ export class App {
     post('crash', { score: g.score, distance: Math.floor(g.distance), coins: g.coins });
   }
 
+  /** After a crash: offer a second chance for a rewarded ad (once per run), otherwise show the result. */
+  private async afterCrash(): Promise<void> {
+    const g = this.game;
+    if (!this.revived && !this.tutorial && g.distance > 80 && this.ads.available()) {
+      const accept = await this.ui.reviveOffer(5);
+      if (accept) {
+        post('adRequest', { placement: 'revive' });
+        const res = await this.ads.show('revive');
+        if (res === 'rewarded') {
+          this.doRevive();
+          return;
+        }
+      }
+    }
+    this.finishRun();
+  }
+
+  private doRevive(): void {
+    this.revived = true;
+    this.game.revive();
+    this.player.reset();
+    this.fx.clear();
+    this.phase = 'playing';
+    this.input.enabled = true;
+    this.ui.showHud();
+    this.audio.setPaused(false);
+    this.audio.power();
+    haptic('success');
+    this.ui.pop('popRevive', '', 'green');
+    post('revive');
+  }
+
+  /** "Double the gold" for a rewarded ad: pays the run's gold a second time. */
+  private async doubleGold(): Promise<number> {
+    if (this.doubled || this.game.coins <= 0) return 0;
+    post('adRequest', { placement: 'double' });
+    const res = await this.ads.show('double');
+    if (res !== 'rewarded') return 0;
+    this.doubled = true;
+    const extra = this.game.coins;
+    this.profile.totalCoins += extra;
+    saveProfile(this.profile);
+    this.ui.setWallet(this.wallet);
+    this.audio.buy();
+    haptic('success');
+    return extra;
+  }
+
   private finishRun(): void {
     const g = this.game;
     const record = g.score > this.profile.best;
@@ -423,6 +483,10 @@ export class App {
       dayKey(),
     );
     p.missions = judged.state;
+    const entry = { score: g.score, distance: Math.floor(g.distance), deliveries: g.deliveries, day: dayKey() };
+    const placed = insertScore(p.board, entry);
+    p.board = placed.board;
+    post('leaderboard', entry);
     const lines = [
       ...judged.result.missions.map((m) => `✓ ${missionText(lang, m.metric, m.scope, m.target)}  +${m.reward}`),
       ...judged.result.achievements.map((a) => `★ ${achName(lang, a.id)}  +${a.reward}`),
@@ -443,6 +507,8 @@ export class App {
       score: g.score,
       best: p.best,
       record,
+      rank: placed.rank,
+      canDouble: this.ads.available() && g.coins > 0,
       rewards: { lines, gold: judged.result.gold },
     });
     if (record) {
@@ -468,7 +534,7 @@ export class App {
       this.handleEvents();
       if (this.overTimer > 0) {
         this.overTimer -= dt;
-        if (this.overTimer <= 0) this.finishRun();
+        if (this.overTimer <= 0) void this.afterCrash();
       }
     }
 

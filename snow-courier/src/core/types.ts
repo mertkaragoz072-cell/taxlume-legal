@@ -145,6 +145,7 @@ export type GameEvent =
   | { type: 'trickLand'; count: number; points: number }
   | { type: 'combo'; mult: number }
   | { type: 'zone'; zone: 'ice' | 'storm'; on: boolean }
+  | { type: 'revive' }
   | { type: 'jump' }
   | { type: 'land'; hard: boolean }
   | { type: 'duck' }

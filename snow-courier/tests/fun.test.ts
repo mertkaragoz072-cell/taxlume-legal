@@ -228,3 +228,43 @@ describe('the fun additions do not break the endless track', () => {
     }
   }, 120_000);
 });
+
+describe('the second chance (revive)', () => {
+  it('gets a crashed rider going again without counting the slide, and clears the way', () => {
+    const car = ob('sedan', 40);
+    const next = ob('sedan', 60);
+    const g = bare([car, next]);
+    advance(g, 4);
+    expect(g.state).toBe('dead');
+    const dist = g.distance;
+    advance(g, 1); // the slide after the crash
+    g.revive();
+    expect(g.state).toBe('playing');
+    expect(g.distance).toBeCloseTo(dist, 0); // the slide is not counted
+    expect(car.smashed).toBeDefined();
+    expect(next.smashed).toBeDefined();
+    expect(g.invuln).toBeGreaterThan(2);
+    const events: GameEvent[] = [];
+    advance(g, 3, events);
+    expect(g.state).toBe('playing');
+    expect(g.distance).toBeGreaterThan(dist + 20);
+  });
+
+  it('does nothing while the rider is alive', () => {
+    const g = bare();
+    advance(g, 1);
+    const s = g.p.s;
+    g.revive();
+    expect(g.p.s).toBe(s);
+    expect(g.state).toBe('playing');
+  });
+
+  it('the rider can crash again after the grace period', () => {
+    const g = bare([ob('sedan', 40)]);
+    advance(g, 4);
+    g.revive();
+    g.obstacles.push(ob('sedan', g.p.s + 120));
+    advance(g, 10);
+    expect(g.state).toBe('dead');
+  });
+});

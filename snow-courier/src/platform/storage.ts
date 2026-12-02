@@ -1,5 +1,6 @@
 import { post } from './bridge';
 import type { MissionState } from '../missions';
+import type { BoardEntry } from '../leaderboard';
 
 /**
  * localStorage wrapper that never throws (private windows / sandboxed frames / blocked storage).
@@ -51,6 +52,8 @@ export interface Profile {
   skin: number;
   /** Daily missions, achievements and lifetime totals (see missions.ts). */
   missions: MissionState | null;
+  /** Best runs on this device, best first. */
+  board: BoardEntry[];
   /** The guided first run has been done (or skipped). */
   tutorial: boolean;
   runs: number;
@@ -58,7 +61,7 @@ export interface Profile {
   lang: 'tr' | 'en' | null;
 }
 
-export const defaultProfile: Profile = { best: 0, bestDistance: 0, totalCoins: 0, bestDeliveries: 0, totalDeliveries: 0, spent: 0, owned: [0], skin: 0, missions: null, tutorial: false, runs: 0, muted: false, lang: null };
+export const defaultProfile: Profile = { best: 0, bestDistance: 0, totalCoins: 0, bestDeliveries: 0, totalDeliveries: 0, spent: 0, owned: [0], skin: 0, missions: null, board: [], tutorial: false, runs: 0, muted: false, lang: null };
 
 export const loadProfile = (): Profile => {
   const p = { ...defaultProfile, ...load<Partial<Profile>>('profile', {}) };

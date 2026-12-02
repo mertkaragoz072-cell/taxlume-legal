@@ -12,18 +12,36 @@
       "bundleIdentifier": "com.karagozstudios.snowcourier",
       "buildNumber": "1",
       "requireFullScreen": true,
-      "config": { "usesNonExemptEncryption": false }
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.karagozstudios.snowcourier",
       "versionCode": 1,
-      "adaptiveIcon": { "backgroundColor": "#58b2ff", "foregroundImage": "./assets/icon.png" },
+      "adaptiveIcon": {
+        "backgroundColor": "#58b2ff",
+        "foregroundImage": "./assets/icon.png"
+      },
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
       [
         "expo-splash-screen",
-        { "image": "./assets/splash.png", "imageWidth": 260, "resizeMode": "contain", "backgroundColor": "#58b2ff" }
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 260,
+          "resizeMode": "contain",
+          "backgroundColor": "#58b2ff"
+        }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511",
+          "userTrackingPermission": "This identifier is used to deliver less intrusive, more relevant ads to you."
+        }
       ]
     ]
   }

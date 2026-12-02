@@ -114,3 +114,38 @@ describe('the game feeds the counters', () => {
     expect(r.deliveries).toBeGreaterThanOrEqual(3);
   });
 });
+
+import { BOARD_SIZE, insertScore, type BoardEntry } from '../src/leaderboard';
+
+describe('the local leaderboard', () => {
+  const e = (score: number, distance = 100): BoardEntry => ({ score, distance, deliveries: 0, day: '2026-12-03' });
+
+  it('keeps the best runs, best first, and reports the rank', () => {
+    let board: BoardEntry[] = [];
+    for (const s of [500, 1500, 900]) board = insertScore(board, e(s)).board;
+    expect(board.map((x) => x.score)).toEqual([1500, 900, 500]);
+    const r = insertScore(board, e(1000));
+    expect(r.rank).toBe(1);
+    expect(r.board.map((x) => x.score)).toEqual([1500, 1000, 900, 500]);
+  });
+
+  it('drops the worst when full and tells a run that did not make it', () => {
+    let board: BoardEntry[] = [];
+    for (let i = 1; i <= BOARD_SIZE; i++) board = insertScore(board, e(i * 100)).board;
+    expect(board).toHaveLength(BOARD_SIZE);
+    const low = insertScore(board, e(50));
+    expect(low.rank).toBeNull();
+    expect(low.board).toHaveLength(BOARD_SIZE);
+    const high = insertScore(board, e(5000));
+    expect(high.rank).toBe(0);
+    expect(high.board).toHaveLength(BOARD_SIZE);
+    expect(high.board.at(-1)!.score).toBe(200);
+  });
+
+  it('an equal score ranks below the one already there', () => {
+    const first = e(700);
+    const board = insertScore([], first).board;
+    const second = e(700);
+    expect(insertScore(board, second).rank).toBe(1);
+  });
+});

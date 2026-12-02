@@ -76,6 +76,31 @@ export class Game {
   /** Training wheels (the tutorial): nothing can hurt the rider. */
   assist = false;
 
+  /**
+   * Gets the rider going again after a crash (the rewarded-ad second chance): everything within reach ahead is
+   * knocked out of the way, the rider is safe for a moment, and the slide after the crash is not counted.
+   */
+  revive(): void {
+    if (this.state !== 'dead') return;
+    const p = this.p;
+    this.startS += p.s - this.crashS;
+    for (const o of this.obstacles) if (o.smashed === undefined && o.s > p.s - 8 && o.s < p.s + 45) o.smashed = this.time;
+    this.state = 'playing';
+    this.killedBy = null;
+    this.deadTime = 0;
+    p.y = 0;
+    p.vy = 0;
+    p.grounded = true;
+    p.onRamp = false;
+    p.duckT = 0;
+    p.x = laneX(p.lane);
+    this.speed = Math.max(this.speed, targetSpeed(this.time) * 0.8);
+    this.invuln = 2.5;
+    this.combo = 0;
+    this.bufferedJump = this.bufferedDuck = 0;
+    this.events.push({ type: 'revive' });
+  }
+
   /** Ends a hand-built stretch: the endless track continues from a safe distance ahead. */
   resumeTrack(): void {
     this.assist = false;
@@ -90,6 +115,8 @@ export class Game {
   private accumulator = 0;
   private startS = 0;
   private crashDistance = 0;
+  /** Where the last crash happened (m along the track). */
+  private crashS = 0;
   /** Ramp the rider is currently driving up (null when on flat road). */
   private curRamp: Obstacle | null = null;
   private groundRamp: Obstacle | null = null;
@@ -562,6 +589,7 @@ export class Game {
   }
 
   private crash(by: Obstacle): void {
+    this.crashS = this.p.s;
     this.crashDistance = this.distance;
     this.state = 'dead';
     this.killedBy = by;
