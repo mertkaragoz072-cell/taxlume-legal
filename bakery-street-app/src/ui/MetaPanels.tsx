@@ -456,7 +456,7 @@ export function GuideCard() {
     else if (r?.message) act.toast(r.message, 3000);
   };
   const total = TOUR_DONE;
-  const nineH = u * 46, nineW = nineH * (242 / 386), lean = u * 12;     // Nine stands at the left, a head taller than her speech card
+  const nineH = u * 40, nineW = nineH * (527 / 640), lean = u * 12;     // Nine stands at the left, a head taller than her speech card
   const bob = talk.interpolate({ inputRange: [0, 1], outputRange: [0, -u * 0.8] });
   const tilt = talk.interpolate({ inputRange: [0, 1], outputRange: ["-1.5deg", "1.5deg"] });
   return (
