@@ -1,6 +1,8 @@
 import { CFG, laneX } from './config';
 import { Rng, clamp } from './rng';
+import { emptyStats, type RunStats } from '../missions';
 import { rampLaunchVy, targetSpeed } from './speed';
+import { iceAt, stormAt } from './world';
 import { TrackGenerator } from './track';
 import { SPECS, type Command, type GameEvent, type Obstacle, type Order, type Pickup, type PowerKind, type Stop } from './types';
 
@@ -63,6 +65,11 @@ export class Game {
   invuln = 0;
   /** Tricks done in the current ramp flight. */
   tricks = 0;
+  /** Counters for missions and achievements. */
+  readonly stats: RunStats = emptyStats();
+  /** The road under the rider is icy right now. */
+  onIce = false;
+  private stormOn = false;
 
   /** Test / debug hook: stop generating new obstacles (hand-built scenes). */
   freezeTrack = false;
@@ -137,6 +144,17 @@ export class Game {
     return clamp((p.s - this.legStartS) / Math.max(1, target - this.legStartS), 0, 1);
   }
 
+  /** A snapshot of the run for the missions: counters plus the live distance, deliveries and score. */
+  runStats(): RunStats {
+    return { ...this.stats, distance: this.distance, deliveries: this.deliveries, score: this.score };
+  }
+
+  /** Fraction (1 → 0) of the order's tip time left; 0 when late or not carrying. */
+  get orderTimeLeft(): number {
+    const o = this.order;
+    return o ? clamp(1 - (this.time - o.t0) / o.limit, 0, 1) : 0;
+  }
+
   get playerHeight(): number {
     return this.p.duckT > 0 ? CFG.player.heightDuck : CFG.player.heightStand;
   }
@@ -164,6 +182,9 @@ export class Game {
     this.power = { magnet: 0, shield: 0, turbo: 0 };
     this.invuln = 0;
     this.tricks = 0;
+    Object.assign(this.stats, emptyStats());
+    this.onIce = false;
+    this.stormOn = false;
     this.flight = false;
     this.trickCd = 0;
     this.crashDistance = 0;
@@ -251,6 +272,7 @@ export class Game {
 
     this.time += dt;
     this.tickTimers(dt);
+    this.updateZones();
     const turbo = this.power.turbo > 0;
     const target = targetSpeed(this.time) * (turbo ? CFG.power.turboSpeedMul : 1);
     const a = (turbo ? CFG.power.turboAccel : CFG.speed.accel) * dt;
@@ -260,7 +282,8 @@ export class Game {
 
     // Lateral movement: exponential approach to the lane centre.
     const dx = laneX(p.lane) - p.x;
-    p.x = Math.abs(dx) < 0.004 ? laneX(p.lane) : p.x + dx * (1 - Math.exp(-CFG.player.laneRate * dt));
+    const rate = CFG.player.laneRate * (this.onIce ? CFG.ice.laneMul : 1);
+    p.x = Math.abs(dx) < 0.004 ? laneX(p.lane) : p.x + dx * (1 - Math.exp(-rate * dt));
 
     this.stepVertical(dt);
 
@@ -268,6 +291,7 @@ export class Game {
     this.bufferedJump = Math.max(0, this.bufferedJump - dt);
     this.bufferedDuck = Math.max(0, this.bufferedDuck - dt);
 
+    this.applyDynamics();
     this.collide();
     if (this.state === 'playing') this.nearMisses();
     if (this.state === 'playing') this.collect();
@@ -327,6 +351,7 @@ export class Game {
           // Rolled off the top of a ramp: launch.
           p.vy = rampLaunchVy(this.speed);
           this.flight = true;
+          this.stats.launches++;
           this.tricks = 0;
           this.events.push({ type: 'launch' });
         } else {
@@ -352,6 +377,8 @@ export class Game {
         this.curRamp = p.onRamp ? this.groundRamp : null;
         this.events.push({ type: 'land', hard });
         if (this.flight && this.tricks > 0) {
+          this.stats.tricks += this.tricks;
+          this.stats.bestFlight = Math.max(this.stats.bestFlight, this.tricks);
           const points = this.award(CFG.combo.trick * this.tricks, 4 * this.tricks);
           this.events.push({ type: 'trickLand', count: this.tricks, points });
         }
@@ -408,6 +435,7 @@ export class Game {
 
   private smash(o: Obstacle): void {
     o.smashed = this.time;
+    this.stats.smashes++;
     const points = this.award(CFG.combo.smash, 2);
     this.events.push({ type: 'smash', by: o, points });
   }
@@ -424,6 +452,7 @@ export class Game {
     const before = this.mult;
     // Capped just above the top multiplier: a huge stored combo would take forever to drain.
     this.combo = Math.min(this.combo + n, CFG.combo.perMult * CFG.combo.maxMult + 4);
+    this.stats.maxMult = Math.max(this.stats.maxMult, this.mult);
     this.comboT = CFG.combo.window;
     if (this.mult > before) this.events.push({ type: 'combo', mult: this.mult });
   }
@@ -458,6 +487,7 @@ export class Game {
       if (p.y >= sp.h - m.marginY) near = p.y - sp.h < 0.4;
       else near = Math.abs(p.x - o.x) - (sp.w / 2 + CFG.player.halfW) < CFG.combo.nearGap;
       if (!near) continue;
+      this.stats.nearMisses++;
       const points = this.award(CFG.combo.nearMiss, 3);
       this.events.push({ type: 'nearMiss', by: o, points });
     }
@@ -483,7 +513,38 @@ export class Game {
     }
   }
 
+  /** Sleds slide in and snowballs roll down: positions follow the rider's approach (see `Dynamics`). */
+  private applyDynamics(): void {
+    const ps = this.p.s;
+    for (const o of this.obstacles) {
+      const d = o.dyn;
+      if (!d) continue;
+      if (o.ns === undefined) {
+        o.nx = o.x;
+        o.ns = o.s;
+      }
+      const q = Math.max(0, 1 - (o.ns - ps) / d.trig);
+      o.x = o.nx! + d.dx * (1 - q);
+      o.s = o.ns + d.ds * (1 - q);
+    }
+  }
+
+  /** Announces entering / leaving the icy stretch and the blizzard. */
+  private updateZones(): void {
+    const ice = iceAt(this.p.s);
+    if (ice !== this.onIce) {
+      this.onIce = ice;
+      this.events.push({ type: 'zone', zone: 'ice', on: ice });
+    }
+    const storm = stormAt(this.p.s) > 0.5;
+    if (storm !== this.stormOn) {
+      this.stormOn = storm;
+      this.events.push({ type: 'zone', zone: 'storm', on: storm });
+    }
+  }
+
   private activate(power: PowerKind): void {
+    this.stats.powerups++;
     this.power[power] = power === 'magnet' ? CFG.power.magnetTime : power === 'turbo' ? CFG.power.turboTime : CFG.power.shieldMax;
     this.events.push({ type: 'power', power });
   }
@@ -511,6 +572,7 @@ export class Game {
           this.activate(c.power);
         } else {
           this.coins++;
+          this.stats.coins++;
           this.award(CFG.score.coinValue, CFG.combo.coin);
           this.events.push({ type: 'coin', pickup: c });
         }
@@ -529,7 +591,7 @@ export class Game {
         if (onPad && !this.order) {
           stop.done = true;
           const dist = clamp(this.speed * o.deliverySeconds, o.minDistance, o.maxDistance);
-          this.order = { item: stop.item, startS: p.s, endS: p.s + dist };
+          this.order = { item: stop.item, startS: p.s, endS: p.s + dist, limit: dist / Math.max(12, this.speed), t0: this.time };
           const side: -1 | 1 = this.sideRng.chance(0.5) ? -1 : 1;
           this.stops.push({ id: ++Game.stopSeq + 4_000_000_000, kind: 'customer', s: this.order.endS, lane: 1, side, item: stop.item, done: false });
           this.events.push({ type: 'pickup', stop, order: this.order });
@@ -543,11 +605,13 @@ export class Game {
         stop.done = true;
         this.deliveries++;
         const reward = Math.min(o.rewardMax, o.rewardBase + o.rewardStep * (this.deliveries - 1));
-        this.bonus += reward;
+        const left = Math.max(0, this.order.limit - (this.time - this.order.t0));
+        const tip = Math.round(reward * Math.min(o.tipMax, (left / this.order.limit) * o.tipGain));
+        this.bonus += reward + tip;
         this.bump(6);
         this.order = null;
         this.legStartS = stop.s;
-        this.events.push({ type: 'deliver', stop, reward, count: this.deliveries });
+        this.events.push({ type: 'deliver', stop, reward, tip, count: this.deliveries });
       }
     }
   }

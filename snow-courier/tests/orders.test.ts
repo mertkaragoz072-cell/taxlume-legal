@@ -70,7 +70,11 @@ describe('delivering', () => {
     expect(delivered).toBeDefined();
     expect(g.order).toBeNull();
     expect(g.deliveries).toBe(1);
-    expect(g.bonus).toBe(CFG.orders.rewardBase);
+    const d = delivered as Extract<GameEvent, { type: 'deliver' }>;
+    expect(d.reward).toBe(CFG.orders.rewardBase);
+    expect(g.bonus).toBe(d.reward + d.tip);
+    expect(d.tip).toBeGreaterThanOrEqual(0);
+    expect(d.tip).toBeLessThanOrEqual(Math.round(d.reward * CFG.orders.tipMax));
     expect(g.score).toBe(Math.floor(g.distance) + g.bonus);
     expect(g.distance).toBeGreaterThan(dist);
   });
@@ -163,5 +167,43 @@ describe('the autopilot plays the delivery loop', () => {
       if (!g.order && !g.nextShop && g.goalDistance < 80) blind++;
     }
     expect(blind).toBe(0);
+  });
+});
+
+describe('the delivery tip', () => {
+  it('a fast delivery pays a tip, a late one does not', () => {
+    const run = (turbo: boolean): { tip: number; reward: number } => {
+      const g = bare([shop({ s: 30 })]);
+      advance(g, 3);
+      expect(g.order).not.toBeNull();
+      if (turbo) g.power.turbo = 20;
+      const events: GameEvent[] = [];
+      advance(g, 40, events);
+      const d = events.find((e) => e.type === 'deliver');
+      expect(d).toBeDefined();
+      return d as unknown as { tip: number; reward: number };
+    };
+    const normal = run(false);
+    const fast = run(true);
+    expect(fast.tip).toBeGreaterThan(normal.tip);
+    expect(fast.tip).toBeLessThanOrEqual(Math.round(fast.reward * CFG.orders.tipMax));
+
+    // Late: stand still after pick-up until the time budget is gone.
+    const g = bare([shop({ s: 30 })]);
+    advance(g, 3);
+    g.order!.limit = 0.5;
+    const ev: GameEvent[] = [];
+    advance(g, 30, ev);
+    const late = ev.find((e) => e.type === 'deliver') as unknown as { tip: number };
+    expect(late.tip).toBe(0);
+  });
+
+  it('exposes the remaining tip time for the HUD', () => {
+    const g = bare([shop({ s: 30 })]);
+    expect(g.orderTimeLeft).toBe(0);
+    advance(g, 3);
+    expect(g.orderTimeLeft).toBeGreaterThan(0.5);
+    advance(g, 4);
+    expect(g.orderTimeLeft).toBeLessThan(0.9);
   });
 });

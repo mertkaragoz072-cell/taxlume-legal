@@ -19,6 +19,7 @@ const STR = {
     retry: 'TEKRAR DENE',
     orderTaken: 'SİPARİŞ ALINDI!',
     delivered: 'TESLİM EDİLDİ!',
+    tip: 'BAHŞİŞ',
     missed: 'DÜKKANI KAÇIRDIN!',
     findShop: 'Dükkanı bul',
     deliveries: 'Teslimat',
@@ -30,6 +31,15 @@ const STR = {
     popSmash: 'EZDİN!',
     popTrick: 'AKROBASİ!',
     popShield: 'KALKAN KIRILDI!',
+    missions: 'Görevler',
+    daily: 'Günlük görevler',
+    achievements: 'Başarımlar',
+    missionDone: 'GÖREV TAMAM!',
+    newAch: 'BAŞARIM!',
+    rewardsTitle: 'Ödüller',
+    done: 'Tamam',
+    popIce: 'BUZLU YOL! KAYIYORSUN',
+    popStorm: 'KAR FIRTINASI!',
     popCombo: 'KOMBO',
     garage: 'Garaj',
     close: 'Kapat',
@@ -73,6 +83,7 @@ const STR = {
     retry: 'TRY AGAIN',
     orderTaken: 'ORDER TAKEN!',
     delivered: 'DELIVERED!',
+    tip: 'TIP',
     missed: 'MISSED THE SHOP!',
     findShop: 'Find a shop',
     deliveries: 'Deliveries',
@@ -84,6 +95,15 @@ const STR = {
     popSmash: 'SMASH!',
     popTrick: 'TRICK!',
     popShield: 'SHIELD BROKEN!',
+    missions: 'Missions',
+    daily: 'Daily missions',
+    achievements: 'Achievements',
+    missionDone: 'MISSION DONE!',
+    newAch: 'ACHIEVEMENT!',
+    rewardsTitle: 'Rewards',
+    done: 'Done',
+    popIce: 'ICY ROAD! SLIPPERY',
+    popStorm: 'BLIZZARD!',
     popCombo: 'COMBO',
     garage: 'Garage',
     close: 'Close',
@@ -123,3 +143,75 @@ export function detectLang(): Lang {
 }
 
 export const t = (lang: Lang, key: StrKey): string => STR[lang][key];
+
+type Tpl = { run: string; day: string };
+const MISSION_TEXT: Record<Lang, Record<string, Tpl>> = {
+  tr: {
+    deliveries: { run: 'Tek koşuda {n} sipariş teslim et', day: 'Bugün {n} sipariş teslim et' },
+    coins: { run: 'Tek koşuda {n} altın topla', day: 'Bugün {n} altın topla' },
+    distance: { run: 'Tek koşuda {n} m yol git', day: 'Bugün toplam {n} m yol git' },
+    smashes: { run: 'Tek koşuda {n} engeli ez', day: 'Bugün {n} engeli ez' },
+    nearMisses: { run: 'Tek koşuda {n} kıl payı geç', day: 'Bugün {n} kez kıl payı geç' },
+    tricks: { run: 'Tek koşuda {n} akrobasi yap', day: 'Bugün {n} akrobasi yap' },
+    bestFlight: { run: 'Tek uçuşta {n} akrobasi yap', day: 'Tek uçuşta {n} akrobasi yap' },
+    powerups: { run: 'Tek koşuda {n} güçlendirme topla', day: 'Bugün {n} güçlendirme topla' },
+    maxMult: { run: '×{n} komboya ulaş', day: '×{n} komboya ulaş' },
+    score: { run: 'Tek koşuda {n} puana ulaş', day: 'Bugün {n} puana ulaş' },
+  },
+  en: {
+    deliveries: { run: 'Deliver {n} orders in one run', day: 'Deliver {n} orders today' },
+    coins: { run: 'Collect {n} gold in one run', day: 'Collect {n} gold today' },
+    distance: { run: 'Ride {n} m in one run', day: 'Ride {n} m in total today' },
+    smashes: { run: 'Smash {n} obstacles in one run', day: 'Smash {n} obstacles today' },
+    nearMisses: { run: 'Pull off {n} close calls in one run', day: 'Pull off {n} close calls today' },
+    tricks: { run: 'Land {n} tricks in one run', day: 'Land {n} tricks today' },
+    bestFlight: { run: 'Land {n} tricks in a single jump', day: 'Land {n} tricks in a single jump' },
+    powerups: { run: 'Collect {n} power-ups in one run', day: 'Collect {n} power-ups today' },
+    maxMult: { run: 'Reach a ×{n} combo', day: 'Reach a ×{n} combo' },
+    score: { run: 'Score {n} points in one run', day: 'Score {n} points today' },
+  },
+};
+
+export const missionText = (lang: Lang, metric: string, scope: 'run' | 'day', n: number): string =>
+  (MISSION_TEXT[lang][metric]?.[scope] ?? metric).replace('{n}', n.toLocaleString('en-US').replace(/,/g, ' '));
+
+const ACH_NAME: Record<Lang, Record<string, string>> = {
+  tr: {
+    'first-delivery': 'İlk teslimat',
+    'deliveries-25': '25 teslimat',
+    'deliveries-100': 'Efsane kurye: 100 teslimat',
+    'coins-1000': '1 000 altın',
+    'coins-10000': '10 000 altın',
+    'distance-10k': '10 km yol',
+    'distance-100k': '100 km yol',
+    'smash-25': '25 engeli ezdin',
+    'near-50': '50 kıl payı',
+    'tricks-25': '25 akrobasi',
+    'power-25': '25 güçlendirme',
+    'score-5k': '5 000 puan',
+    'score-25k': '25 000 puan',
+    'mult-5': '×5 kombo',
+    'flight-4': 'Tek uçuşta 4 akrobasi',
+    wardrobe: 'Tüm kostümler',
+  },
+  en: {
+    'first-delivery': 'First delivery',
+    'deliveries-25': '25 deliveries',
+    'deliveries-100': 'Legendary courier: 100 deliveries',
+    'coins-1000': '1,000 gold',
+    'coins-10000': '10,000 gold',
+    'distance-10k': '10 km ridden',
+    'distance-100k': '100 km ridden',
+    'smash-25': '25 things smashed',
+    'near-50': '50 close calls',
+    'tricks-25': '25 tricks',
+    'power-25': '25 power-ups',
+    'score-5k': '5,000 points',
+    'score-25k': '25,000 points',
+    'mult-5': '×5 combo',
+    'flight-4': '4 tricks in one jump',
+    wardrobe: 'Full wardrobe',
+  },
+};
+
+export const achName = (lang: Lang, id: string): string => ACH_NAME[lang][id] ?? id;

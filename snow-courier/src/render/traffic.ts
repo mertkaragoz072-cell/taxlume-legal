@@ -31,6 +31,14 @@ function geometryFor(o: Obstacle): THREE.BufferGeometry {
       const g = obstacleGeo.ramp();
       return mergeOnce(g.std, g.glow);
     }
+    case 'sled': {
+      const g = obstacleGeo.sled(o.variant);
+      return mergeOnce(g.std, g.glow);
+    }
+    case 'snowball': {
+      const g = obstacleGeo.snowball();
+      return mergeOnce(g.std, g.glow);
+    }
     case 'grandma': {
       const g = obstacleGeo.grandma(o.variant);
       return mergeOnce(g.std, g.glow);
@@ -60,7 +68,8 @@ export function prewarmTraffic(): void {
   for (let v = 0; v < 2; v++) {
     for (const g of [obstacleGeo.barrier(v), obstacleGeo.snowman(v), obstacleGeo.grandma(v)]) mergeOnce(g.std, g.glow);
   }
-  for (const g of [obstacleGeo.arch(), obstacleGeo.ramp(), obstacleGeo.crosswalk()]) mergeOnce(g.std, g.glow);
+  for (const g of [obstacleGeo.arch(), obstacleGeo.ramp(), obstacleGeo.crosswalk(), obstacleGeo.snowball()]) mergeOnce(g.std, g.glow);
+  for (let v = 0; v < 4; v++) mergeOnce(obstacleGeo.sled(v).std, obstacleGeo.sled(v).glow);
 }
 
 /** Shows the game's obstacles: pooled meshes positioned relative to the rider. */
@@ -118,6 +127,12 @@ export class TrafficView {
         m.rotation.y = Math.sin(time * 0.9 + o.id) * 0.25;
       } else if (o.kind === 'snowman') {
         m.rotation.y = Math.sin(o.id) * 0.2;
+      } else if (o.kind === 'sled' && o.dyn) {
+        // Faces the way it is sliding.
+        m.rotation.y = o.dyn.dx < 0 ? -Math.PI / 2 : Math.PI / 2;
+        m.position.y = Math.abs(Math.sin(o.s * 0.9)) * 0.04;
+      } else if (o.kind === 'snowball') {
+        m.rotation.x = o.s / 1.05;
       }
     }
     for (const [id, m] of this.live) {

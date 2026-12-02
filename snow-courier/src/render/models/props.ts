@@ -369,6 +369,59 @@ function grandmaGeo(variant: number): GeoPair {
   return { std: b.build(), glow: new GeoBuilder(true).build() };
 }
 
+/** A kid on a wooden sled, facing -Z (the view turns it to face its direction of travel). */
+function sledGeo(variant: number): GeoPair {
+  const b = new GeoBuilder();
+  b.groundAO = 0.12;
+  const coat = [0xff7a3d, 0x3f9ad9, 0x8e66d2, 0x2faa6a][variant % 4];
+  const wood = 0xc58a4a;
+  // Sled: seat plank, two runners with a curled nose, cross bars
+  b.rbox(0.8, 0.1, 1.6, 0.04, 0, 0.3, 0, wood);
+  for (const sx of [-1, 1]) {
+    b.rbox(0.08, 0.14, 1.9, 0.03, sx * 0.34, 0.1, 0.05, 0xd9433a);
+    b.rbox(0.08, 0.14, 0.4, 0.03, sx * 0.34, 0.26, -1.0, 0xd9433a, { rx: 0.7 });
+    b.box(0.06, 0.2, 0.06, sx * 0.34, 0.2, -0.5, PAL.iron, { ao: 0 });
+    b.box(0.06, 0.2, 0.06, sx * 0.34, 0.2, 0.6, PAL.iron, { ao: 0 });
+  }
+  b.box(0.8, 0.05, 0.08, 0, 0.34, -0.6, 0x8a5a3a, { ao: 0 });
+  // Rider: puffy coat, round head with a pompom beanie, legs stretched forward
+  b.sphere(0.34, 0, 0.72, 0.3, coat, { sy: 1.15, seg: 10, ao: 0.15 });
+  b.sphere(0.27, 0, 1.2, 0.28, 0xffcba0, { seg: 12 });
+  b.sphere(0.29, 0, 1.32, 0.3, 0xe0443c, { sy: 0.8, seg: 10, ao: 0 });
+  b.torus(0.25, 0.06, 0, 1.24, 0.3, 0xffffff, { rx: Math.PI / 2, ao: 0 });
+  b.sphere(0.09, 0, 1.58, 0.3, 0xffffff, { seg: 6, ao: 0 });
+  for (const sx of [-1, 1]) {
+    b.limb(0.1, { x: sx * 0.16, y: 0.5, z: 0.15 }, { x: sx * 0.2, y: 0.55, z: -0.7 }, 0x3d5a99, { ao: 0 });
+    b.sphere(0.12, sx * 0.2, 0.52, -0.82, 0x5a3b2c, { seg: 6, ao: 0 });
+    b.limb(0.07, { x: sx * 0.32, y: 0.85, z: 0.3 }, { x: sx * 0.26, y: 0.55, z: -0.5 }, coat, { ao: 0 });
+  }
+  b.wire({ x: -0.34, y: 0.3, z: -0.95 }, { x: 0, y: 0.5, z: -0.55 }, 0.025, 0x6a4a3a);
+  b.wire({ x: 0.34, y: 0.3, z: -0.95 }, { x: 0, y: 0.5, z: -0.55 }, 0.025, 0x6a4a3a);
+  return { std: b.build(), glow: new GeoBuilder(true).build() };
+}
+
+/** A big rolling snowball with a scarf and stones stuck in it. Centre at y = radius. */
+function snowballGeo(): GeoPair {
+  const b = new GeoBuilder();
+  b.groundAO = 0;
+  const R = 1.05;
+  // Slightly blue-grey so a white ball still reads against white snow, with dark patches of dirt.
+  b.sphere(R, 0, R, 0, 0xbad0ec, { seg: 16, ao: 0.25, noGround: true });
+  const dirs: [number, number, number][] = [
+    [0.9, 0.3, 0.3], [-0.8, 0.4, 0.45], [0.2, 0.9, 0.4], [-0.3, -0.4, 0.86], [0.5, -0.6, 0.62], [-0.9, -0.1, -0.4], [0.6, 0.2, -0.77], [0.0, 0.5, -0.86],
+  ];
+  for (const [x, y, z] of dirs) {
+    const l = Math.hypot(x, y, z);
+    b.sphere(0.24, (x / l) * R, R + (y / l) * R, (z / l) * R, 0x8fa8cc, { sx: 1.4, sy: 1.4, sz: 0.5, seg: 6, ao: 0, noGround: true });
+  }
+  for (const [x, y, z] of [[0.7, 0.55, 0.45], [-0.5, 0.2, 0.84], [0.3, -0.7, 0.65]] as const) {
+    const l = Math.hypot(x, y, z);
+    b.sphere(0.13, (x / l) * R * 1.01, R + (y / l) * R * 1.01, (z / l) * R * 1.01, 0x3b4256, { seg: 5, ao: 0, noGround: true });
+  }
+  b.torus(R * 0.98, 0.16, 0, R, 0, 0xe0443c, { rx: 0.5, rz: 0.25, ao: 0, noGround: true });
+  return { std: b.build(), glow: new GeoBuilder(true).build() };
+}
+
 /** White zebra bars lying on the road, parallel to the direction of travel. */
 function crosswalkGeo(): GeoPair {
   const b = new GeoBuilder();
@@ -397,6 +450,8 @@ export const obstacleGeo = {
   snowman: (v: number) => memo(`snowman${v % 2}`, () => snowmanGeo(v)),
   arch: () => memo('arch', archGeo),
   ramp: () => memo('ramp', rampGeo),
+  sled: (v: number) => memo(`sled${v % 4}`, () => sledGeo(v)),
+  snowball: () => memo('snowball', snowballGeo),
   grandma: (v: number) => memo(`grandma${v % 2}`, () => grandmaGeo(v)),
   crosswalk: () => memo('crosswalk', crosswalkGeo),
 };

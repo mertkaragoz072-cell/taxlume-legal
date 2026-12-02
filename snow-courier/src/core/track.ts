@@ -2,6 +2,7 @@ import { CFG, laneX } from './config';
 import { Rng, clamp } from './rng';
 import { SPECS, type Obstacle, type ObstacleKind, type Pickup, type Stop } from './types';
 import { flightTime, rampLaunchVy, timeAbove } from './speed';
+import { iceAt } from './world';
 
 type NewObstacle = Omit<Obstacle, 'id'>;
 type NewPickup = Omit<Pickup, 'id' | 'taken'>;
@@ -41,6 +42,8 @@ type PatternId =
   | 'snowmen'
   | 'crosswalk'
   | 'trucks'
+  | 'sleds'
+  | 'snowballs'
   | 'mixed';
 
 const CAR_KINDS: ObstacleKind[] = ['sedan', 'sedan', 'suv'];
@@ -275,6 +278,31 @@ function mixedRow(c: Ctx): Row {
   };
 }
 
+/** Kids on sleds slide across the road. They are low: jump them. */
+function sledsRow(c: Ctx): Row {
+  const exit = pickExit(c);
+  const blocked = otherLanes(exit);
+  const lanes = c.rng.chance(0.45) ? blocked : [c.rng.pick(blocked)];
+  const dir = c.rng.chance(0.5) ? 1 : -1;
+  const obstacles = lanes.map((l, i) => ({
+    ...ob('sled', l, c.s + 5 + i * 0.6, variant(c.rng)),
+    dyn: { dx: -dir * 10, ds: 0, trig: 46 },
+  }));
+  return { obstacles, pickups: coinLine(exit, c.s, 5), len: 10, exitLane: exit };
+}
+
+/** Big snowballs roll down at you in the lanes next to the free one. Dodge them. */
+function snowballsRow(c: Ctx): Row {
+  const exit = pickExit(c);
+  const blocked = otherLanes(exit);
+  const lanes = c.rng.chance(0.4) ? blocked : [c.rng.pick(blocked)];
+  const obstacles = lanes.map((l, i) => ({
+    ...ob('snowball', l, c.s + 6 + i * 1.2, variant(c.rng)),
+    dyn: { dx: 0, ds: 15, trig: 50 },
+  }));
+  return { obstacles, pickups: coinLine(exit, c.s, 5), len: 11, exitLane: exit };
+}
+
 /**
  * A calm stretch with a roadside shop: no obstacles at all, coins lead to the pick-up pad.
  * The pad lane is a neighbour of the lane the player is known to be in, so it is always reachable.
@@ -303,6 +331,8 @@ const PATTERNS: Record<PatternId, (c: Ctx) => Row> = {
   snowmen: snowmenRow,
   crosswalk: crosswalkRow,
   trucks: trucksRow,
+  sleds: sledsRow,
+  snowballs: snowballsRow,
   mixed: mixedRow,
 };
 
@@ -318,6 +348,8 @@ const UNLOCK: Record<PatternId, { from: number; weight: number }> = {
   snowmen: { from: 650, weight: 2.5 },
   crosswalk: { from: 780, weight: 2.5 },
   trucks: { from: 950, weight: 3 },
+  sleds: { from: 700, weight: 2.4 },
+  snowballs: { from: 1050, weight: 2.4 },
 };
 
 export interface TrackRows {
@@ -387,7 +419,9 @@ export class TrackGenerator {
   private gapFor(speed: number, d: number): number {
     const reaction = 1.15 - 0.4 * d;
     const heavy = this.lastWasHeavy ? 1.15 : 1;
-    return Math.max(16, speed * reaction * heavy) + this.rng.range(0, 6);
+    // On ice the bike changes lane slowly: give the rider more room between rows.
+    const ice = iceAt(this.cursor) ? CFG.ice.gapMul : 1;
+    return Math.max(16, speed * reaction * heavy * ice) + this.rng.range(0, 6);
   }
 
   /** Where the next shop is expected (m): used for the HUD before the shop itself has been generated. */

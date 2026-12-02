@@ -1,4 +1,5 @@
 import { post } from './bridge';
+import type { MissionState } from '../missions';
 
 /**
  * localStorage wrapper that never throws (private windows / sandboxed frames / blocked storage).
@@ -48,12 +49,14 @@ export interface Profile {
   spent: number;
   owned: number[];
   skin: number;
+  /** Daily missions, achievements and lifetime totals (see missions.ts). */
+  missions: MissionState | null;
   runs: number;
   muted: boolean;
   lang: 'tr' | 'en' | null;
 }
 
-export const defaultProfile: Profile = { best: 0, bestDistance: 0, totalCoins: 0, bestDeliveries: 0, totalDeliveries: 0, spent: 0, owned: [0], skin: 0, runs: 0, muted: false, lang: null };
+export const defaultProfile: Profile = { best: 0, bestDistance: 0, totalCoins: 0, bestDeliveries: 0, totalDeliveries: 0, spent: 0, owned: [0], skin: 0, missions: null, runs: 0, muted: false, lang: null };
 
 export const loadProfile = (): Profile => {
   const p = { ...defaultProfile, ...load<Partial<Profile>>('profile', {}) };

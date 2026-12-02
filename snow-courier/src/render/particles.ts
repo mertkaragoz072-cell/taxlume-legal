@@ -153,17 +153,21 @@ uniform float uTime;
 uniform float uDist;
 uniform float uScale;
 uniform float uSize;
+uniform float uDensity;
+uniform float uWind;
+uniform float uSizeMul;
 varying float vAlpha;
 void main() {
+  if (aSeed.w > uDensity) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vAlpha = 0.0; return; }
   vec3 p = aSeed.xyz;
   float fall = uTime * (2.2 + fract(aSeed.w * 7.31) * 1.6);
   p.y = mod(p.y - fall, 26.0) - 2.0;
-  p.x += sin(uTime * 0.7 + aSeed.w * 6.28) * 0.7 + uTime * 0.4;
+  p.x += sin(uTime * 0.7 + aSeed.w * 6.28) * 0.7 + uTime * uWind;
   p.x = mod(p.x + 20.0, 40.0) - 20.0;
   p.z = mod(p.z + uDist, 80.0) - 70.0;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  float s = uSize * (0.5 + fract(aSeed.w * 13.7));
+  float s = uSize * uSizeMul * (0.5 + fract(aSeed.w * 13.7));
   gl_PointSize = clamp(s * uScale / max(0.5, -mv.z), 1.0, 26.0);
   vAlpha = smoothstep(75.0, 30.0, -mv.z) * smoothstep(0.2, 1.4, -mv.z);
 }`;
@@ -182,7 +186,7 @@ export class Snowfall {
   readonly points: THREE.Points;
   private material: THREE.ShaderMaterial;
 
-  constructor(count = 520) {
+  constructor(count = 900) {
     const seeds = new Float32Array(count * 4);
     let s = 12345;
     const rnd = (): number => {
@@ -201,7 +205,15 @@ export class Snowfall {
     this.material = new THREE.ShaderMaterial({
       vertexShader: snowVert,
       fragmentShader: snowFrag,
-      uniforms: { uTime: { value: 0 }, uDist: { value: 0 }, uScale: { value: 600 }, uSize: { value: 0.16 } },
+      uniforms: {
+        uTime: { value: 0 },
+        uDist: { value: 0 },
+        uScale: { value: 600 },
+        uSize: { value: 0.16 },
+        uDensity: { value: 0.58 },
+        uWind: { value: 0.4 },
+        uSizeMul: { value: 1 },
+      },
       transparent: true,
       depthWrite: false,
     });
@@ -212,6 +224,14 @@ export class Snowfall {
 
   setScale(heightPx: number, fovDeg: number): void {
     this.material.uniforms.uScale.value = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2));
+  }
+
+  /** density 0..1 of the flakes shown, sideways wind (m/s) and a size multiplier. */
+  setCondition(density: number, wind: number, sizeMul: number): void {
+    const u = this.material.uniforms;
+    u.uDensity.value = density;
+    u.uWind.value = wind;
+    u.uSizeMul.value = sizeMul;
   }
 
   update(time: number, dist: number): void {

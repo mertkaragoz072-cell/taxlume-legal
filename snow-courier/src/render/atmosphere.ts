@@ -1,0 +1,69 @@
+import * as THREE from 'three';
+import { duskAt, nightAt, stormAt } from '../core/world';
+import { PAL } from './palette';
+import { nightUniform } from './materials';
+import type { Snowfall } from './particles';
+import type { Stage } from './stage';
+
+const c = (hex: number): THREE.Color => new THREE.Color(hex);
+
+const DAY = { top: c(PAL.skyTop), mid: c(PAL.skyMid), hor: c(PAL.skyHorizon), sun: c(0xfff0d4), sunI: 2.6, env: 1.0, cloud: c(0xffffff) };
+const DUSK = { top: c(0x3d4fa6), mid: c(0xe98a6c), hor: c(0xffc9a0), sun: c(0xffa868), sunI: 1.7, cloud: c(0xffc4a8) };
+const NIGHT = { top: c(0x070e33), mid: c(0x14246a), hor: c(0x2f4b8f), sun: c(0x93aaff), sunI: 0.5, env: 0.32, cloud: c(0x4b5f9c) };
+const STORM = { top: c(0x93a9bd), mid: c(0xbccbd8), hor: c(0xdde7ef), sun: c(0xe6eefa), sunI: 1.5, env: 0.85, cloud: c(0xdfe6ee) };
+
+const tmpA = new THREE.Color();
+
+/**
+ * Drives the look of the world from the distance travelled: sky colours, fog, sun, ambient light,
+ * stars, the glow of windows and the strength of the snowfall (see core/world.ts for the cycle).
+ */
+export class Atmosphere {
+  private top = new THREE.Color();
+  private mid = new THREE.Color();
+  private hor = new THREE.Color();
+  private cloud = new THREE.Color();
+  night = 0;
+  storm = 0;
+
+  constructor(
+    private stage: Stage,
+    private snow: Snowfall,
+  ) {}
+
+  update(playerS: number): void {
+    const n = nightAt(playerS);
+    const d = duskAt(playerS);
+    const st = stormAt(playerS);
+    this.night = n;
+    this.storm = st;
+    nightUniform.value = n;
+
+    this.top.copy(DAY.top).lerp(NIGHT.top, n).lerp(DUSK.top, d * 0.75).lerp(STORM.top, st * 0.85);
+    this.mid.copy(DAY.mid).lerp(NIGHT.mid, n).lerp(DUSK.mid, d * 0.8).lerp(STORM.mid, st * 0.85);
+    this.hor.copy(DAY.hor).lerp(NIGHT.hor, n).lerp(DUSK.hor, d * 0.85).lerp(STORM.hor, st * 0.9);
+    this.cloud.copy(DAY.cloud).lerp(NIGHT.cloud, n).lerp(DUSK.cloud, d * 0.7).lerp(STORM.cloud, st * 0.5);
+    const { sky, scene, sun } = this.stage;
+    sky.setPalette(this.top, this.mid, this.hor);
+    sky.setNight(n * (1 - st * 0.9), this.cloud);
+
+    // Fog follows the horizon so the road dissolves into the sky; a blizzard closes it in.
+    const fog = scene.fog as THREE.Fog;
+    fog.color.copy(this.hor);
+    fog.near = 55 - st * 30;
+    fog.far = 200 - st * 80;
+    (scene.background as THREE.Color).copy(this.hor);
+    this.stage.renderer.setClearColor(this.hor);
+
+    // Light
+    sun.color.copy(DAY.sun).lerp(NIGHT.sun, n).lerp(DUSK.sun, d * 0.8).lerp(STORM.sun, st * 0.6);
+    const sunI = DAY.sunI + (NIGHT.sunI - DAY.sunI) * n + (DUSK.sunI - DAY.sunI) * d * 0.6 + (STORM.sunI - DAY.sunI) * st * 0.6;
+    sun.intensity = Math.max(0.35, sunI);
+    scene.environmentIntensity = DAY.env + (NIGHT.env - DAY.env) * n + (STORM.env - DAY.env) * st * 0.5;
+    this.stage.renderer.toneMappingExposure = 1.0 + n * 0.12;
+    tmpA.set(0);
+
+    // Snow: a steady fall, heavier and wind-blown in a blizzard.
+    this.snow.setCondition(0.5 + st * 0.5, 0.4 + st * 5.5, 1 + st * 0.6);
+  }
+}

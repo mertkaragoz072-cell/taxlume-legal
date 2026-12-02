@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CFG } from '../core/config';
+import { iceAt } from '../core/world';
 import { Rng } from '../core/rng';
 import { mergePair } from './geom';
 import { LAYOUT } from './layout';
@@ -29,6 +30,7 @@ export class Environment {
   private roadMat: Record<Theme, THREE.MeshStandardMaterial>;
   private paverMat: THREE.MeshStandardMaterial;
   private groundMat: THREE.MeshStandardMaterial;
+  private iceMat: THREE.MeshStandardMaterial;
   private tracksMat: THREE.MeshBasicMaterial;
   /** Meshes that were built from the pooled geometry (disposed with the environment). */
   triangleCount = 0;
@@ -42,6 +44,8 @@ export class Environment {
       downtown: new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.9, color: 0xffffff }),
     };
     this.groundMat = new THREE.MeshStandardMaterial({ map: snow, roughness: 0.9 });
+    // Black-ice blue and glossy: it mirrors the sky so an icy stretch reads at a glance.
+    this.iceMat = new THREE.MeshStandardMaterial({ map: snow, color: 0x9fd0ff, roughness: 0.08, metalness: 0.2, envMapIntensity: 1.8 });
     this.paverMat = new THREE.MeshStandardMaterial({ map: pavers, roughness: 0.85 });
     this.tracksMat = new THREE.MeshBasicMaterial({
       map: tireTrackTexture(),
@@ -120,7 +124,7 @@ export class Environment {
       return m;
     };
 
-    chunk.add(mesh(this.planes.road, this.roadMat[theme], true));
+    chunk.add(mesh(this.planes.road, iceAt(k * L + L / 2) ? this.iceMat : this.roadMat[theme], true));
     chunk.add(mesh(this.planes.sidewalk, this.paverMat, true));
     chunk.add(mesh(this.planes.ground, this.groundMat, true));
     if (theme === 'village' || rng.chance(0.6)) {

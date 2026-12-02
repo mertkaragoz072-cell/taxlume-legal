@@ -11,9 +11,15 @@ export interface UiHandlers {
   onToggleLang(): Lang;
   /** Garage: what is for sale and what the player has, and a tap on an outfit. */
   garage(): GarageState;
+  missions(): MissionsView;
   pickSkin(i: number): 'equipped' | 'bought' | 'poor';
   /** The garage sheet opened or closed (the 3D rider moves up to stay visible). */
   onGarage(open: boolean): void;
+}
+
+export interface MissionsView {
+  daily: { text: string; value: number; target: number; reward: number; done: boolean }[];
+  ach: { name: string; cur: number; target: number; reward: number; unlocked: boolean }[];
 }
 
 export interface GarageState {
@@ -30,6 +36,8 @@ export interface GameOverData {
   score: number;
   best: number;
   record: boolean;
+  /** Missions completed and achievements unlocked by this run, and the gold they paid. */
+  rewards: { lines: string[]; gold: number };
 }
 
 export interface HudState {
@@ -44,6 +52,8 @@ export interface HudState {
   goalDist: number;
   /** Side of the next shop when known: -1 left, 1 right, 0 unknown. */
   shopSide: number;
+  /** Tip time left (1 → 0) while carrying an order. */
+  orderTime: number;
   /** Remaining fraction (0..1, 0 = inactive) of each power-up. */
   power: { magnet: number; shield: number; turbo: number };
   /** Combo count, multiplier and the fraction of the combo window left. */
@@ -89,7 +99,7 @@ export class Ui {
   <div class="tagline" data-t="tagline"></div>
   <div class="menu-bottom">
     <button id="btnPlay" class="btn primary huge"><span data-t="play"></span></button>
-    <button id="btnGarage" class="btn secondary"><span data-t="garage"></span></button>
+    <div class="row2"><button id="btnMissions" class="btn secondary"><span data-t="missions"></span></button><button id="btnGarage" class="btn secondary"><span data-t="garage"></span></button></div>
     <div class="pills"><div class="bestpill"><span data-t="best"></span> <b id="menuBest">0</b></div><div class="bestpill"><span class="wico">${COIN_ICON}</span> <b id="menuWallet">0</b></div></div>
     <div class="studio" data-t="studio"></div>
   </div>
@@ -109,7 +119,7 @@ export class Ui {
   </div>
   <div id="combo" class="combo"><b id="comboMult">×2</b><span data-t="popCombo"></span><i><u id="comboBar"></u></i></div>
   <div id="pops" class="pops"></div>
-  <div id="order" class="order"><span id="orderIcon" class="oicon"></span><span id="orderText"></span><b id="orderDist"></b></div>
+  <div id="order" class="order"><span id="orderIcon" class="oicon"></span><span id="orderText"></span><b id="orderDist"></b><i class="obar"><u id="orderBar"></u></i></div>
   <div id="toast" class="toast"></div>
   <div id="hint" class="hint">
     <div class="hint-row"><span class="arrow">⇄</span><span data-t="hintMove"></span></div>
@@ -127,6 +137,14 @@ export class Ui {
   </div>
 </div>
 
+<div id="missionsSheet" class="screen modal sheetwrap">
+  <div class="card sheet tall">
+    <div class="sheet-head"><h2 data-t="missions"></h2></div>
+    <div id="missionList" class="mlist"></div>
+    <button id="btnMissionsClose" class="btn ghost wide"><span data-t="close"></span></button>
+  </div>
+</div>
+
 <div id="pause" class="screen modal">
   <div class="card">
     <h2 data-t="paused"></h2>
@@ -140,6 +158,7 @@ export class Ui {
   <div class="card over">
     <h2 data-t="gameOver"></h2>
     <div id="newBest" class="newbest"><span data-t="newBest"></span></div>
+    <div id="oRewards" class="rewards"></div>
     <div class="stats">
       <div class="stat"><span data-t="distance"></span><b id="oDist">0</b></div>
       <div class="stat"><span data-t="coins"></span><b id="oCoins">0</b></div>
@@ -167,6 +186,8 @@ export class Ui {
     };
     tap('btnPlay', () => this.h.onPlay());
     tap('btnGarage', () => this.openGarage());
+    tap('btnMissions', () => this.openMissions());
+    tap('btnMissionsClose', () => this.show('missionsSheet', false));
     tap('btnGarageClose', () => this.closeGarage());
     tap('btnPause', () => this.h.onPause());
     tap('btnResume', () => this.h.onResume());
@@ -238,6 +259,19 @@ export class Ui {
     this.el.oScore.textContent = fmt(d.score);
     this.el.oBest.textContent = fmt(d.best);
     this.el.newBest.classList.toggle('on', d.record);
+    const rw = this.el.oRewards;
+    rw.textContent = '';
+    rw.classList.toggle('on', d.rewards.lines.length > 0);
+    for (const line of d.rewards.lines) {
+      const row = document.createElement('div');
+      row.textContent = line;
+      rw.appendChild(row);
+    }
+    if (d.rewards.gold > 0) {
+      const g = document.createElement('b');
+      g.innerHTML = `<span class="wico">${COIN_ICON}</span>+${fmt(d.rewards.gold)}`;
+      rw.appendChild(g);
+    }
     this.show('over', true);
     this.show('hud', false);
   }
@@ -286,6 +320,9 @@ export class Ui {
     }
     const name = carrying ? t(this.lang, `item${s.order!.item}` as StrKey) : t(this.lang, 'findShop');
     const arrow = !carrying && s.shopSide !== 0 ? (s.shopSide < 0 ? '←' : '→') : '';
+    this.el.orderBar.style.width = carrying ? `${Math.round(s.orderTime * 100)}%` : '0%';
+    chip.classList.toggle('late', carrying && s.orderTime <= 0);
+    chip.classList.toggle('rush', carrying && s.orderTime > 0 && s.orderTime < 0.25);
     this.el.orderText.textContent = name;
     this.el.orderDist.textContent = `${arrow} ${fmt(s.goalDist)} ${t(this.lang, 'meters')}`.trim();
   }
@@ -319,6 +356,41 @@ export class Ui {
     host.appendChild(el);
     while (host.children.length > 3) host.firstElementChild?.remove();
     window.setTimeout(() => el.remove(), 1300);
+  }
+
+  private openMissions(): void {
+    const v = this.h.missions();
+    const list = this.el.missionList;
+    list.textContent = '';
+    const head = (key: StrKey): void => {
+      const h = document.createElement('h3');
+      h.textContent = t(this.lang, key);
+      list.appendChild(h);
+    };
+    const row = (text: string, cur: number, target: number, reward: number, done: boolean): void => {
+      const r = document.createElement('div');
+      r.className = `mrow${done ? ' done' : ''}`;
+      const top = document.createElement('div');
+      top.className = 'mtop';
+      const label = document.createElement('span');
+      label.textContent = text;
+      const gold = document.createElement('b');
+      gold.innerHTML = done ? '✓' : `<span class="wico">${COIN_ICON}</span>${fmt(reward)}`;
+      top.append(label, gold);
+      const bar = document.createElement('i');
+      const fill = document.createElement('u');
+      fill.style.width = `${Math.round(Math.min(1, cur / target) * 100)}%`;
+      bar.appendChild(fill);
+      const num = document.createElement('em');
+      num.textContent = `${fmt(Math.min(cur, target))} / ${fmt(target)}`;
+      r.append(top, bar, num);
+      list.appendChild(r);
+    };
+    head('daily');
+    for (const m of v.daily) row(m.text, m.value, m.target, m.reward, m.done);
+    head('achievements');
+    for (const a of v.ach) row(a.name, a.cur, a.target, a.reward, a.unlocked);
+    this.show('missionsSheet', true);
   }
 
   private openGarage(): void {

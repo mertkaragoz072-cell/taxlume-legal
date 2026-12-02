@@ -21,10 +21,10 @@ function icicles(b: GeoBuilder, x: number, y: number, z0: number, z1: number, rn
   }
 }
 
-function windowPane(b: GeoBuilder, g: GeoBuilder, x: number, y: number, z: number, w: number, h: number, lit: boolean, glass: number): void {
+function windowPane(b: GeoBuilder, g: GeoBuilder, x: number, y: number, z: number, w: number, h: number, lit: boolean, glass: number, nightLit = false): void {
   b.box(0.16, h + 0.2, w + 0.2, x, y, z, PAL.frame, { ao: 0.1, noGround: true });
   if (lit) g.box(0.08, h, w, x - 0.07, y, z, 0xffe3a0);
-  else b.box(0.08, h, w, x - 0.07, y, z, glass, { ao: 0.2, noGround: true });
+  else b.box(0.08, h, w, x - 0.07, y, z, glass, { ao: 0.2, noGround: true, alpha: nightLit ? 0.5 : 1 });
   b.box(0.03, h + 0.12, 0.06, x - 0.12, y, z, PAL.frame, { ao: 0, noGround: true });
   b.box(0.03, 0.06, w + 0.1, x - 0.12, y, z, PAL.frame, { ao: 0, noGround: true });
   b.rbox(0.3, 0.1, w + 0.3, 0.04, x - 0.08, y + h / 2 + 0.16, z, SNOW, { ao: 0, noGround: true });
@@ -75,7 +75,7 @@ export function villageHouse(B: Builders, rng: Rng, zc: number, len: number): { 
   // Windows either side of the door
   const wz = [dz - 3, dz + 3].filter((z) => z > zc - len / 2 + 0.9 && z < zc + len / 2 - 0.9);
   for (const z of wz) {
-    windowPane(b, g, F - 0.02, 2.5, z, 1.1, 1.4, rng.chance(0.35), PAL.glass);
+    windowPane(b, g, F - 0.02, 2.5, z, 1.1, 1.4, rng.chance(0.35), PAL.glass, rng.chance(0.7));
     b.rbox(0.16, 1.6, 0.4, 0.04, F - 0.1, 2.5, z - 0.95, shadeShutter(wall), { ao: 0.1 });
     b.rbox(0.16, 1.6, 0.4, 0.04, F - 0.1, 2.5, z + 0.95, shadeShutter(wall), { ao: 0.1 });
   }
@@ -150,7 +150,7 @@ export function cityBuilding(B: Builders, rng: Rng, zc: number, len: number): { 
     const y = groundH + floorH * (f + 0.5) + 0.2;
     for (let c = 0; c < cols; c++) {
       const z = zc - len / 2 + colW * (c + 0.5);
-      windowPane(b, g, F - 0.02, y, z, 1.05, 1.35, rng.chance(0.18), glass);
+      windowPane(b, g, F - 0.02, y, z, 1.05, 1.35, rng.chance(0.18), glass, rng.chance(0.62));
       if (f === 0 && rng.chance(0.3)) wreath(b, F - 0.2, y + 0.1, z, 0.27);
     }
   }
@@ -195,7 +195,7 @@ export function skyscraper(B: Builders, rng: Rng, x: number, z: number): void {
   b.rbox(w, H, d, 0.2, x, H / 2, z, col, { ao: 0.35 });
   const bands = Math.floor(H / 3);
   for (let i = 1; i < bands; i++) {
-    b.box(0.1, 1.15, w - 0.8, x - d / 2 - 0.04, i * 3 + 0.2, z, 0x9bd0ea, { ao: 0, noGround: true });
+    b.box(0.1, 1.15, w - 0.8, x - d / 2 - 0.04, i * 3 + 0.2, z, 0x9bd0ea, { ao: 0, noGround: true, alpha: rng.chance(0.7) ? 0.5 : 1 });
   }
   b.rbox(w + 0.3, 0.4, d + 0.3, 0.1, x, H + 0.2, z, PAL.trim, { ao: 0, noGround: true });
   b.rbox(w - 0.2, 0.3, d - 0.2, 0.1, x, H + 0.55, z, SNOW, { ao: 0, noGround: true });

@@ -7,6 +7,10 @@ import { SPECS, type Command } from './types';
  * the obstacles and coins ahead. It drives the unit tests (is every generated
  * track survivable?) and the `?autoplay` demo mode.
  */
+/** A moving obstacle meets the rider at its nominal spot: plan for that, not for where it is now. */
+const atS = (o: { s: number; ns?: number }): number => o.ns ?? o.s;
+const atX = (o: { x: number; nx?: number }): number => o.nx ?? o.x;
+
 export class Autopilot {
   private jumpedFor = new Set<number>();
   private duckedFor = new Set<number>();
@@ -27,8 +31,8 @@ export class Autopilot {
       const sp = SPECS[o.kind];
       if (!sp.solid && o.kind !== 'ramp') continue;
       if (o.smashed !== undefined) continue;
-      const front = o.s - sp.len / 2 - (p.s + CFG.player.halfL);
-      const back = o.s + sp.len / 2 - (p.s - CFG.player.halfL);
+      const front = atS(o) - sp.len / 2 - (p.s + CFG.player.halfL);
+      const back = atS(o) + sp.len / 2 - (p.s - CFG.player.halfL);
       if (back < 0 || front > look) continue;
       if (o.kind === 'arch') continue; // spans every lane, handled by ducking
       if (sp.jumpable) {
@@ -81,8 +85,8 @@ export class Autopilot {
     for (const o of g.obstacles) {
       const sp = SPECS[o.kind];
       if (!sp.jumpable && !sp.duckable) continue;
-      if (o.kind !== 'arch' && Math.abs(o.x - p.x) > sp.w / 2 + 0.2 && o.lane !== p.lane) continue;
-      const front = o.s - sp.len / 2 - (p.s + CFG.player.halfL);
+      if (o.kind !== 'arch' && Math.abs(atX(o) - p.x) > sp.w / 2 + 0.2 && o.lane !== p.lane) continue;
+      const front = atS(o) - sp.len / 2 - (p.s + CFG.player.halfL);
       if (front < -sp.len) continue;
       if (sp.jumpable && !this.jumpedFor.has(o.id) && front <= 0.3 * v && front > -0.5) {
         this.jumpedFor.add(o.id);

@@ -58,6 +58,13 @@ export const CFG = {
   score: {
     coinValue: 10,
   },
+  /** Icy stretches: the bike steers like it is on soap. */
+  ice: {
+    /** Lane-change speed multiplier on ice. */
+    laneMul: 0.5,
+    /** Extra space between obstacle rows on ice (reaction needs more room). */
+    gapMul: 1.22,
+  },
   /** Power-ups that float in the safe lane now and then. */
   power: {
     magnetTime: 9,
@@ -121,6 +128,9 @@ export const CFG = {
     rewardBase: 100,
     rewardStep: 20,
     rewardMax: 300,
+    /** Tip: delivering before the time budget pays up to `tipMax` × the reward, `tipGain` × the fraction of time left. */
+    tipMax: 0.5,
+    tipGain: 2.5,
   },
   death: {
     /** Seconds from crash until the game-over panel shows. */

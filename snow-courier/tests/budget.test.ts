@@ -16,12 +16,16 @@ const tris = (g: THREE.BufferGeometry): number =>
  * "just add 5000 windows" change fails CI instead of the player's phone.
  */
 describe('geometry budgets (triangles)', () => {
-  it('a street side stays light enough to show ~6 at once', () => {
+  it('every street-side variant stays light enough to show ~6 at once', () => {
+    const limit = { village: 17500, downtown: 24000 };
     for (const theme of ['village', 'downtown'] as const) {
-      const s = buildSide(theme, 1, true);
-      const total = tris(s.std) + tris(s.glow);
-      console.info(`${theme} side: ${total}`);
-      expect(total).toBeLessThan(theme === 'village' ? 15000 : 22000);
+      let worst = 0;
+      for (const seed of [1, 2, 3, 4, 101, 102, 103, 104]) {
+        const s = buildSide(theme, seed, seed < 100);
+        worst = Math.max(worst, tris(s.std) + tris(s.glow));
+      }
+      console.info(`${theme} side, worst of 8 variants: ${worst}`);
+      expect(worst).toBeLessThan(limit[theme]);
     }
   });
 
@@ -35,7 +39,7 @@ describe('geometry budgets (triangles)', () => {
       const v = vehicleGeometry(kind, 0);
       expect(tris(v.std) + tris(v.glow), kind).toBeLessThan(2400);
     }
-    for (const g of [obstacleGeo.barrier(0), obstacleGeo.snowman(0), obstacleGeo.ramp(), obstacleGeo.grandma(0)]) {
+    for (const g of [obstacleGeo.barrier(0), obstacleGeo.snowman(0), obstacleGeo.ramp(), obstacleGeo.grandma(0), obstacleGeo.sled(0), obstacleGeo.snowball()]) {
       expect(tris(g.std) + tris(g.glow)).toBeLessThan(2500);
     }
     // The festive arch is large and appears one at a time.

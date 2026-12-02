@@ -148,6 +148,31 @@ export function cloudTexture(): THREE.CanvasTexture {
   return finish(c, false, true);
 }
 
+/** A soft glowing moon disc with a few craters. */
+export function moonTexture(): THREE.CanvasTexture {
+  const s = 128;
+  const [c, ctx] = canvas(s, s);
+  const halo = ctx.createRadialGradient(s / 2, s / 2, s * 0.18, s / 2, s / 2, s / 2);
+  halo.addColorStop(0, 'rgba(235,242,255,0.55)');
+  halo.addColorStop(1, 'rgba(235,242,255,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, s, s);
+  const disc = ctx.createRadialGradient(s * 0.45, s * 0.42, 4, s / 2, s / 2, s * 0.22);
+  disc.addColorStop(0, '#ffffff');
+  disc.addColorStop(1, '#dfe8ff');
+  ctx.fillStyle = disc;
+  ctx.beginPath();
+  ctx.arc(s / 2, s / 2, s * 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(160,175,215,0.35)';
+  for (const [x, y, r] of [[0.46, 0.46, 0.04], [0.56, 0.54, 0.05], [0.5, 0.38, 0.025]]) {
+    ctx.beginPath();
+    ctx.arc(s * x, s * y, s * r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return finish(c, false, true);
+}
+
 /** Embossed gold star for the coin faces. */
 export function coinFaceTexture(): THREE.CanvasTexture {
   const s = 128;

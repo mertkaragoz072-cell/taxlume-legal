@@ -3,7 +3,7 @@ import { Game } from './core/game';
 import type { GameEvent } from './core/types';
 import { AudioFx } from './audio/audio';
 import { SwipeInput } from './input/swipe';
-import { t, type Lang, type StrKey } from './i18n';
+import { achName, missionText, t, type Lang, type StrKey } from './i18n';
 import { haptic, onNativeCommand, post } from './platform/bridge';
 import { loadProfile, saveProfile, type Profile } from './platform/storage';
 import { CameraRig } from './render/camera';
@@ -13,12 +13,14 @@ import { PlayerView } from './render/player';
 import { Stage } from './render/stage';
 import { CoinView, prewarmTraffic, TrafficView } from './render/traffic';
 import { StopsView } from './render/stops';
-import { Ui, type HudState } from './ui/ui';
+import { Atmosphere } from './render/atmosphere';
+import { Ui, type HudState, type MissionsView } from './ui/ui';
 import { PAL } from './render/palette';
 import { CFG, laneX } from './core/config';
 import { PowerupView } from './render/powerups';
 import { POWER_COLORS } from './render/models/powerups';
 import { SKINS } from './skins';
+import { ACHIEVEMENTS, applyRun, dayKey, emptyState, missionById, missionValue, rollDay, type MissionState } from './missions';
 
 export type Phase = 'loading' | 'menu' | 'playing' | 'paused' | 'dead';
 
@@ -50,6 +52,7 @@ export class App {
   readonly fx = new Particles();
   readonly snow = new Snowfall();
   readonly cam: CameraRig;
+  readonly atmosphere: Atmosphere;
   readonly audio = new AudioFx();
   readonly ui: Ui;
   readonly input: SwipeInput;
@@ -71,6 +74,7 @@ export class App {
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.stage = new Stage(canvas);
     this.cam = new CameraRig(this.stage.camera);
+    this.atmosphere = new Atmosphere(this.stage, this.snow);
     this.stage.scene.add(this.env.group, this.traffic.group, this.stops.group, this.powerups.group, this.coins.mesh, this.player.root, this.fx.points, this.snow.points);
 
     this.audio.setMuted(this.profile.muted);
@@ -103,6 +107,7 @@ export class App {
           skins: SKINS.map((k) => ({ price: k.price, colors: [k.bike, k.jacket, k.helmet] as [number, number, number] })),
         }),
         pickSkin: (i) => this.pickSkin(i),
+        missions: () => this.missionsView(),
         onGarage: (open) => this.cam.setGarage(open),
       },
       this.profile.lang ?? undefined,
@@ -143,6 +148,51 @@ export class App {
       else if (e.key === 'Enter' && this.phase === 'dead' && this.overTimer <= 0 && !onButton) this.startRun();
     });
   }
+
+  /** Today's missions, rolled over if the date changed. */
+  private missionState(): MissionState {
+    const today = dayKey();
+    const p = this.profile;
+    p.missions = rollDay(p.missions ?? emptyState(today), today);
+    return p.missions;
+  }
+
+  private missionsView(): MissionsView {
+    const st = this.missionState();
+    const lang = this.ui.lang;
+    const ctx = { ownedSkins: this.profile.owned.length, totalSkins: SKINS.length };
+    return {
+      daily: st.ids.flatMap((id) => {
+        const m = missionById(id);
+        if (!m) return [];
+        const done = st.done.includes(id);
+        return [{ text: missionText(lang, m.metric, m.scope, m.target), value: done ? m.target : (st.progress[id] ?? 0), target: m.target, reward: m.reward, done }];
+      }),
+      ach: ACHIEVEMENTS.map((a) => {
+        const [cur, target] = a.progress(st.totals, ctx);
+        return { name: achName(lang, a.id), cur, target, reward: a.reward, unlocked: st.ach.includes(a.id) };
+      }),
+    };
+  }
+
+  /** During a run: announce single-run missions the moment they are reached (they are paid when the run ends). */
+  private checkMissions(): void {
+    const st = this.missionState();
+    const run = this.game.runStats();
+    for (const id of st.ids) {
+      const m = missionById(id);
+      if (!m || m.scope !== 'run' || st.done.includes(id) || this.popped.has(id)) continue;
+      if (missionValue(m, st, run) >= m.target) {
+        this.popped.add(id);
+        this.ui.pop('missionDone', `+${m.reward}`, 'green');
+        this.audio.mission();
+        haptic('success');
+      }
+    }
+  }
+
+  private popped = new Set<string>();
+  private missionTimer = 0;
 
   /** Gold available to spend in the garage. */
   get wallet(): number {
@@ -255,6 +305,7 @@ export class App {
     this.phase = 'playing';
     this.input.enabled = true;
     this.overTimer = 0;
+    this.popped.clear();
     g.start();
     this.ui.showHud();
     this.ui.hideHint();
@@ -335,6 +386,19 @@ export class App {
     const g = this.game;
     const record = g.score > this.profile.best;
     const p = this.profile;
+    const lang = this.ui.lang;
+    const judged = applyRun(
+      this.missionState(),
+      g.runStats(),
+      { ownedSkins: p.owned.length, totalSkins: SKINS.length },
+      dayKey(),
+    );
+    p.missions = judged.state;
+    const lines = [
+      ...judged.result.missions.map((m) => `✓ ${missionText(lang, m.metric, m.scope, m.target)}  +${m.reward}`),
+      ...judged.result.achievements.map((a) => `★ ${achName(lang, a.id)}  +${a.reward}`),
+    ];
+    p.totalCoins += judged.result.gold;
     p.best = Math.max(p.best, g.score);
     p.bestDistance = Math.max(p.bestDistance, Math.floor(g.distance));
     p.totalCoins += g.coins;
@@ -342,7 +406,15 @@ export class App {
     p.totalDeliveries += g.deliveries;
     p.runs += 1;
     saveProfile(p);
-    this.ui.showGameOver({ distance: g.distance, coins: g.coins, deliveries: g.deliveries, score: g.score, best: p.best, record });
+    this.ui.showGameOver({
+      distance: g.distance,
+      coins: g.coins,
+      deliveries: g.deliveries,
+      score: g.score,
+      best: p.best,
+      record,
+      rewards: { lines, gold: judged.result.gold },
+    });
     if (record) {
       this.audio.record();
       haptic('success');
@@ -379,6 +451,7 @@ export class App {
     this.coins.sync(g.pickups, g.p.s, this.time);
     this.player.update(g, this.phase === 'paused' ? 0 : dt, this.time, this.fx);
     this.cam.update(g, this.phase === 'paused' ? 0 : dt, this.stage.baseFov, this.player.anchor.position);
+    this.atmosphere.update(g.p.s);
     this.stage.followSun(g.p.x * 0.5, -6);
     this.stage.sky.update(this.phase === 'paused' ? 0 : dt, this.stage.camera.position);
     this.snow.update(this.time, g.p.s);
@@ -389,6 +462,11 @@ export class App {
       if (this.uiTimer <= 0) {
         this.uiTimer = 0.06;
         this.ui.updateHud(this.hudState());
+        this.missionTimer -= 0.06;
+        if (this.missionTimer <= 0) {
+          this.missionTimer = 0.5;
+          this.checkMissions();
+        }
         this.ui.setSpeedFx((g.speed - 24) / 16);
       }
     }
@@ -445,7 +523,7 @@ export class App {
           break;
         case 'deliver':
           this.audio.deliver();
-          this.ui.toast('delivered', `+${e.reward}`);
+          this.ui.toast('delivered', e.tip > 0 ? `+${e.reward}  ·  +${e.tip} ${t(this.ui.lang, 'tip')}` : `+${e.reward}`);
           haptic('success');
           this.confetti(e.stop.side * 8.9, 2.2, -(e.stop.s - g.p.s));
           break;
@@ -461,6 +539,12 @@ export class App {
           if (e.power === 'turbo') this.cam.addShake(0.5);
           break;
         }
+        case 'zone':
+          if (e.on) {
+            this.ui.pop(e.zone === 'ice' ? 'popIce' : 'popStorm', '', e.zone === 'ice' ? 'blue' : 'orange');
+            haptic('medium');
+          }
+          break;
         case 'powerEnd':
           this.audio.powerEnd();
           break;
@@ -517,6 +601,7 @@ export class App {
       order: g.order ? { item: g.order.item } : null,
       goalDist: g.goalDistance,
       shopSide: !g.order && shop ? shop.side : 0,
+      orderTime: g.orderTimeLeft,
       power: {
         magnet: g.power.magnet / CFG.power.magnetTime,
         shield: g.power.shield / CFG.power.shieldMax,

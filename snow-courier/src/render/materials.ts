@@ -5,14 +5,23 @@ import * as THREE from 'three';
  * alpha 0 = an emissive light (lamp, Christmas bulb, tail light) that ignores
  * lighting. That lets lit and glowing parts live in ONE geometry / draw call.
  */
+/** 0 by day, 1 deep at night. Windows tagged with alpha 0.5 light up as it rises. */
+export const nightUniform = { value: 0 };
+
 function withGlow<T extends THREE.MeshStandardMaterial>(m: T): T {
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.uNight = nightUniform;
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uNight;')
       .replace(
         '#include <color_fragment>',
         `#if defined( USE_COLOR_ALPHA )
-          diffuseColor.rgb *= vColor.rgb * vColor.a;
-          vec3 glowRGB = vColor.rgb * (1.0 - vColor.a);
+          // alpha 1: lit surface · ~0.5: a window that glows warm at night · 0: always glowing
+          float aG = vColor.a;
+          float isGlow = 1.0 - step(0.25, aG);
+          float isWin = step(0.25, aG) * (1.0 - step(0.75, aG));
+          diffuseColor.rgb *= vColor.rgb * (1.0 - isGlow) * (1.0 - isWin * uNight * 0.75);
+          vec3 glowRGB = vColor.rgb * isGlow + mix(vColor.rgb, vec3(1.0, 0.8, 0.42), 0.85) * isWin * uNight;
         #else
           vec3 glowRGB = vec3(0.0);
         #endif`,
