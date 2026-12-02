@@ -37,7 +37,7 @@ function twistGeometry(src: THREE.BufferGeometry, twist: number, shiftX: number)
     const y = p.getY(i);
     const z = p.getZ(i);
     // full twist below the chest, none above the shoulders (the head keeps looking ahead)
-    const k = 1 - smooth(0.45, 0.85, y);
+    const k = 1 - smooth(0.28, 0.6, y);
     const a = twist * k;
     const c = Math.cos(a);
     const s = Math.sin(a);
@@ -84,7 +84,8 @@ export function poseCourier(src: CourierGeos, pose: CourierPose): CourierGeos {
   const helmet = twistGeometry(src.helmet, pose.twist, pose.shiftX);
   const torso = (x: number, y: number, z: number): boolean => {
     if (y < pose.cutY) return false; // legs and pelvis
-    if (y > 0.64) return true; // neck, head
+    if (y > 0.66) return true; // neck, head
+    if (y > 0.5) return Math.abs(x) < pose.halfW + 0.1; // collar and shoulders: keep it whole, the face and the fur collar sit here
     return Math.abs(x) < pose.halfW && z > pose.frontZ; // arms are wider than the torso or reach forward
   };
   return { body: trim(body, torso), jacket: trim(jacket, torso), helmet };
