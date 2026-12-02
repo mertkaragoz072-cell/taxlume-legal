@@ -35,6 +35,9 @@ import { EventBanner } from "./src/components/EventBanner";
 import { FlashDealBanner } from "./src/components/FlashDealBanner";
 import { MerchantOfferModal } from "./src/components/MerchantOfferModal";
 import { ONBOARDING_STEPS } from "./src/economy/onboarding";
+import { useAds } from "./src/ads/AdsContext";
+import { isNaturalBreak } from "./src/ads/interstitialSchedule";
+import { modalQueue } from "./src/economy/modalQueue";
 import { MiniQuestStrip } from "./src/components/MiniQuestStrip";
 import { NextGoalStrip } from "./src/components/NextGoalStrip";
 import { GradientFill } from "./src/components/GradientFill";
@@ -122,8 +125,10 @@ function Game() {
     t,
     netWorth,
     start,
+    started,
     hydrated,
   } = useEconomyContext();
+  const { maybeShowInterstitial } = useAds();
   const sounds = useSoundEffects();
   const [screen, setScreen] = useState<ScreenId>("market");
   const [questHubOpen, setQuestHubOpen] = useState(false);
@@ -349,6 +354,41 @@ function Game() {
     !caravanTutorialSkipped &&
     !mentorActive;
   const caravanStepDef = caravanTutorialActive ? CARAVAN_STEPS[caravanTutorialStep] : null;
+
+  // A full-screen ad may appear (at most once in ten minutes, see
+  // ads/interstitialSchedule.ts) only between two things the player does: when they
+  // change tab or start a purchase, or when whatever was asking for their attention
+  // is closed. Never while they are learning the game, answering something, or
+  // reading a result.
+  const somethingWaiting =
+    titleVisible ||
+    questHubOpen ||
+    difficultyModalVisible ||
+    tutorialVisible ||
+    nameModalVisible ||
+    speedBoostModalVisible ||
+    doctrineModalVisible ||
+    caravanTutorialActive ||
+    Boolean(
+      state.pendingDecision ||
+      state.pendingRequest ||
+      state.pendingRivalOffer ||
+      state.offlineSummary ||
+      state.merveRankUp ||
+      state.merchantOffer
+    ) ||
+    state.dailyBonusPending != null;
+  const adBreak = isNaturalBreak({
+    started,
+    gameOver: state.gameOver,
+    onboardingDone: state.onboardingStep >= ONBOARDING_STEPS.length,
+    mentorActive,
+    somethingWaiting,
+  });
+  const constructionCount = state.construction?.length ?? 0;
+  useEffect(() => {
+    if (adBreak) void maybeShowInterstitial();
+  }, [adBreak, screen, constructionCount, maybeShowInterstitial]);
   const caravanSpotlight = caravanStepDef?.spotlight ?? null;
 
   const nextCaravanStep = () => {
@@ -399,24 +439,17 @@ function Game() {
     );
   }
 
-  // Decisions, requests and rival offers interrupt whatever the player is
-  // doing — that is the point of them — but not while something that has to
-  // be answered first is already up. The daily wheel belongs on this list
-  // beside the tutorial and the offline summary: it opens on hydrate, and
-  // react-native-web portals modals in mount order, so an event that spawns
-  // a few seconds later lands *on top* of the wheel and buries the claim
-  // button under a villager asking for honey.
-  const holdInterruptions =
-    Boolean(state.offlineSummary) ||
-    tutorialVisible ||
-    mentorActive ||
-    caravanTutorialActive ||
-    state.dailyBonusPending !== null;
-  // Merve's rank-up congratulations is itself an interruption, so it waits
-  // behind the others above, but it also shouldn't get buried under a
-  // villager request the instant it's clear to show — same reasoning as
-  // the comment above, just one layer further in.
-  const holdForOtherInterruptions = holdInterruptions || Boolean(state.merveRankUp);
+  // Decisions, requests, rival offers, the daily wheel and Merve's rank-up all
+  // interrupt, but they queue in one fixed order (see modalQueue.ts) so one is
+  // never buried under another and none waits for one behind it.
+  const queue = modalQueue({
+    offlineSummary: Boolean(state.offlineSummary),
+    tutorialVisible,
+    mentorActive,
+    caravanTutorialActive,
+    dailyBonusPending: state.dailyBonusPending !== null,
+    merveRankUp: Boolean(state.merveRankUp),
+  });
 
   return (
     // The wood backdrop and season scrim fill the whole screen, notch and home
@@ -527,9 +560,9 @@ function Game() {
             {/* Zero-height so it takes no room: the badge floats just above the tab
             bar, over the bottom of whichever screen is showing. */}
             <View style={styles.badgeDock} pointerEvents="box-none">
-              <QuestBadge onOpen={() => setQuestHubOpen(true)} hidden={holdInterruptions} />
+              <QuestBadge onOpen={() => setQuestHubOpen(true)} hidden={!queue.interruptions} />
             </View>
-            {!holdForOtherInterruptions && <MerchantOfferModal />}
+            {queue.interruptions && <MerchantOfferModal />}
             <QuestHub visible={questHubOpen} onClose={() => setQuestHubOpen(false)} />
             <GuildHub sounds={sounds} />
 
@@ -582,24 +615,24 @@ function Game() {
             <OfflineSummaryModal summary={state.offlineSummary} onDismiss={dismissOfflineSummary} />
 
             <MerveRankUpModal
-              rankUp={holdInterruptions ? null : state.merveRankUp}
+              rankUp={queue.merveRankUp ? state.merveRankUp : null}
               onDismiss={dismissMerveRankUp}
               sounds={sounds}
             />
 
             <DecisionModal
-              decision={holdForOtherInterruptions ? null : state.pendingDecision}
+              decision={queue.interruptions ? state.pendingDecision : null}
               onResolve={resolveDecision}
             />
 
             <VillagerRequestModal
-              request={holdForOtherInterruptions ? null : state.pendingRequest}
+              request={queue.interruptions ? state.pendingRequest : null}
               holding={state.pendingRequest ? state.goods[state.pendingRequest.goodId] : null}
               onResolve={resolveRequest}
             />
 
             <RivalTraderModal
-              offer={holdForOtherInterruptions ? null : state.pendingRivalOffer}
+              offer={queue.interruptions ? state.pendingRivalOffer : null}
               holding={state.pendingRivalOffer ? state.goods[state.pendingRivalOffer.goodId] : null}
               onResolve={resolveRivalOffer}
             />
@@ -624,12 +657,9 @@ function Game() {
             />
 
             <DailyRewardWheelModal
-              visible={
-                !state.offlineSummary &&
-                !state.merveRankUp &&
-                !tutorialVisible &&
-                state.dailyBonusPending !== null
-              }
+              // The wheel goes before Merve's rank-up (see modalQueue.ts): each
+              // waiting on the other once froze the game for good.
+              visible={queue.wheel}
               amount={state.dailyBonusPending ?? 0}
               streakCount={state.streak.count}
               onDismiss={dismissDailyBonus}

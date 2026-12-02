@@ -1035,6 +1035,7 @@ export const STRINGS = {
     },
     ads: {
       mockTitle: "Reklam (deneme)",
+      mockBreak: "Reklam arası (deneme)",
       mockNote: "Gerçek bir reklam ağı bağlı değil; bu bir deneme reklamıdır.",
       mockClose: "Kapat (ödül yok)",
     },
@@ -3050,6 +3051,7 @@ export const STRINGS = {
     },
     ads: {
       mockTitle: "Ad (test)",
+      mockBreak: "Ad break (test)",
       mockNote: "No real ad network is connected; this is a test ad.",
       mockClose: "Close (no reward)",
     },

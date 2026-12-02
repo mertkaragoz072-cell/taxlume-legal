@@ -134,7 +134,24 @@ const IGNORE_CONSOLE = /navigator\.vibrate/;
                   }
                   p = p.parentElement;
                 }
-                if (!clipped) edge.push((e.innerText || e.tagName || "").slice(0, 30).replace(/\n/g, " "));
+                // A confetti piece mid-flight or mid-fade is not a layout problem: a small
+                // square in the confetti palette, or anything (nearly) faded out.
+                const CONFETTI = [
+                  "rgb(255, 215, 94)",
+                  "rgb(240, 119, 106)",
+                  "rgb(95, 216, 132)",
+                  "rgb(111, 184, 242)",
+                  "rgb(197, 142, 224)",
+                  "rgb(79, 195, 201)",
+                  "rgb(224, 161, 63)",
+                ];
+                let invisible =
+                  b.width <= 24 && b.height <= 24 && CONFETTI.includes(getComputedStyle(e).backgroundColor);
+                for (let q = e; q && q !== document.body && !invisible; q = q.parentElement) {
+                  if (Number(getComputedStyle(q).opacity) < 0.1) invisible = true;
+                }
+                if (!clipped && !invisible)
+                  edge.push((e.innerText || e.tagName || "").slice(0, 30).replace(/\n/g, " "));
               }
             });
             document.querySelectorAll("div").forEach((e) => {

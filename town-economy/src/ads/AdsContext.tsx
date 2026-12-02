@@ -1,9 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { AppState, Modal, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../components/AppText";
 import { useEconomyContext } from "../economy/EconomyContext";
 import { FONT } from "../theme";
 import { createAdmobProvider } from "./admobProvider";
+import { interstitialDue } from "./interstitialSchedule";
 
 /** Rewarded ads, as the game needs them: ask for one, find out whether the
  * player watched it to the end. Which ad network answers is decided in one
@@ -12,15 +13,26 @@ import { createAdmobProvider } from "./admobProvider";
 export interface RewardedAdProvider {
   /** resolves true only if the ad was watched through and the reward is earned */
   showRewarded(): Promise<boolean>;
+  /** a full-screen ad between two moments of play; resolves true if one was shown.
+   * Absent when the build has no interstitial ad unit, so none is ever shown. */
+  showInterstitial?(): Promise<boolean>;
 }
 
 interface AdsValue {
   /** whether a rewarded ad can be offered right now */
   available: boolean;
   showRewarded: () => Promise<boolean>;
+  /** Shows a full-screen ad if one is due (at most one per interval, counted from
+   * the last ad of any kind) and the build has one. The caller decides whether
+   * this is a good moment (see isNaturalBreak). Resolves true if one was shown. */
+  maybeShowInterstitial: () => Promise<boolean>;
 }
 
-const AdsContext = createContext<AdsValue>({ available: false, showRewarded: async () => false });
+const AdsContext = createContext<AdsValue>({
+  available: false,
+  showRewarded: async () => false,
+  maybeShowInterstitial: async () => false,
+});
 
 /** No real network yet. EXPO_PUBLIC_ADS_MOCK=1 turns on a pretend ad (a few
  * seconds of waiting) for development and screenshots; a real network plugs in
@@ -43,21 +55,62 @@ export function AdsProvider({
   provider?: "mock" | RewardedAdProvider | null;
 }) {
   const provider = useMemo(() => (given !== undefined ? given : getAdProvider()), [given]);
-  const [pending, setPending] = useState<((ok: boolean) => void) | null>(null);
+  const [pending, setPending] = useState<{
+    done: (ok: boolean) => void;
+    kind: "rewarded" | "interstitial";
+  } | null>(null);
+  // When the last ad of any kind ended (or the player last came back to the app).
+  // Starts at mount: nobody sees an ad in their first ten minutes.
+  const lastAdAt = useRef(0);
+  useEffect(() => {
+    lastAdAt.current = Date.now();
+    const sub = AppState.addEventListener("change", (status) => {
+      if (status === "active") lastAdAt.current = Date.now();
+    });
+    return () => sub.remove();
+  }, []);
 
   const showRewarded = useCallback(async (): Promise<boolean> => {
     if (!provider) return false;
-    if (provider === "mock") return new Promise<boolean>((resolve) => setPending(() => resolve));
-    try {
-      return await provider.showRewarded();
-    } catch {
-      return false;
+    let ok: boolean;
+    if (provider === "mock") {
+      ok = await new Promise<boolean>((resolve) => setPending({ done: resolve, kind: "rewarded" }));
+    } else {
+      try {
+        ok = await provider.showRewarded();
+      } catch {
+        ok = false;
+      }
     }
+    // Having just chosen to watch one, the player gets a full interval of peace.
+    if (ok) lastAdAt.current = Date.now();
+    return ok;
+  }, [provider]);
+
+  const maybeShowInterstitial = useCallback(async (): Promise<boolean> => {
+    if (!provider) return false;
+    if (provider !== "mock" && !provider.showInterstitial) return false;
+    if (!interstitialDue(Date.now(), lastAdAt.current)) return false;
+    // Claim the slot first so two triggers in a row cannot both show one.
+    lastAdAt.current = Date.now();
+    let shown: boolean;
+    if (provider === "mock") {
+      shown = await new Promise<boolean>((resolve) => setPending({ done: resolve, kind: "interstitial" }));
+    } else {
+      try {
+        shown = (await provider.showInterstitial?.()) ?? false;
+      } catch {
+        shown = false;
+      }
+    }
+    // Restart the clock when it ended, so the next one is a full interval away.
+    if (shown) lastAdAt.current = Date.now();
+    return shown;
   }, [provider]);
 
   const value = useMemo<AdsValue>(
-    () => ({ available: provider !== null, showRewarded }),
-    [provider, showRewarded]
+    () => ({ available: provider !== null, showRewarded, maybeShowInterstitial }),
+    [provider, showRewarded, maybeShowInterstitial]
   );
 
   return (
@@ -65,8 +118,9 @@ export function AdsProvider({
       {children}
       {pending && (
         <MockAd
+          kind={pending.kind}
           onDone={(ok) => {
-            pending(ok);
+            pending.done(ok);
             setPending(null);
           }}
         />
@@ -80,7 +134,7 @@ export function useAds(): AdsValue {
 }
 
 /** A stand-in ad: counts down, then pays out. Closing it early earns nothing. */
-function MockAd({ onDone }: { onDone: (ok: boolean) => void }) {
+function MockAd({ onDone, kind }: { onDone: (ok: boolean) => void; kind: "rewarded" | "interstitial" }) {
   const { t } = useEconomyContext();
   const [left, setLeft] = useState(MOCK_SECONDS);
   const doneRef = useRef(false);
@@ -100,7 +154,7 @@ function MockAd({ onDone }: { onDone: (ok: boolean) => void }) {
     <Modal visible transparent animationType="fade" onRequestClose={() => onDone(false)}>
       <View style={styles.backdrop}>
         <View style={styles.box}>
-          <Text style={styles.title}>{t("ads.mockTitle")}</Text>
+          <Text style={styles.title}>{t(kind === "interstitial" ? "ads.mockBreak" : "ads.mockTitle")}</Text>
           <Text style={styles.count}>{Math.max(0, left)}</Text>
           <Text style={styles.note}>{t("ads.mockNote")}</Text>
           <Pressable

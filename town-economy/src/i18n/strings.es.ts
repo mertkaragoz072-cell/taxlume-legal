@@ -1032,6 +1032,7 @@ export const es = {
   },
   ads: {
     mockTitle: "Anuncio (prueba)",
+    mockBreak: "Pausa publicitaria (prueba)",
     mockNote: "No hay ninguna red de anuncios real conectada; este es un anuncio de prueba.",
     mockClose: "Cerrar (sin recompensa)",
   },

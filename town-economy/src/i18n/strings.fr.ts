@@ -1035,6 +1035,7 @@ export const fr = {
   },
   ads: {
     mockTitle: "Pub (test)",
+    mockBreak: "Pause pub (test)",
     mockNote: "Aucun vrai réseau publicitaire n'est connecté ; ceci est une pub de test.",
     mockClose: "Fermer (sans récompense)",
   },

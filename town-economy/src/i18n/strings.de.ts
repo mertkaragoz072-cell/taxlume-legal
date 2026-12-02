@@ -1035,6 +1035,7 @@ export const de = {
   },
   ads: {
     mockTitle: "Werbung (Test)",
+    mockBreak: "Werbepause (Test)",
     mockNote: "Es ist kein echtes Werbenetzwerk verbunden; das ist eine Testwerbung.",
     mockClose: "Schließen (keine Belohnung)",
   },
