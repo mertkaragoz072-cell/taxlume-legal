@@ -4,6 +4,7 @@ import { mats } from '../materials';
 import { loft, orientOutward, type V3 } from './carloft';
 import { fender, shell, stations, tyre, type Paint } from './bikeloft';
 import { glbModel, type GlbModel } from './glb';
+import { poseCourier, type CourierPose } from './pose';
 
 const BASE = {
   teal: 0x2fb7a8,
@@ -239,6 +240,39 @@ function hatShapes(b: GeoBuilder, C: Pal, hat: Hat, at: (x: number, y: number, z
   }
 }
 
+/** The arms to the grips and the legs to the footrests (the same for the built-in rider and the Tripo courier). */
+function limbs(b: GeoBuilder, C: Pal, seat: Seat, at: (x: number, y: number, z: number) => THREE.Vector3, H: THREE.Vector3): void {
+  // Arms to the grips: padded sleeves with fur cuffs, and mittens with a thumb
+  for (const sx of [-1, 1]) {
+    const shoulder = at(sx * 0.34, H.y + 0.5, H.z - 0.1);
+    const elbow = at(sx * 0.44, H.y + 0.34, H.z - 0.38);
+    const hand = at(sx * seat.grip.x, seat.grip.y, seat.grip.z + 0.02);
+    b.sphere(0.125, shoulder.x, shoulder.y, shoulder.z, C.jacket, { ao: 0, seg: 8 });
+    b.limb(0.105, shoulder, elbow, C.jacket, { ao: 0 });
+    b.sphere(0.112, elbow.x, elbow.y, elbow.z, C.jacketShade, { ao: 0, seg: 8 });
+    b.limb(0.095, elbow, hand, C.jacketShade, { ao: 0 });
+    const wrist = new THREE.Vector3().lerpVectors(elbow, hand, 0.82);
+    b.sphere(0.1, wrist.x, wrist.y, wrist.z, C.fur, { ao: 0, seg: 8, sy: 0.7 });
+    b.sphere(0.1, hand.x, hand.y, hand.z, C.glove, { seg: 8, ao: 0 });
+    b.sphere(0.045, hand.x - sx * 0.07, hand.y + 0.05, hand.z - 0.03, C.glove, { seg: 6, ao: 0 });
+  }
+  // Legs: thigh to knee to boot on the footrest
+  for (const sx of [-1, 1]) {
+    const hip = at(sx * 0.2, H.y, H.z);
+    const knee = at(sx * 0.27, H.y + 0.06, H.z - 0.5);
+    const foot = at(sx * 0.27, seat.footY, seat.footZ);
+    b.limb(0.13, hip, knee, C.jeans, { ao: 0 });
+    b.sphere(0.125, knee.x, knee.y, knee.z, C.jeans, { ao: 0, seg: 8 });
+    b.limb(0.105, knee, foot, C.jeans, { ao: 0 });
+    // boots: a soft upper with a fur cuff, a darker sole and a rounded toe
+    b.rbox(0.2, 0.15, 0.34, 0.06, foot.x, foot.y - 0.02, foot.z - 0.06, C.boot, { ao: 0 });
+    b.rbox(0.215, 0.04, 0.38, 0.015, foot.x, foot.y - 0.1, foot.z - 0.07, 0x2b2e38, { ao: 0 });
+    b.sphere(0.1, foot.x, foot.y - 0.03, foot.z - 0.22, C.boot, { ao: 0, sy: 0.8, seg: 8 });
+    const cuff = new THREE.Vector3().lerpVectors(knee, foot, 0.9);
+    b.sphere(0.11, cuff.x, cuff.y, cuff.z, C.fur, { ao: 0, sy: 0.6, seg: 8 });
+  }
+}
+
 function riderGeometry(C: Pal, seat: Seat, hat: Hat): THREE.BufferGeometry {
   const b = new GeoBuilder();
   b.groundAO = 0;
@@ -305,35 +339,7 @@ function riderGeometry(C: Pal, seat: Seat, hat: Hat): THREE.BufferGeometry {
     b.limb(0.014, at(sx * 0.27, H.y + 0.86, H.z - 0.1), at(sx * 0.1, H.y + 0.7, H.z - 0.24), 0x2e3340, { ao: 0 });
   }
   hatShapes(b, C, hat, at, H);
-  // Arms to the grips: padded sleeves with fur cuffs, and mittens with a thumb
-  for (const sx of [-1, 1]) {
-    const shoulder = at(sx * 0.34, H.y + 0.5, H.z - 0.1);
-    const elbow = at(sx * 0.44, H.y + 0.34, H.z - 0.38);
-    const hand = at(sx * seat.grip.x, seat.grip.y, seat.grip.z + 0.02);
-    b.sphere(0.125, shoulder.x, shoulder.y, shoulder.z, C.jacket, { ao: 0, seg: 8 });
-    b.limb(0.105, shoulder, elbow, C.jacket, { ao: 0 });
-    b.sphere(0.112, elbow.x, elbow.y, elbow.z, C.jacketShade, { ao: 0, seg: 8 });
-    b.limb(0.095, elbow, hand, C.jacketShade, { ao: 0 });
-    const wrist = new THREE.Vector3().lerpVectors(elbow, hand, 0.82);
-    b.sphere(0.1, wrist.x, wrist.y, wrist.z, C.fur, { ao: 0, seg: 8, sy: 0.7 });
-    b.sphere(0.1, hand.x, hand.y, hand.z, C.glove, { seg: 8, ao: 0 });
-    b.sphere(0.045, hand.x - sx * 0.07, hand.y + 0.05, hand.z - 0.03, C.glove, { seg: 6, ao: 0 });
-  }
-  // Legs: thigh to knee to boot on the footrest
-  for (const sx of [-1, 1]) {
-    const hip = at(sx * 0.2, H.y, H.z);
-    const knee = at(sx * 0.27, H.y + 0.06, H.z - 0.5);
-    const foot = at(sx * 0.27, seat.footY, seat.footZ);
-    b.limb(0.13, hip, knee, C.jeans, { ao: 0 });
-    b.sphere(0.125, knee.x, knee.y, knee.z, C.jeans, { ao: 0, seg: 8 });
-    b.limb(0.105, knee, foot, C.jeans, { ao: 0 });
-    // boots: a soft upper with a fur cuff, a darker sole and a rounded toe
-    b.rbox(0.2, 0.15, 0.34, 0.06, foot.x, foot.y - 0.02, foot.z - 0.06, C.boot, { ao: 0 });
-    b.rbox(0.215, 0.04, 0.38, 0.015, foot.x, foot.y - 0.1, foot.z - 0.07, 0x2b2e38, { ao: 0 });
-    b.sphere(0.1, foot.x, foot.y - 0.03, foot.z - 0.22, C.boot, { ao: 0, sy: 0.8, seg: 8 });
-    const cuff = new THREE.Vector3().lerpVectors(knee, foot, 0.9);
-    b.sphere(0.11, cuff.x, cuff.y, cuff.z, C.fur, { ao: 0, sy: 0.6, seg: 8 });
-  }
+  limbs(b, C, seat, at, H);
   return b.build();
 }
 
@@ -626,6 +632,9 @@ export interface RiderLook {
   hat?: Hat;
 }
 
+/** How the Tripo courier is re-posed (see pose.ts): untwisted, arms and legs cut away (they are built in code). */
+const COURIER_POSE: CourierPose = { twist: 0.45, shiftX: 0, cutY: -0.1, halfW: 0.3, frontZ: -0.4 };
+
 /** Builds the rider on their machine, facing -Z, standing on the road at the origin. */
 export function createRider(look: RiderLook = {}): Rider {
   const { vehicle = 'scooter', hat = 'pompom', ...palette } = look;
@@ -677,7 +686,12 @@ export function createRider(look: RiderLook = {}): Rider {
     // The Tripo courier: the jacket and the helmet are grey in the texture, so the outfit's colour tints them.
     const part = (geo: THREE.BufferGeometry, color: number): THREE.Mesh =>
       mesh(geo, new THREE.MeshStandardMaterial({ map: courier.map, color, roughness: 0.8, metalness: 0 }));
-    body.add(part(courier.body, 0xffffff), part(courier.jacket, C.jacket), part(courier.helmet, C.helmet), mesh(modelHat(C, hat, courier)));
+    const posed = poseCourier({ body: courier.body, jacket: courier.jacket, helmet: courier.helmet }, COURIER_POSE);
+    const lb = new GeoBuilder();
+    lb.groundAO = 0;
+    const H = m.seat.hip;
+    limbs(lb, C, m.seat, (x, y, z) => new THREE.Vector3(x, y - H.y, z - H.z), H);
+    body.add(part(posed.body, 0xffffff), part(posed.jacket, C.jacket), part(posed.helmet, C.helmet), mesh(modelHat(C, hat, courier)), mesh(lb.build()));
   } else {
     body.add(mesh(riderGeometry(C, m.seat, hat)));
   }
