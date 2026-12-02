@@ -1,4 +1,11 @@
 export const de = {
+  nextGoal: {
+    title: "NÄCHSTES ZIEL",
+    buyNow: "{name} jetzt kaufbar!",
+    saveFor: "Noch {amount} bis {name}",
+    rank: "Noch {amount} bis {rank}",
+    go: "KAUF ›",
+  },
   season: {
     spring: "Frühling",
     summer: "Sommer",
@@ -1028,6 +1035,7 @@ export const de = {
   },
   ads: {
     mockTitle: "Werbung (Test)",
+    mockBreak: "Werbepause (Test)",
     mockNote: "Es ist kein echtes Werbenetzwerk verbunden; das ist eine Testwerbung.",
     mockClose: "Schließen (keine Belohnung)",
   },
@@ -1641,7 +1649,8 @@ export const de = {
   },
   invest: {
     sectionNote:
-      "Investiere in Gold, Anleihen, Immobilien, Öl, Getreide, Aktien und Krypto. Die Preise bewegen sich unabhängig vom Angebot – du kannst gewinnen, aber auch verlieren.",
+      "Die Preise der Anlagen bewegen sich unabhängig vom Angebot – du kannst gewinnen, aber auch verlieren. Mit deiner Stadt wachsen auch die Möglichkeiten: neue Anlagen öffnen sich.",
+    lockedTitle: "SPÄTER VERFÜGBAR",
     portfolioLabel: "Anlagewert",
     holdingLabel: "Du besitzt: {qty}",
     avgCostLabel: "Ø Kosten {price} 🪙",
@@ -1760,7 +1769,7 @@ export const de = {
     },
     invest: {
       title: "Eine Anlage kaufen",
-      description: "Kaufe im Anlagen-Tab Gold, Öl oder eine Aktie. Ein eigener Markt, ein eigener Vorteil.",
+      description: "Kaufe im Anlagen-Tab Gold. Ein eigener Markt, ein eigener Vorteil.",
     },
     quest: {
       title: "Ein Tagesziel erreichen",
@@ -1961,6 +1970,10 @@ export const de = {
     rivalTownOvertookYou: "🏘️ Die Rivalenstadt hat dich überholt! Ihr Vermögen hat {amount} 🪙 erreicht.",
     rivalTownOvertaken: "🎉 Du hast die Rivalenstadt überholt! Dein Vermögen hat {amount} 🪙 erreicht.",
     lostTreasureFound: "💰 Du hast einen verlorenen Schatz gefunden! +{amount} 🪙.",
+    inflationDanger1:
+      "⚠️ Die Inflation steigt in den Gefahrenbereich ({index}/{limit}). Senke die Steuern und stecke brachliegendes Bargeld in Waren oder Immobilien.",
+    inflationDanger2:
+      "🚨 Letzte Warnung! Inflation {index}/{limit}: Die Stadt steht kurz vor dem Zusammenbruch. Setze die Steuern auf null und gib Bargeld jetzt aus.",
     hyperinflationGameOver:
       "Hyperinflation! Die Wirtschaft der Stadt ist zusammengebrochen. Beginne von vorn.",
     dailyCheckInReturning: "🌅 Willkommen zurück! Tag {count} deiner Serie. +{bonus} 🪙 Tagesbonus.",

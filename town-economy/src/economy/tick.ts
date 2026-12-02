@@ -96,6 +96,7 @@ import {
   LOST_TREASURE_CHANCE,
   LOST_TREASURE_MIN_AMOUNT,
   LOST_TREASURE_PCT_OF_CASH,
+  LOST_TREASURE_MAX_PER_RANK,
   MAX_PRICE_STEP_PCT,
   MINI_QUEST_CHANCE,
   QUOTA_BANNER_MIN_BONUS,
@@ -830,7 +831,13 @@ export function tick(state: EconomyState): EconomyState {
   }
 
   if (Math.random() < LOST_TREASURE_CHANCE) {
-    const treasureAmount = Math.max(LOST_TREASURE_MIN_AMOUNT, Math.round(cash * LOST_TREASURE_PCT_OF_CASH));
+    const treasureAmount = Math.max(
+      LOST_TREASURE_MIN_AMOUNT,
+      Math.min(
+        Math.round(cash * LOST_TREASURE_PCT_OF_CASH),
+        LOST_TREASURE_MAX_PER_RANK * (state.townRankIndex + 1)
+      )
+    );
     cash += treasureAmount;
     dailyCashEarned += treasureAmount;
     newEvents.push({
@@ -898,6 +905,37 @@ export function tick(state: EconomyState): EconomyState {
       ...eventFields(state.language, "msg.hyperinflationGameOver"),
       tone: "bad",
     });
+  }
+
+  // A warning before the run can end: hyperinflation used to arrive with no
+  // notice a new player could act on. One at 70% of the limit, a last one at 90%,
+  // re-armed once the index has fallen well back.
+  let inflationWarnLevel = state.inflationWarnLevel ?? 0;
+  if (!gameOver) {
+    const danger = inflationIndex / config.hyperinflationIndex;
+    if (danger >= 0.9 && inflationWarnLevel < 2) {
+      inflationWarnLevel = 2;
+      newEvents.push({
+        id: nextId++,
+        ...eventFields(state.language, "msg.inflationDanger2", {
+          index: Math.round(inflationIndex),
+          limit: config.hyperinflationIndex,
+        }),
+        tone: "bad",
+      });
+    } else if (danger >= 0.7 && inflationWarnLevel < 1) {
+      inflationWarnLevel = 1;
+      newEvents.push({
+        id: nextId++,
+        ...eventFields(state.language, "msg.inflationDanger1", {
+          index: Math.round(inflationIndex),
+          limit: config.hyperinflationIndex,
+        }),
+        tone: "bad",
+      });
+    } else if (danger < 0.55) {
+      inflationWarnLevel = 0;
+    }
   }
 
   // A "new record" is only worth celebrating once per run: compare against
@@ -1044,6 +1082,7 @@ export function tick(state: EconomyState): EconomyState {
     lastEvent,
     eventLog,
     gameOver,
+    inflationWarnLevel,
     paused: gameOver ? true : state.paused,
     stats: { ...state.stats, totalCaravansCompleted, contractsWon },
     lastSavedAt: Date.now(),

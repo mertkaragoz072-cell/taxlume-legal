@@ -384,6 +384,10 @@ export const CARAVAN_INSURANCE_COST_PCT = 0.08;
 export const LOST_TREASURE_CHANCE = 0.008;
 export const LOST_TREASURE_PCT_OF_CASH = 0.05;
 export const LOST_TREASURE_MIN_AMOUNT = 20;
+// A find is a % of the cash on hand, which let a hoard grow for free (about
+// +1.6% a day on any pile of coins). The find is capped per town rank so it
+// stays a pleasant surprise, not an income.
+export const LOST_TREASURE_MAX_PER_RANK = 250;
 // A simulated "ghost" rival — grows steadily on its own (no strategy, just
 // a rough backdrop pace) so the player has something to race against
 // besides their own past runs. Purely a flavor comparison; nothing the

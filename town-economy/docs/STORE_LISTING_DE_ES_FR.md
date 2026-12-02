@@ -18,7 +18,7 @@ Kaufe und verkaufe Brot, Milch, Holz, Eisen, Stoff und mehr auf einem lebendigen
 • Nimm Kredite auf, setze Steuern, handle mit Gold, Anleihen, Immobilien, Öl, Getreide, Aktien und Krypto
 • Wähle eine Gilde, mache Prestige und meistere Wochenherausforderungen
 
-Komplett kostenlos, keine In-App-Käufe, kein Konto nötig. Optionale Werbung, die du dir ansiehst, kann Wartezeiten verkürzen. Spiele auf Deutsch, Englisch, Türkisch, Spanisch oder Französisch.
+Komplett kostenlos, keine In-App-Käufe, kein Konto nötig. Hin und wieder erscheint eine kurze Werbung, und optionale Werbung, die du dir ansiehst, beschleunigt den Bau. Spiele auf Deutsch, Englisch, Türkisch, Spanisch oder Französisch.
 
 Wirst du die reichste Stadt aufbauen?
 ```
@@ -41,7 +41,7 @@ Compra y vende pan, leche, madera, hierro, tela y más en un mercado vivo donde 
 • Pide préstamos, fija impuestos, invierte en oro, bonos, inmuebles, petróleo, grano, acciones y cripto
 • Elige un gremio, haz prestigio y supera los retos semanales
 
-Totalmente gratis, sin compras dentro de la app y sin cuenta. Los anuncios opcionales que decidas ver pueden acortar esperas. Juega en español, inglés, turco, alemán o francés.
+Totalmente gratis, sin compras dentro de la app y sin cuenta. De vez en cuando aparece un anuncio breve, y los anuncios opcionales que decidas ver aceleran las obras. Juega en español, inglés, turco, alemán o francés.
 
 ¿Construirás la ciudad más rica?
 ```
@@ -64,7 +64,7 @@ Achète et vends pain, lait, bois, fer, tissu et bien plus sur un marché vivant
 • Emprunte, fixe les impôts, investis dans l'or, les obligations, l'immobilier, le pétrole, le grain, les actions et la crypto
 • Choisis une guilde, fais un prestige et relève les défis de la semaine
 
-Entièrement gratuit, sans achats intégrés, sans compte. Les pubs facultatives que tu choisis de regarder peuvent raccourcir les attentes. Joue en français, anglais, turc, allemand ou espagnol.
+Entièrement gratuit, sans achats intégrés, sans compte. Une courte pub apparaît de temps en temps, et les pubs facultatives que tu choisis de regarder accélèrent les chantiers. Joue en français, anglais, turc, allemand ou espagnol.
 
 Sauras-tu bâtir la ville la plus riche ?
 ```

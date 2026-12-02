@@ -1,6 +1,6 @@
 import React from "react";
 import { formatPercent, fixedUi } from "../utils/formatNumber";
-import { Animated, Image, StyleSheet, View } from "react-native";
+import { Animated, Image, ImageSourcePropType, StyleSheet, View } from "react-native";
 import { Text } from "./AppText";
 import coinIcon from "../../assets/ui/statpanel2/coinbullet.png";
 import { useEconomyContext } from "../economy/EconomyContext";
@@ -49,7 +49,15 @@ interface Props {
   // stock...) through this same card, and those aren't a GoodId — GoodIcon
   // just won't find art for them and falls back to their emoji, same as
   // ever.
-  good: { id?: string; nameKey: string; icon: string; color: string; producerKey?: string };
+  good: {
+    id?: string;
+    nameKey: string;
+    icon: string;
+    color: string;
+    producerKey?: string;
+    art?: ImageSourcePropType;
+    artScale?: number;
+  };
   state: { price: number; history: number[]; holding: number };
   selected: boolean;
   onPress: () => void;
@@ -146,7 +154,23 @@ export function GoodCard({ good, state, selected, onPress, badge, width = BASE_W
             </View>
           )}
           <View style={styles.topRow}>
-            <GoodIcon id={good.id ?? ""} fallback={good.icon} size={iconSize} />
+            <GoodIcon
+              id={good.id ?? ""}
+              fallback={good.icon}
+              // A painted asset icon is often wider than tall, so in the square slot
+              // it looked small and flat; it gets a bigger box that overlaps the
+              // slot's neighbours instead of pushing them.
+              size={good.art ? Math.round(iconSize * (good.artScale ?? 1.3)) : iconSize}
+              style={
+                good.art
+                  ? {
+                      marginVertical: -Math.round(iconSize * ((good.artScale ?? 1.3) - 1) * 0.5),
+                      marginRight: -Math.round(iconSize * ((good.artScale ?? 1.3) - 1)),
+                    }
+                  : undefined
+              }
+              source={good.art}
+            />
             <View style={styles.changeWrap}>
               {change !== 0 && width >= 110 && (
                 <Text style={[styles.arrow, { color: positive ? COLORS.positive : COLORS.negative }]}>

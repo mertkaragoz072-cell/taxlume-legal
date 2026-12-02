@@ -11,6 +11,10 @@ export interface InvestAsset {
   drift: number;
   /** stddev of the per-tick price noise, as a fraction of price */
   volatility: number;
+  /** town rank index (see townRanks.ts) at which buying opens: a village trader
+   * has no business in tech stocks or crypto. Selling what is already held is
+   * always allowed. */
+  unlockRank: number;
 }
 
 // These trade independently of the town's goods economy — a separate,
@@ -28,6 +32,7 @@ export const ASSETS: InvestAsset[] = [
     basePrice: 95,
     drift: 0.00006,
     volatility: 0.008,
+    unlockRank: 0,
   },
   {
     id: "oil",
@@ -38,6 +43,7 @@ export const ASSETS: InvestAsset[] = [
     basePrice: 38,
     drift: 0,
     volatility: 0.022,
+    unlockRank: 3,
   },
   {
     id: "techStock",
@@ -48,6 +54,7 @@ export const ASSETS: InvestAsset[] = [
     basePrice: 60,
     drift: 0.0002,
     volatility: 0.03,
+    unlockRank: 4,
   },
   {
     id: "bankStock",
@@ -58,6 +65,7 @@ export const ASSETS: InvestAsset[] = [
     basePrice: 25,
     drift: 0.00003,
     volatility: 0.015,
+    unlockRank: 2,
   },
   {
     id: "bond",
@@ -68,6 +76,7 @@ export const ASSETS: InvestAsset[] = [
     basePrice: 50,
     drift: 0.00008,
     volatility: 0.004,
+    unlockRank: 1,
   },
   {
     id: "realEstate",
@@ -78,6 +87,7 @@ export const ASSETS: InvestAsset[] = [
     basePrice: 120,
     drift: 0.00012,
     volatility: 0.01,
+    unlockRank: 2,
   },
   {
     id: "grain",
@@ -88,6 +98,7 @@ export const ASSETS: InvestAsset[] = [
     basePrice: 30,
     drift: 0,
     volatility: 0.018,
+    unlockRank: 1,
   },
   {
     id: "crypto",
@@ -98,7 +109,13 @@ export const ASSETS: InvestAsset[] = [
     basePrice: 20,
     drift: 0.0001,
     volatility: 0.05,
+    unlockRank: 5,
   },
 ];
 
 export const ASSETS_BY_ID = Object.fromEntries(ASSETS.map((a) => [a.id, a])) as Record<AssetId, InvestAsset>;
+
+/** Whether the player may buy this asset yet. */
+export function isAssetUnlocked(asset: InvestAsset, townRankIndex: number): boolean {
+  return townRankIndex >= asset.unlockRank;
+}

@@ -13,6 +13,18 @@ A **rewarded ad** takes 5 minutes off a waiting improvement, or finishes it when
 5 minutes or less are left (`skipImprovement`). The buttons ("📺 −5 min",
 "📺 Finish") appear in the card only when an ad can be shown.
 
+## Full-screen ads (interstitials)
+
+A full-screen ad can appear at most **once in ten minutes**, counted from the last ad of
+any kind (watching a rewarded ad, or coming back to the app, restarts the clock; nobody
+sees one in their first ten minutes). It only appears at a calm moment: when the player
+changes tab, starts a purchase, or has just closed something that was waiting for them.
+Never on the title screen, during the tutorial or Merve's guide, while a decision,
+request, offer, summary, reward or rank-up is up, or after the game is over
+(`src/ads/interstitialSchedule.ts`, `maybeShowInterstitial` in `AdsContext.tsx`). The ad is
+loaded ahead of time; when none is ready nothing is shown. Without an interstitial ad unit
+id in the build, none is ever shown.
+
 ## Which ad network answers
 
 `getAdProvider()` in `src/ads/AdsContext.tsx` decides:

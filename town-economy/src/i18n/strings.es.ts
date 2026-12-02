@@ -1,4 +1,11 @@
 export const es = {
+  nextGoal: {
+    title: "PRÓXIMA META",
+    buyNow: "¡Compra {name} ya!",
+    saveFor: "Faltan {amount} para {name}",
+    rank: "Faltan {amount} para {rank}",
+    go: "COMPRA ›",
+  },
   season: {
     spring: "Primavera",
     summer: "Verano",
@@ -1025,6 +1032,7 @@ export const es = {
   },
   ads: {
     mockTitle: "Anuncio (prueba)",
+    mockBreak: "Pausa publicitaria (prueba)",
     mockNote: "No hay ninguna red de anuncios real conectada; este es un anuncio de prueba.",
     mockClose: "Cerrar (sin recompensa)",
   },
@@ -1659,7 +1667,8 @@ export const es = {
   },
   invest: {
     sectionNote:
-      "Invierte en oro, bonos, inmuebles, petróleo, grano, acciones y cripto. Los precios se mueven independientemente de la oferta: puedes ganar, pero también perder.",
+      "Los precios de las inversiones se mueven independientemente de la oferta: puedes ganar, pero también perder. Se abren inversiones nuevas a medida que crece tu ciudad.",
+    lockedTitle: "SE ABRIRÁN MÁS ADELANTE",
     portfolioLabel: "Valor de inversión",
     holdingLabel: "Tienes: {qty}",
     avgCostLabel: "Coste medio {price} 🪙",
@@ -1778,7 +1787,7 @@ export const es = {
     },
     invest: {
       title: "Haz una inversión",
-      description: "Compra oro, petróleo o una acción en la pestaña Inversión. Otro mercado, otra ventaja.",
+      description: "Compra oro en la pestaña Inversión. Otro mercado, otra ventaja.",
     },
     quest: {
       title: "Termina una meta diaria",
@@ -1976,6 +1985,10 @@ export const es = {
     rivalTownOvertookYou: "🏘️ ¡La ciudad rival te adelantó! Su patrimonio llegó a {amount} 🪙.",
     rivalTownOvertaken: "🎉 ¡Adelantaste a la ciudad rival! Tu patrimonio llegó a {amount} 🪙.",
     lostTreasureFound: "💰 ¡Encontraste un tesoro perdido! +{amount} 🪙.",
+    inflationDanger1:
+      "⚠️ La inflación entra en zona de peligro ({index}/{limit}). Baja los impuestos y convierte el efectivo parado en mercancías o propiedades.",
+    inflationDanger2:
+      "🚨 ¡Último aviso! Inflación {index}/{limit}: la ciudad está a punto de hundirse. Pon los impuestos a cero y gasta el efectivo ya.",
     hyperinflationGameOver: "¡Hiperinflación! La economía de la ciudad se hundió. Empieza de nuevo.",
     dailyCheckInReturning: "🌅 ¡Bienvenido de nuevo! Día {count} de tu racha. +{bonus} 🪙 de bonus diario.",
     achievementUnlocked: "🏆 Logro desbloqueado: {icon} {title} (+{reward} 🪙)",

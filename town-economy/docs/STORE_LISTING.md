@@ -76,7 +76,7 @@ BUILD A LEGACY
 • Back up your progress any time with a simple save code
 
 Golden Town is completely free to play — no in-app purchases and no account
-required. Optional ads you choose to watch can shorten waiting times. Playing
+required. A short ad appears from time to time, and optional ads you choose to watch can speed up building. Playing
 alone happens locally on your device. Play in
 Turkish or English, switch anytime.
 
@@ -179,8 +179,8 @@ BİR MİRAS BIRAK
 • İlerlemeni istediğin an basit bir kodla yedekle
 
 Golden Town tamamen ücretsizdir — uygulama içi satın alma yok, hesap
-gerektirmez. İzlemeyi seçtiğin isteğe bağlı reklamlar bekleme sürelerini
-kısaltabilir. Tek başına oynarken her şey cihazında yerel olarak gerçekleşir.
+gerektirmez. Arada bir kısa bir reklam çıkar; izlemeyi seçtiğin isteğe
+bağlı reklamlar inşaatları hızlandırabilir. Tek başına oynarken her şey cihazında yerel olarak gerçekleşir.
 Türkçe ya da İngilizce oyna, istediğin zaman değiştir.
 
 Enflasyonu yönetip en zengin kasabayı sen mi kuracaksın?
