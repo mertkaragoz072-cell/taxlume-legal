@@ -23,6 +23,7 @@ const SERVED = () => TOWN_UNLOCKS.market?.served ?? 5;
  * Fındık Nine's walk through the first minutes (shown as her card at the bottom of the screen, see GuideCard). Each beat says where it is
  * (`scene`), what she points at (`focus`: a spot the scene lights up), and either waits for Devam or, with `waitFor`, moves on by itself
  * the moment the player has done the thing. `action` puts the step's button on her card (it calls the Rescue method of that name).
+ * `mini`: a beat that is played, not read (several minutes of service): after the story her card folds into a small strip at the top.
  * `top` puts her card at the top of the screen (what she points at is low on it).
  * `waitFor` reads only things that cannot go backwards, so a player who is already past a beat walks straight through it.
  */
@@ -57,7 +58,7 @@ export const TOUR = [
   { id: 'square', scene: 'town', focus: 'market', title: 'Kapalı dükkân',
     say: 'Şimdi meydana bak. Şu tahtalarla kapatılmış dükkân benim Market\'im. Kocamla kırk yıl çevirdik; o gidince kepenkleri indirdim, bir daha kaldıramadım. Camlar kırıldı, raflar tozlandı. Ama sen geldin ya… Belki yeniden açmanın vakti gelmiştir.',
     tip: 'Fındık Nine\'ye yardım etmeye söz ver.', action: { id: 'readLetter', label: 'Elimden geleni yaparım' }, waitFor: (g) => !!g.rescue?.read || !!g.town?.isOpen('market') },
-  { id: 'serve', scene: 'interior', focus: 'showcase', title: 'Kemal Usta\'nın ücreti',
+  { id: 'serve', scene: 'interior', focus: 'showcase', mini: true, title: 'Kemal Usta\'nın ücreti',
     say: 'Kasabanın tamircisi Kemal Usta kepenkleri söküp camları takabilir, ama ücretini peşin ister, huyudur. Sen kafende birkaç müşteri ağırla; kasa dolsun, gerisini birlikte hallederiz.',
     tip: 'Kafende ilk 5 müşteriyi ağırla.', progress: (g) => ({ have: Math.min(g.stats.served ?? 0, SERVED()), need: SERVED() }), waitFor: (g) => (g.stats.served ?? 0) >= SERVED() || !!g.town?.isOpen('market') },
   { id: 'bread', scene: 'interior', focus: 'showcase', title: 'Sıcak bir somun',

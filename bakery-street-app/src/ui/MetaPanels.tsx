@@ -434,6 +434,12 @@ export function GuideCard() {
     loop.start(); return () => loop.stop();
   }, [talk]);
   const [escaped, setEscaped] = React.useState(false);
+  const [folded, setFolded] = React.useState(-1);              // the beat whose card is folded into the strip
+  React.useEffect(() => {                                       // folded: the café is played in full light; unfolded: she points again
+    const b = rescue?.beat() as any; if (!b) return;
+    const f = folded === index ? null : typeof b.focus === "function" ? b.focus(world.game) : b.focus ?? null;
+    if (b.scene === "interior") world.scenes.interior.guideFocus = f;
+  }, [folded, index]);   // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
     if (!beat) { world.scenes.interior.guideFocus = null; world.scenes.town.guideFocus = null; return; }
     if (guideWalked !== index) { guideWalked = index; act.go(beat.scene); }   // walks there once per beat: the player may look around without being pulled back
@@ -450,6 +456,21 @@ export function GuideCard() {
   React.useEffect(() => () => { world.scenes.interior.guideFocus = null; world.scenes.town.guideFocus = null; }, [world]);
   if (!beat) return null;
   const waiting = !!beat.waitFor && !beat.waitFor(world.game);
+  if (beat.mini && folded === index) {                          // a beat to play: a small strip at the top keeps the café free to tap
+    const pr = beat.progress?.(world.game);
+    return (
+      <Animated.View pointerEvents="box-none" style={{ position: "absolute", left: u * 1.6, right: u * 1.6, top: u * 12, opacity: enter, zIndex: 17 }}>
+        <Pressable onPress={() => { act.sfx("tap"); setFolded(-1); }} accessibilityRole="button" accessibilityLabel="Fındık Nine'yi aç"
+          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: u * 1.2, paddingVertical: u * 0.8, paddingLeft: u * 0.8, paddingRight: u * 1.6, borderRadius: 99, backgroundColor: "#FFF8EA", borderWidth: u * 0.45, borderColor: "#B57B45", transform: [{ scale: pressed ? 0.98 : 1 }], shadowColor: "#3B2412", shadowOpacity: 0.3, shadowRadius: u, shadowOffset: { width: 0, height: u * 0.4 } })}>
+          <Image source={ASSET_MODULES["assets/icons/nine-big.webp"]} style={{ width: u * 7, height: u * 8.5, resizeMode: "contain" }} />
+          <View style={{ flex: 1, gap: u * 0.4 }}>
+            <Text allowFontScaling={false} numberOfLines={1} style={{ color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{beat.tip}</Text>
+            {pr ? <Bar value={pr.have / pr.need} color={C.honey} text={`${pr.have}/${pr.need}`} /> : null}
+          </View>
+        </Pressable>
+      </Animated.View>
+    );
+  }
   const prog = beat.progress?.(world.game);
   const doAction = () => {
     const r = (rescue as any)[beat.action.id]();
@@ -494,6 +515,7 @@ export function GuideCard() {
               </Pressable>
               <View style={{ flex: 1 }}>
                 {beat.action && waiting ? <Btn label={beat.action.label} onPress={doAction} />
+                  : waiting && beat.mini ? <Btn label="Tamam, işe koyuluyorum" onPress={() => { act.sfx("tap"); setFolded(index); }} />
                   : waiting ? (escaped ? <Btn variant="alt" label="Devam" onPress={() => { act.sfx("tap"); rescue.next(true); }} /> : <Btn label="Seni bekliyorum…" disabled />)
                   : <Btn label={index === total - 1 ? "Teşekkürler Nine" : "Devam ›"} onPress={() => { act.sfx("tap"); rescue.next(); }} />}
               </View>
