@@ -4,7 +4,7 @@ import { iceAt, tunnelPiece } from '../core/world';
 import { Rng } from '../core/rng';
 import { mergePair } from './geom';
 import { LAYOUT } from './layout';
-import { mats, withSparkle } from './materials';
+import { mats, nightUniform, withSparkle } from './materials';
 import { asphaltTexture, snowMaps, snowTexture, snowyPavementTexture, tireTrackTexture, wallMaps, wetRoadMap } from './textures';
 import { buildGroundPlanes, buildRoadParts, buildSide, type RoadParts, type SideGeo, type Theme } from './models/street';
 import { buildTunnel, type TunnelPiece } from './models/scenery';
@@ -79,7 +79,7 @@ export class Environment {
     this.paverMat = withSparkle(new THREE.MeshStandardMaterial({ map: snowyPavementTexture(sm.map.image as HTMLCanvasElement), normalMap: sm.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.9 }), sm.sparkle, 0.8);
     const wallMaterial = (m: ReturnType<typeof wallMaps>): THREE.MeshStandardMaterial =>
       new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normal, normalScale: new THREE.Vector2(0.9, 0.9), vertexColors: true, roughness: 0.9, metalness: 0 });
-    this.wallMats = { village: wallMaterial(wallMaps('siding', 9)), downtown: wallMaterial(wallMaps('brick', 5)) };
+    this.wallMats = { village: wallMaterial(wallMaps('siding', 9)), downtown: wallMaterial(wallMaps('brick', 5)), harbor: wallMaterial(wallMaps('metal', 13)) };
     this.tracksMat = new THREE.MeshBasicMaterial({
       map: tireTrackTexture(),
       transparent: true,
@@ -143,6 +143,7 @@ export class Environment {
   /** 0..1 how far into the current zone: used for scenery cross-fades if wanted. */
   update(playerS: number): void {
     const k0 = Math.floor(playerS / L);
+    const night = nightUniform.value > 0.08;
     for (let k = k0 - BEHIND; k <= k0 + AHEAD; k++) {
       let c = this.chunks.get(k);
       const want = this.kerbAt?.(k) ?? 0;
@@ -158,6 +159,7 @@ export class Environment {
         this.group.add(c);
       }
       c.position.z = -(k * L - playerS);
+      for (const m of (c.userData.poolMeshes as THREE.Mesh[] | undefined) ?? []) m.visible = night;
     }
     for (const [k, c] of this.chunks) {
       if (k < k0 - BEHIND || k > k0 + AHEAD) {
@@ -213,6 +215,9 @@ export class Environment {
     const road = rng.pick(set.road);
     chunk.add(mesh(mergeCached(road, 'road'), mats.ground, true));
 
+    // the pools of lamp light only count at night: they are not drawn at all by day (see update)
+    const poolMeshes: THREE.Mesh[] = [];
+    chunk.userData.poolMeshes = poolMeshes;
     const addSide = (side: SideGeo, mirror: boolean): void => {
       const g = new THREE.Group();
       g.add(mesh(mergeCached(side, 'side'), mats.std, true));
@@ -222,6 +227,7 @@ export class Environment {
         const lp = mesh(side.pool, mats.pool);
         lp.renderOrder = 3;
         g.add(lp);
+        poolMeshes.push(lp);
       }
       if (side.decal.attributes.position && side.decal.attributes.position.count > 0) {
         const d = mesh(side.decal, mats.decal);

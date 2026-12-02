@@ -3,6 +3,8 @@ import { GeoBuilder } from '../geom';
 import { PAL } from '../palette';
 import { LAYOUT } from '../layout';
 import { Rng } from '../../core/rng';
+import { shell, stations } from './bikeloft';
+import { WALL_TILE } from '../textures';
 import { fence, giftBox, lampPost, lightString, pineTree, snowPile } from './props';
 import { pineGroup } from './buildings';
 import type { SideGeo } from './street';
@@ -63,10 +65,44 @@ export function buildLakeSide(seed: number): SideGeo {
   const d = new GeoBuilder();
   curbSide(b, g, rng);
   b.place(LAYOUT.sidewalkOut + 0.4, 0, -L / 2, 0, 1, () => fence(b, L));
-  // Dark fishing holes and pale cracks in the ice
+  // Dark fishing holes and jagged cracks in the ice (each a zigzag of thin pale strips, some branching)
   for (let i = 0; i < 3; i++) b.cyl(0.55, 0.55, 0.02, rng.range(14, 30), 0.2, -rng.range(2, L - 2), 0x27517f, { seg: 10, ...flat });
-  for (let i = 0; i < 7; i++) {
-    b.plane(0.1, rng.range(3, 7), rng.range(13, 38), 0.2, -rng.range(2, L - 2), 0xf1f9ff, { rz: rng.range(-1.4, 1.4) });
+  for (let i = 0; i < 5; i++) {
+    let cx = rng.range(13, 36);
+    let cz = -rng.range(2, L - 2);
+    let ang = rng.range(0, Math.PI * 2);
+    for (let k = 0; k < rng.int(5, 9); k++) {
+      const segLen = rng.range(1.0, 2.4);
+      const nx = cx + Math.cos(ang) * segLen;
+      const nz = cz + Math.sin(ang) * segLen;
+      b.wire({ x: cx, y: 0.21, z: cz }, { x: nx, y: 0.21, z: nz }, 0.07, 0xeaf6ff, { ao: 0, noGround: true });
+      if (rng.chance(0.25)) {
+        const ba = ang + rng.range(-1.1, 1.1);
+        b.wire({ x: nx, y: 0.21, z: nz }, { x: nx + Math.cos(ba) * 1.3, y: 0.21, z: nz + Math.sin(ba) * 1.3 }, 0.05, 0xeaf6ff, { ao: 0, noGround: true });
+      }
+      cx = nx;
+      cz = nz;
+      ang += rng.range(-0.6, 0.6);
+    }
+  }
+  // Reeds and cattails frozen in at the shore, with snow caps
+  for (let i = 0; i < 8; i++) {
+    const rx = rng.range(12.3, 14.6);
+    const rz = -rng.range(1, L - 1);
+    for (let k = 0; k < 6; k++) {
+      const h = rng.range(0.9, 1.7);
+      const ox = rx + rng.range(-0.35, 0.35);
+      const oz = rz + rng.range(-0.35, 0.35);
+      b.limb(0.018, { x: ox, y: 0.12, z: oz }, { x: ox + rng.range(-0.25, 0.25), y: h, z: oz + rng.range(-0.25, 0.25) }, 0x8a7550, { ao: 0, noGround: true });
+      if (k % 2 === 0) b.cyl(0.04, 0.04, 0.22, ox, h, oz, 0x5e3b27, { seg: 5, ao: 0, noGround: true });
+    }
+    b.sphere(0.45, rx, 0.18, rz, SNOW, { sy: 0.35, seg: 6, ao: 0, noGround: true });
+  }
+  // A rowing boat frozen in near the shore with a little jetty
+  if (rng.chance(0.7)) {
+    const jz = -rng.range(10, L - 10);
+    jetty(b, g, 13.4, 19, jz, 0.35);
+    rowBoat(b, 17, 0.12, jz + 2.8, Math.PI / 2 + rng.range(-0.3, 0.3), rng.pick([0x2c5f8e, 0x9b3a2e, 0xc9822f]));
   }
   // Two huts on the ice with a fishing hole in front, a pine, and sometimes a lit Christmas tree
   for (let i = 0; i < 2; i++) {
@@ -118,12 +154,24 @@ export function buildLakeSide(seed: number): SideGeo {
 // The harbour
 // ---------------------------------------------------------------------------
 
-const CONTAINERS = [0xd9433a, 0x2f7fc0, 0xf0a030, 0x2f8f4e, 0xe9edf5, 0x7d4aa8, 0x33b5ae];
+const CONTAINERS = [0x9b3a2e, 0x2c5f8e, 0xc9822f, 0x2f6b4a, 0xdfe4ec, 0x6a4a8e, 0x2f8c8a, 0x7a4a36];
 
-function container(b: GeoBuilder, x: number, y: number, z: number, color: number, len = 6): void {
-  b.box(2.45, 2.5, len, x, y + 1.25, z, color, { ao: 0.22 });
-  const dark = new Rng(color).range(0.62, 0.72);
-  for (let k = -2; k <= 2; k++) b.box(0.07, 2.3, 0.1, x - 1.25, y + 1.25, z + k * (len / 5.4), shade(color, dark), flat);
+/**
+ * A shipping container: corrugated steel (textured wall), corner castings, locking bars on the end, a plate with its
+ * number, snow on the lid. Long side along z.
+ */
+function container(b: GeoBuilder, w: GeoBuilder, x: number, y: number, z: number, color: number, len = 6): void {
+  w.box(2.45, 2.5, len, x, y + 1.25, z, color, { ao: 0.22 });
+  const dark = 0x2a2e38;
+  // corner castings and the frame rail along the bottom and the top
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(0.3, 0.26, 0.3, x + sx * 1.12, y + (sz > 0 ? 0.13 : 2.37), z + sz * (len / 2 - 0.15), dark, { ao: 0, noGround: true });
+  b.box(0.1, 0.12, len, x - 1.23, y + 0.06, z, shade(color, 0.7), flat);
+  b.box(0.1, 0.12, len, x - 1.23, y + 2.44, z, shade(color, 0.7), flat);
+  // locking bars on both ends
+  for (const sz of [-1, 1]) for (const k of [-0.7, -0.25, 0.25, 0.7]) b.box(0.05, 2.2, 0.06, x + k * 1.0, y + 1.25, z + sz * (len / 2 + 0.02), 0xaab0bc, { ao: 0, noGround: true });
+  // the plate with the container's number
+  b.box(0.04, 0.34, 0.9, x - 1.24, y + 1.9, z - len * 0.25, 0xf2f4f8, flat);
+  b.box(0.045, 0.06, 0.7, x - 1.25, y + 1.9, z - len * 0.25, 0x23232e, flat);
   b.box(2.5, 0.08, len + 0.04, x, y + 2.52, z, SNOW, flat);
 }
 
@@ -148,9 +196,9 @@ function gantryCrane(b: GeoBuilder, g: GeoBuilder, x: number, z: number): void {
   g.sphere(0.2, x + 3.4, 13.9, z + 3.2, 0xff4d4d, { seg: 6 });
 }
 
-function warehouse(b: GeoBuilder, g: GeoBuilder, rng: Rng, x: number, z: number, len: number): void {
-  const wall = rng.pick([0x7d8fa8, 0xb5483f, 0x51657f, 0xc9d3e0]);
-  b.box(8, 5.5, len, x, 2.75, z, wall, { ao: 0.28 });
+function warehouse(b: GeoBuilder, g: GeoBuilder, w: GeoBuilder, rng: Rng, x: number, z: number, len: number): void {
+  const wall = rng.pick([0x7d8fa8, 0xa85548, 0x51657f, 0xc9d3e0]);
+  w.box(8, 5.5, len, x, 2.75, z, wall, { ao: 0.28 });
   b.gable(8.8, 2.2, len + 0.6, x, 5.5, z, 0x39414f, { ao: 0.1, noGround: true });
   b.gable(9.1, 2.3, len + 0.9, x, 5.6, z, SNOW, { ao: 0.1, noGround: true });
   b.box(0.15, 3.4, 4, x - 4.05, 1.7, z, 0xe9edf5, { ao: 0.1 });
@@ -162,7 +210,7 @@ function warehouse(b: GeoBuilder, g: GeoBuilder, rng: Rng, x: number, z: number,
   g.sphere(0.14, x - 4.3, 3.8, z + 2.6, 0xffe6a0, { seg: 6 });
 }
 
-function ship(b: GeoBuilder, g: GeoBuilder, rng: Rng, x: number, z: number): void {
+function ship(b: GeoBuilder, g: GeoBuilder, w: GeoBuilder, rng: Rng, x: number, z: number): void {
   const hull = rng.pick([0x2f4f7f, 0xb5483f, 0x2f6f4e]);
   b.place(x, 0, z, 0, 1, () => {
     b.box(5, 2.4, 20, 0, 0.9, 0, hull, { ao: 0.25, noGround: true });
@@ -172,10 +220,51 @@ function ship(b: GeoBuilder, g: GeoBuilder, rng: Rng, x: number, z: number): voi
     b.box(3.6, 0.8, 5.2, 0, 4.9, 4.5, 0x39414f, flat);
     b.cyl(0.45, 0.55, 2.2, 0, 6.5, 6.2, 0xd9433a, { seg: 8, noGround: true });
     b.box(4.8, 0.2, 18, 0, 2.45, -1, SNOW, flat);
-    for (let i = 0; i < 5; i++) container(b, 0, 2.3, -9 + i * 3.4, CONTAINERS[(i + 2) % CONTAINERS.length], 3);
     for (let i = 0; i < 8; i++) g.sphere(0.12, -2.6, 2.6, -9 + i * 2.4, PAL.lights[i % PAL.lights.length], { seg: 5 });
     g.sphere(0.2, 0, 7.8, 6.2, 0xffe6a0, { seg: 6 });
   });
+  w.place(x, 0, z, 0, 1, () => {
+    for (let i = 0; i < 5; i++) container(b, w, 0, 2.3, -9 + i * 3.4, CONTAINERS[(i + 2) % CONTAINERS.length], 3);
+  });
+}
+
+/** A wooden jetty reaching out over the water from x0 to x1 (planks with gaps, posts, a rope), with snow on it. */
+function jetty(b: GeoBuilder, g: GeoBuilder, x0: number, x1: number, z: number, y: number): void {
+  const wood = 0x8a5a3a;
+  const len = x1 - x0;
+  b.box(len, 0.1, 2.2, (x0 + x1) / 2, y, z, 0x5e3b27, { ao: 0.2, noGround: true });
+  for (let x = x0 + 0.15; x < x1 - 0.1; x += 0.42) b.box(0.32, 0.07, 2.4, x, y + 0.08, z, wood, { ao: 0.12, noGround: true });
+  b.box(len - 0.2, 0.05, 1.6, (x0 + x1) / 2, y + 0.14, z, SNOW, { ao: 0, noGround: true });
+  for (let x = x0 + 0.6; x <= x1; x += 3) for (const sz of [-1, 1]) {
+    b.cyl(0.12, 0.13, 1.5, x, y + 0.25, z + sz * 1.05, 0x4a3426, { seg: 6, ao: 0.1, noGround: true });
+    b.sphere(0.13, x, y + 1.0, z + sz * 1.05, SNOW, { sy: 0.5, seg: 5, ao: 0, noGround: true });
+  }
+  // a lantern at the end
+  b.cyl(0.05, 0.05, 1.6, x1 - 0.2, y + 0.9, z + 1.0, PAL.iron, { seg: 5, ao: 0, noGround: true });
+  g.sphere(0.14, x1 - 0.2, y + 1.78, z + 1.0, 0xffe3a0, { seg: 6 });
+}
+
+/** A rowing boat, hauled up or frozen in: a lofted hull with benches, oars and a drift of snow. */
+function rowBoat(b: GeoBuilder, x: number, y: number, z: number, ry: number, color: number): void {
+  const hull = shell(
+    stations(-1.7, 1.7, 10, [[-1.7, 0.1], [-1.2, 0.5], [0, 0.72], [1.2, 0.55], [1.7, 0.3]], [[-1.7, 0.75], [-0.4, 0.5], [1.7, 0.62]], [[-1.7, 0.35], [-0.5, 0.0], [1.7, 0.2]]),
+    { paint: color, trim: 0x39414f, low: 0.2 },
+    { crown: -0.2, trimEdge: true },
+  );
+  hull.rotateY(ry);
+  hull.translate(x, y, z);
+  b.addPrebuilt(hull);
+  const c = Math.cos(ry);
+  const sn = Math.sin(ry);
+  const at = (dx: number, dz: number): [number, number] => [x + dx * c + dz * sn, z - dx * sn + dz * c];
+  for (const k of [-0.6, 0.5]) {
+    const [bx, bz] = at(0, k);
+    b.box(0.5 * Math.abs(sn) + 1.1 * Math.abs(c), 0.06, 0.5 * Math.abs(c) + 1.1 * Math.abs(sn), bx, y + 0.45, bz, 0x9a6a44, { ao: 0.1, noGround: true });
+  }
+  const [sx, sz] = at(0, 0);
+  b.sphere(0.9, sx, y + 0.55, sz, SNOW, { sx: 1.1, sy: 0.3, sz: 1.5, seg: 7, ao: 0, noGround: true });
+  const [ox, oz] = at(0.7, -0.4);
+  b.limb(0.035, { x: ox, y: y + 0.6, z: oz }, { x: ox + 1.2 * c, y: y + 0.2, z: oz - 1.2 * sn }, 0xb58a5a, { ao: 0, noGround: true });
 }
 
 /** The right-hand side of a road along the docks (mirrored for the left). */
@@ -184,6 +273,9 @@ export function buildHarborSide(seed: number): SideGeo {
   const b = new GeoBuilder();
   const g = b.g;
   const d = new GeoBuilder();
+  const w = new GeoBuilder();
+  w.uvScale = 1 / WALL_TILE;
+  const pl = new GeoBuilder();
   curbSide(b, g, rng);
   // The quay: a wide slab with a snowy top, bollards and rubber bumpers along its edge
   const x0 = LAYOUT.sidewalkOut;
@@ -200,10 +292,10 @@ export function buildHarborSide(seed: number): SideGeo {
   while (z > -L + 7) {
     const stack = rng.int(1, 3);
     const len = rng.pick([6, 6, 4.5]);
-    for (let k = 0; k < stack; k++) container(b, 14 + rng.range(-0.1, 0.1), 0.7 + k * 2.55, z - len / 2, rng.pick(CONTAINERS), len);
+    for (let k = 0; k < stack; k++) container(b, w, 14 + rng.range(-0.1, 0.1), 0.7 + k * 2.55, z - len / 2, rng.pick(CONTAINERS), len);
     z -= len + rng.range(0.5, 3);
   }
-  if (kind === 0) warehouse(b, g, rng, 21, -rng.range(10, L - 10), rng.range(12, 18));
+  if (kind === 0) warehouse(b, g, w, rng, 21, -rng.range(10, L - 10), rng.range(12, 18));
   else if (kind === 1) b.place(18.5, 0.6, -L / 2 + rng.range(-6, 6), 0, 1, () => gantryCrane(b, g, 0, 0));
   else {
     // a Christmas tree on the quay and a pile of presents for the ships
@@ -211,7 +303,15 @@ export function buildHarborSide(seed: number): SideGeo {
     for (let i = 0; i < 3; i++) giftBox(b, 16.5 + rng.range(-1, 1), -rng.range(4, L - 4), rng.range(0.7, 1.1), rng.pick([PAL.red, 0x2f8fd0, 0xf0a030]), PAL.frame);
   }
   // Out on the water: a ship or a few ice floes and buoys
-  if (rng.chance(0.65)) ship(b, g, rng, rng.range(33, 38), -L / 2 + rng.range(-8, 8));
+  if (rng.chance(0.65)) ship(b, g, w, rng, rng.range(33, 38), -L / 2 + rng.range(-8, 8));
+  else {
+    // no ship: a jetty with a rowing boat tied up beside it
+    const jz = -rng.range(8, L - 8);
+    jetty(b, g, 25, 38, jz, 0.55);
+    rowBoat(b, 31, 0.0, jz + 2.8, Math.PI / 2 + rng.range(-0.15, 0.15), rng.pick([0x2c5f8e, 0x9b3a2e, 0x2f6b4a]));
+  }
+  // lamp light on the quay at night
+  for (const lz of [-6, -26]) pl.pool(x0 + 1.2, lz, 3.4, 4, 0xffe3a0, 0.26);
   for (let i = 0; i < 5; i++) {
     b.cyl(rng.range(1, 2.2), rng.range(1, 2.2), 0.14, rng.range(27, 55), 0.12, -rng.range(1, L - 1), 0xeaf6ff, { seg: 8, ...flat });
   }
@@ -222,7 +322,13 @@ export function buildHarborSide(seed: number): SideGeo {
     g.sphere(0.1, bx, 0.95, bz, 0xffe06a, { seg: 5 });
   }
   b.sphere(22, 66, -6, -rng.range(8, L - 8), SNOW, { sy: 0.5, sx: 1.1, seg: 9, ao: 0.1, noGround: true });
-  return { std: b.build(), glow: g.build(), decal: d.build() };
+  // oil drums and pallets by the containers
+  for (let i = 0; i < 3; i++) {
+    const dz = -rng.range(3, L - 3);
+    for (let k = 0; k < 3; k++) b.cyl(0.3, 0.3, 0.9, 11.4 + (k % 2) * 0.62, 0.6 + 0.45, dz + k * 0.5, [0xb5483f, 0x2f6b8e, 0x3a4050][(i + k) % 3], { seg: 8, ao: 0.15, noGround: true });
+    b.box(0.5, 0.06, 0.5, 11.7, 1.55, dz + 0.5, SNOW, flat);
+  }
+  return { std: b.build(), glow: g.build(), decal: d.build(), wall: w.build(), pool: pl.build() };
 }
 
 // ---------------------------------------------------------------------------

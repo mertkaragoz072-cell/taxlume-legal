@@ -482,7 +482,7 @@ export const WALL_TILE = 2.4;
  * of each building (its vertex colour) decides the hue; a normal map gives the joints their depth. One tile is
  * `WALL_TILE` metres square: 12 courses of 0.2 m.
  */
-export function wallMaps(kind: 'brick' | 'siding', seed = 5, size = 512): WallMaps {
+export function wallMaps(kind: 'brick' | 'siding' | 'metal', seed = 5, size = 512): WallMaps {
   const rng = new Rng(seed);
   const [cA, ctxA] = canvas(size, size);
   const img = ctxA.createImageData(size, size);
@@ -502,7 +502,13 @@ export function wallMaps(kind: 'brick' | 'siding', seed = 5, size = 512): WallMa
       let a: number;
       let hh: number;
       const grain = (grainRng.next() - 0.5) * 0.07;
-      if (kind === 'brick') {
+      if (kind === 'metal') {
+        // corrugated sheet: ten vertical ribs per tile, lit on one flank and shaded on the other, with faint weathering
+        const ph = (x / size) * 10 * Math.PI * 2;
+        const rib = Math.sin(ph);
+        a = 0.8 + rib * 0.16 + grain * 0.8 - Math.max(0, Math.sin(x * 0.011 + 1.3) * Math.sin(y * 0.004 + x * 0.002)) * 0.05;
+        hh = (rib + 1) / 2;
+      } else if (kind === 'brick') {
         const off = (row % 2) * brickW * 0.5;
         const xx = (x + off) % size;
         const col = Math.floor(xx / brickW);
@@ -536,7 +542,7 @@ export function wallMaps(kind: 'brick' | 'siding', seed = 5, size = 512): WallMa
   ctxA.putImageData(img, 0, 0);
   const [cN, ctxN] = canvas(size, size);
   const nimg = ctxN.createImageData(size, size);
-  const k = kind === 'brick' ? 2.6 : 1.6;
+  const k = kind === 'brick' ? 2.6 : kind === 'metal' ? 3.4 : 1.6;
   const at = (x: number, y: number): number => h[((y + size) % size) * size + ((x + size) % size)];
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
