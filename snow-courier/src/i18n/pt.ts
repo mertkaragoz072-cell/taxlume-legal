@@ -98,6 +98,8 @@ export const PT: Locale = {
     setReduce: 'Reduzir movimento',
     setLeft: 'Layout para canhotos',
     setColor: 'Ajuda para daltonismo',
+    setPrivacy: 'Opções de privacidade de anúncios',
+    setOpen: 'Abrir',
     setLang: 'Idioma',
     setName: 'Nome do jogador',
     namePlaceholder: 'Entregador',

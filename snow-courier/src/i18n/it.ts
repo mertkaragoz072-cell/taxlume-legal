@@ -98,6 +98,8 @@ export const IT: Locale = {
     setReduce: 'Meno movimento',
     setLeft: 'Layout per mancini',
     setColor: 'Aiuto daltonismo',
+    setPrivacy: 'Opzioni privacy degli annunci',
+    setOpen: 'Apri',
     setLang: 'Lingua',
     setName: 'Nome giocatore',
     namePlaceholder: 'Corriere',

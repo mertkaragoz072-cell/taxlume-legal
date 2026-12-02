@@ -10,6 +10,8 @@ import type { GiftRoll } from '../gifts';
 
 export interface UiHandlers {
   onPlay(): void;
+  /** Opens the ad consent "privacy options" form of the native app. */
+  onPrivacyOptions(): void;
   onPause(): void;
   onResume(): void;
   onRestart(): void;
@@ -750,6 +752,12 @@ export class Ui {
     this.show('settingsSheet', true);
   }
 
+  private privacyOptions = false;
+  /** The native app tells whether the settings need the ad privacy options entry. */
+  setPrivacyOptions(on: boolean): void {
+    this.privacyOptions = on;
+  }
+
   private renderSettings(): void {
     const list = this.el.settingsList;
     const keep = list.scrollTop;
@@ -810,6 +818,20 @@ export class Ui {
     toggle('setReduce', 'reduceMotion');
     toggle('setLeft', 'leftHand');
     toggle('setColor', 'colorAssist');
+    // ads: the consent framework (EEA / UK) wants a way to change the choice later
+    if (this.privacyOptions) {
+      const { slot } = row('setPrivacy');
+      const b = document.createElement('button');
+      b.className = 'btn-small';
+      b.textContent = t(this.lang, 'setOpen');
+      b.dataset.key = 'privacyOptions';
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.h.onPrivacyOptions();
+      });
+      slot.appendChild(b);
+    }
     // player name
     {
       const r = row('setName');

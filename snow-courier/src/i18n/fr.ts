@@ -98,6 +98,8 @@ export const FR: Locale = {
     setReduce: 'Réduire les animations',
     setLeft: 'Mode gaucher',
     setColor: 'Aide daltonisme',
+    setPrivacy: 'Options de confidentialité des annonces',
+    setOpen: 'Ouvrir',
     setLang: 'Langue',
     setName: 'Nom du joueur',
     namePlaceholder: 'Livreur',

@@ -98,6 +98,8 @@ export const RU: Locale = {
     setReduce: 'Меньше движения',
     setLeft: 'Для левшей',
     setColor: 'Помощь при дальтонизме',
+    setPrivacy: 'Параметры конфиденциальности рекламы',
+    setOpen: 'Открыть',
     setLang: 'Язык',
     setName: 'Имя игрока',
     namePlaceholder: 'Курьер',

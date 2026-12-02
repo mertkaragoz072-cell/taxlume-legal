@@ -97,6 +97,8 @@ export const EN = {
     setReduce: 'Reduce motion',
     setLeft: 'Left-handed layout',
     setColor: 'Colour-blind help',
+    setPrivacy: 'Ad privacy options',
+    setOpen: 'Open',
     setLang: 'Language',
     setName: 'Player name',
     namePlaceholder: 'Courier',

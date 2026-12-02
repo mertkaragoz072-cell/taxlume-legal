@@ -72,6 +72,7 @@ jobs:
           node e2e/fx.mjs e2e/out/fx http://localhost:4173/
           node e2e/audio.mjs "http://localhost:4173/?q=3"
           node e2e/soundscape.mjs "http://localhost:4173/?q=3"
+          node e2e/privacy.mjs "http://localhost:4173/?q=3"
           node e2e/offline.mjs
       - uses: actions/upload-artifact@v4
         if: always()

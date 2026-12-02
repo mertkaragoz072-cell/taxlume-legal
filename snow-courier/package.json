@@ -13,7 +13,9 @@
     "e2e": "node e2e/playtest.mjs",
     "embed": "node scripts/embed-for-app.mjs",
     "verify": "npm run typecheck && npm test && npm run build",
-    "server:build": "vite build --config vite.server.config.ts"
+    "server:build": "vite build --config vite.server.config.ts",
+    "store:text": "node scripts/store-listing.mjs",
+    "store:shots": "node scripts/store-screenshots.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

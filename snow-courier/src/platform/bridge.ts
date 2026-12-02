@@ -8,7 +8,9 @@ export type NativeCommand =
   | { type: 'resume' }
   | { type: 'mute'; value: boolean }
   | { type: 'adResult'; id: number; result: 'rewarded' | 'dismissed' | 'failed' }
-  | { type: 'adReady'; ready: boolean };
+  | { type: 'adReady'; ready: boolean }
+  /** Whether the ad consent framework wants a "privacy options" entry in the settings (EEA / UK players). */
+  | { type: 'privacyOptions'; required: boolean };
 
 interface RNWebView {
   postMessage(msg: string): void;

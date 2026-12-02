@@ -287,6 +287,7 @@ node e2e/fx.mjs       # the post-processing camera on every rung of the ladder: 
 node e2e/scenes.mjs   # hand-built situations → PNGs in e2e/out/scenes for visual review
 node e2e/audio.mjs    # runs every sound effect and all three carols in a real audio context
 node e2e/soundscape.mjs # measures the output level of the snow, town, harbour, tunnel echo and roadside voices
+node e2e/privacy.mjs  # the ad privacy-options row in Settings, as the native app would switch it on
 node e2e/offline.mjs  # loads dist/index.html from file:// and proves it makes no network requests
 ```
 
@@ -314,12 +315,26 @@ both platforms; see "Known limits" below.
   `react-native-google-mobile-ads`; in a browser (and in the shared demo page) a clearly labelled **test ad**
   plays on screen instead (4 s, `?adms=` to change). The shell uses **Google's test ad units and sample app
   ids** until you set `EXPO_PUBLIC_ADMOB_REWARDED_ID` and replace the app ids in `app/app.json`.
-* Before real ads go live you still need: your own AdMob app and ad unit, a consent flow (UMP / App Tracking
-  Transparency; the shell currently requests non-personalised ads only), and a privacy policy that mentions ads.
-  None of that is decided for you here.
+* **Consent**: at start the shell runs Google's consent step (`AdsConsent.gatherConsent()`); where a form is required (EEA /
+  UK, once you have created a message in AdMob → *Privacy & messaging*) it is shown, **without consent no ad is requested**
+  and the game simply plays without ads. Where the framework asks for it, Settings shows an *Ad privacy options* row that
+  re-opens the form (`e2e/privacy.mjs`). Not verified on a device or against a live AdMob account.
+* Before real ads go live you still need: your own AdMob app and ad unit, the consent message in AdMob, a decision on the
+  iOS tracking prompt (the shell requests non-personalised ads only) and a privacy policy that mentions ads
+  (`snow-courier-privacy.html` at the repository root is a draft). See `release/GUIDE_TR.md`.
 * The **on-device board** keeps the top ten. The **online boards** (daily challenge and all-time endless) need a
   backend you set up — see below. The game also tells the shell about every finished run (`leaderboard` message),
   which is the hook if you would rather use Game Center / Play Games.
+
+## Release preparation (`release/`)
+
+* `release/GUIDE_TR.md` — the step-by-step guide (accounts, AdMob, Supabase, builds, what is untested), in Turkish.
+* `release/store-listing.json` → `npm run store:text` checks the App Store / Google Play limits and writes
+  `release/STORE_LISTING.md` (8 languages; `tests/store.test.ts` keeps it valid).
+* `npm run store:shots` renders store screenshots from the real game (iPhone 6.9" and 6.5", Android phone, Google Play
+  feature graphic) into `release/screenshots/` (git-ignored).
+* `release/PRIVACY_FORMS.md` — draft answers for Apple's privacy label, Google's Data safety form and the age ratings.
+* `snow-courier-privacy.html` and `snow-courier-support.html` at the repository root, next to the Golden Town pages.
 
 ## Online boards
 
@@ -340,14 +355,16 @@ and a privacy policy must mention the player name and the replay that are sent.
   budgets and the adaptive ladder are there to protect it, not proof of it.
 * Sound is synthesised and its layers are measured in a real audio context (level meter), but nobody has listened
   to the mix yet: the balance between engine, snow, wind and music is a first guess.
-* Bundle id, icon and store texts are placeholders. The icon is a render of the game itself.
+* The store texts (`release/`), privacy and support pages are drafts: the six languages other than English and Turkish
+  were written by the AI model and nobody has read them. The icon is a render of the game itself. Nothing has been
+  submitted to either store.
 * The online boards, the clip recording and the share sheet have been **exercised in a desktop browser only**
   (the edge function is plain Deno/Supabase code that has not been deployed); MediaRecorder / `canvas.captureStream`
   support varies on phones, which is why there is a picture-card fallback. The shell's `shareFile` handler is
   type-checked and bundled, not run on a device.
 * Translations were written by the model, not by native speakers: expect to want a review, especially of the
   shorter button labels.
-* Not in this prototype: in-app purchases, a consent flow for ads, rate limiting on the online boards.
+* Not in this prototype: in-app purchases, rate limiting on the online boards, an opt-in before a score is sent online.
 
 ## Credits
 

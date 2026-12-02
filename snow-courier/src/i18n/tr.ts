@@ -98,6 +98,8 @@ export const TR: Locale = {
     setReduce: 'Hareketi azalt',
     setLeft: 'Sol el düzeni',
     setColor: 'Renk körlüğü desteği',
+    setPrivacy: 'Reklam gizlilik seçenekleri',
+    setOpen: 'Aç',
     setLang: 'Dil',
     setName: 'Oyuncu adı',
     namePlaceholder: 'Kurye',

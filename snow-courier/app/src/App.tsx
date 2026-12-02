@@ -6,7 +6,7 @@ import * as Sharing from 'expo-sharing';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Platform, StyleSheet, View } from 'react-native';
-import mobileAds, { AdEventType, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
+import mobileAds, { AdEventType, AdsConsent, AdsConsentPrivacyOptionsRequirementStatus, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { GAME_HTML } from './gameHtml';
 
@@ -61,6 +61,7 @@ type GameMessage =
   | { type: 'ad'; placement: string; id: number }
   | { type: 'save'; key: string; value: unknown }
   | { type: 'shareFile'; name: string; mime: string; data: string; text: string }
+  | { type: 'privacyOptions' }
   | { type: 'pause' | 'resume' | 'runStart' | 'crash' };
 
 /** Sends a command into the page. The game listens for `message` events on window and document. */
@@ -105,13 +106,35 @@ export default function App() {
   const web = useRef<WebView>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
-  // Start the ad SDK once; the game asks for ads through the `ad` message below.
-  useEffect(() => {
-    mobileAds()
-      .initialize()
-      .then(() => web.current?.injectJavaScript(toPage({ type: 'adReady', ready: true })))
-      .catch(() => web.current?.injectJavaScript(toPage({ type: 'adReady', ready: false })));
+  // Ads: first Google's consent step (shows the form to players in the EEA / UK when one is set up in AdMob under
+  // "Privacy & messaging", does nothing elsewhere), then the ad SDK. Without consent no ad is requested at all.
+  const ads = useRef({ allowed: false, privacyOptions: false, settled: false });
+  const pushAdState = useCallback(() => {
+    if (!ads.current.settled) return;
+    web.current?.injectJavaScript(toPage({ type: 'adReady', ready: ads.current.allowed }));
+    web.current?.injectJavaScript(toPage({ type: 'privacyOptions', required: ads.current.privacyOptions }));
   }, []);
+  useEffect(() => {
+    (async () => {
+      try {
+        let info;
+        try {
+          info = await AdsConsent.gatherConsent();
+        } catch {
+          info = await AdsConsent.getConsentInfo(); // offline: what was decided last time still counts
+        }
+        ads.current.privacyOptions = info.privacyOptionsRequirementStatus === AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
+        if (info.canRequestAds) {
+          await mobileAds().initialize();
+          ads.current.allowed = true;
+        }
+      } catch {
+        ads.current.allowed = false;
+      }
+      ads.current.settled = true;
+      pushAdState();
+    })();
+  }, [pushAdState]);
 
   // Load the persisted state BEFORE the page starts, so the first frame already knows the best score.
   useEffect(() => {
@@ -154,8 +177,13 @@ export default function App() {
       return;
     }
     if (msg.type === 'haptic') playHaptic(msg.kind);
+    else if (msg.type === 'privacyOptions') void AdsConsent.showPrivacyOptionsForm().catch(() => undefined);
     else if (msg.type === 'ad') {
       const id = msg.id;
+      if (!ads.current.allowed) {
+        web.current?.injectJavaScript(toPage({ type: 'adResult', id, result: 'failed' }));
+        return;
+      }
       void showRewarded().then((result) => web.current?.injectJavaScript(toPage({ type: 'adResult', id, result })));
     }
     else if (msg.type === 'shareFile' && typeof msg.data === 'string' && msg.data.length < 40_000_000) void shareFile(msg);
@@ -175,6 +203,7 @@ export default function App() {
           originWhitelist={['*']}
           injectedJavaScriptBeforeContentLoaded={saved}
           onMessage={onMessage}
+          onLoadEnd={pushAdState}
           javaScriptEnabled
           domStorageEnabled
           bounces={false}

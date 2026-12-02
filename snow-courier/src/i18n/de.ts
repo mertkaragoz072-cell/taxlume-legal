@@ -98,6 +98,8 @@ export const DE: Locale = {
     setReduce: 'Weniger Bewegung',
     setLeft: 'Linkshänder-Layout',
     setColor: 'Farbenblind-Hilfe',
+    setPrivacy: 'Werbe-Datenschutzoptionen',
+    setOpen: 'Öffnen',
     setLang: 'Sprache',
     setName: 'Spielername',
     namePlaceholder: 'Kurier',

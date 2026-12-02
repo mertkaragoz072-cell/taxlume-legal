@@ -258,6 +258,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 .seg button.sel, .langs button.sel { background: #2b86e6; color: #fff; box-shadow: 0 3px 0 #1b5fae; }
 .langs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
 .langs button { background: #eaf5ff; box-shadow: 0 3px 0 rgba(23, 64, 127, 0.2); }
+.srow .btn-small { font-family: var(--font); font-weight: 900; font-size: 14px; border: 0; padding: 8px 16px; border-radius: 12px; background: #2b86e6; color: #fff; box-shadow: 0 3px 0 #1b5fae; cursor: pointer; pointer-events: auto; }
 .srow input { width: 140px; font-family: var(--font); font-weight: 900; font-size: 16px; padding: 7px 10px; border-radius: 12px; border: 3px solid #cfe2f6; background: #f4fbff; color: var(--ink); text-align: right; user-select: text; -webkit-user-select: text; pointer-events: auto; outline: none; }
 .srow input:focus { border-color: #2b86e6; }
 

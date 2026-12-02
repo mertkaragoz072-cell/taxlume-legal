@@ -119,6 +119,7 @@ export class App {
       uiRoot,
       {
         onPlay: () => this.startRun(),
+        onPrivacyOptions: () => post('privacyOptions'),
         onPause: () => this.pause(),
         onResume: () => this.resume(),
         onRestart: () => this.startRun(this.mode === 'daily'),
@@ -182,6 +183,7 @@ export class App {
     window.addEventListener('blur', () => this.pause());
     onNativeCommand((c) => {
       if (c.type === 'pause') this.pause();
+      else if (c.type === 'privacyOptions') this.ui.setPrivacyOptions(c.required);
       else if (c.type === 'mute') {
         this.profile.muted = c.value;
         this.audio.setMuted(c.value);
