@@ -142,6 +142,54 @@ export class PlayerView {
     this.bikeVy = game.p.vy;
   }
 
+  /** Absolute pitch (down is positive) and yaw of every scarf piece, in the world's frame, with a little lag along the tail. */
+  private scarfP: number[] = [];
+  private scarfY: number[] = [];
+
+  /**
+   * The scarf tails as chains of pieces. The air flows backwards past the rider at the riding speed, gravity pulls
+   * down: the tail lies back and droops by atan(g / wind) (nearly flat when fast, hanging when the bike stands). A
+   * travelling wave makes it flutter, a lane change swings it the other way, a jump drops it and a fall lifts it.
+   * Every piece follows the one before with a little more lag, so the tip whips. The angles are in the world's frame:
+   * the tilt of the torso and the bike is taken off, so the scarf does not rise when the rider leans or ducks.
+   */
+  private updateScarf(speed: number, vx: number, vy: number, dt: number, time: number): void {
+    const r = this.rider;
+    const wind = speed * 0.85 + 1.2;
+    const eq = Math.atan2(5.5, wind);
+    const fast = Math.min(1, speed / 25);
+    const parentPitch = r.body.rotation.x + r.lean.rotation.x;
+    const parentYaw = r.root.rotation.y + r.body.rotation.y;
+    let prevP = 0;
+    let prevY = 0;
+    for (let k = 0; k < r.scarf.length; k++) {
+      const s = r.scarf[k];
+      const { chain, i, n } = s.userData as { chain: number; i: number; n: number };
+      const along = (i + 1) / n;
+      const amp = fast * (0.05 + 0.045 * i);
+      let tp = eq * (1 + 0.1 * i) + clamp(vy * 0.03, -0.45, 0.45) * along;
+      tp += Math.sin(time * 13 - i * 0.9 + chain * 1.7) * amp;
+      let ty = -vx * 0.022 * along + Math.sin(time * 9 + i * 1.1 + chain * 2.3) * amp * 0.7;
+      ty = clamp(ty, -0.7, 0.7);
+      const cur = this.scarfP[k] ?? tp;
+      const curY = this.scarfY[k] ?? ty;
+      const lag = Math.max(5, 17 - i * 2);
+      const np = damp(cur, tp, lag, dt);
+      const ny = damp(curY, ty, lag * 0.9, dt);
+      this.scarfP[k] = np;
+      this.scarfY[k] = ny;
+      if (i === 0) {
+        prevP = parentPitch;
+        prevY = parentYaw;
+      }
+      s.rotation.x = np - prevP;
+      s.rotation.y = ny - prevY;
+      s.rotation.z = Math.sin(time * 10 + i * 0.8 + chain) * amp * 0.9; // the flat band twists as it flutters
+      prevP = np;
+      prevY = ny;
+    }
+  }
+
   /** Reach out to the side (-1 left, +1 right): hand an order over or take it. */
   reach(side: -1 | 1): void {
     this.reachT = 0.34;
@@ -203,11 +251,7 @@ export class PlayerView {
     }
     const bob = p.grounded && speed > 1 ? Math.sin(time * 38) * 0.012 * Math.min(1, speed / 20) : 0;
     r.lean.position.y = bob;
-    const flutter = Math.min(1, speed / 28);
-    for (const [i, s] of r.scarf.entries()) {
-      s.rotation.y = Math.sin(time * 11 + i * 1.3) * (0.18 + 0.2 * flutter);
-      s.rotation.x = -0.12 - flutter * 0.38 + Math.sin(time * 8 + i) * 0.1 * flutter;
-    }
+    this.updateScarf(speed, p.vx, p.vy, dt, time);
 
     this.updateEffects(game, time, fx, dt);
 
@@ -322,6 +366,7 @@ export class PlayerView {
       this.bikeVy = this.bikeVy < -6 ? -this.bikeVy * 0.2 : 0;
     }
     this.spin -= (this.bikeSlide / r.wheelR) * dt;
+    this.updateScarf(this.bikeSlide * 0.5, 0, 0, dt, performance.now() / 1000);
     if (r.spins) {
       r.frontWheel.rotation.x = this.spin;
       r.rearWheel.rotation.x = this.spin;

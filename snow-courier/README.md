@@ -216,7 +216,10 @@ Key decisions:
   and the snowmobile are smooth lofted shells (leg shield and engine cover in one piece, tank and seat, a hull with a
   curved windscreen, skis with curled noses) with real mudguards, profiled tyres on rims with spokes, glossy paint
   and a slatted, strapped delivery crate. The rider has a quilted puffer jacket lofted from the waist up, a helmet
-  with a stripe, neck guard and ear pads, padded sleeves with fur cuffs, mittens and cuffed boots. Every outfit stays
+  with a stripe, neck guard and ear pads, padded sleeves with fur cuffs, mittens and cuffed boots, and a knitted scarf
+  wound round the neck whose two tails are simulated in the player view (`PlayerView.updateScarf`): the air flows back
+  past the rider, gravity pulls down, so they lie back and droop by atan(g / wind) at speed and hang when the bike
+  stands; a travelling wave flutters them, a lane change swings them, a jump drops them and a fall lifts them. Every outfit stays
   under 9 500 triangles (tests/budget.test.ts).
 * **The camera (`render/postfx.ts`).** The scene is drawn in high dynamic range into a packed 11/11/10-bit float
   buffer with 4× MSAA, and one last pass finishes it like a film camera does: bloom (a 5-level down/up chain at

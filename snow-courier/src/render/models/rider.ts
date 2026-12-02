@@ -238,6 +238,11 @@ function riderGeometry(C: Pal, seat: Seat, hat: Hat): THREE.BufferGeometry {
   b.sphere(0.2, hood.x, hood.y, hood.z, C.jacketShade, { sz: 0.7, sy: 0.7, ao: 0, seg: 10 });
   const col = at(0, H.y + 0.65, H.z - 0.08);
   b.torus(0.2, 0.085, col.x, col.y, col.z, C.fur, { rx: Math.PI / 2, ao: 0 });
+  // The scarf wound twice round the neck, with its knot at the back right (the tails start there, see createRider)
+  b.torus(0.215, 0.062, col.x, col.y - 0.07, col.z, C.scarfA, { rx: Math.PI / 2, ao: 0 });
+  b.torus(0.205, 0.05, col.x, col.y - 0.13, col.z + 0.01, C.scarfB, { rx: Math.PI / 2, ao: 0 });
+  const knot = at(0.13, H.y + 0.58, H.z + 0.12);
+  b.sphere(0.075, knot.x, knot.y, knot.z, C.scarfA, { sy: 0.85, seg: 7, ao: 0 });
   // Head + face mask (sticks out of the helmet so the face reads from the front)
   const hd = at(0, H.y + 0.94, H.z - 0.08);
   b.sphere(0.3, hd.x, hd.y, hd.z, C.skin, { seg: 16 });
@@ -534,10 +539,24 @@ function snowmobile(C: Pal): Machine {
 
 const MACHINES: Record<Vehicle, (C: Pal) => Machine> = { scooter, moto, snowmobile };
 
-function scarfSegment(color: number): THREE.BufferGeometry {
+/** Length of one piece of a scarf tail (m) and how many pieces the long and the short tail have. */
+const SCARF_SEG = 0.13;
+const SCARF_TAILS = [4, 3];
+
+/**
+ * One piece of a knitted scarf tail: a stripe of a flat band that narrows a little towards the tip. The last piece
+ * ends in a fringe. Built along +Z from its pivot at the origin. The tails are short (about 0.5 m and 0.4 m): they
+ * must end before the delivery crate behind the rider.
+ */
+function scarfSegment(i: number, n: number, A: number, B: number): THREE.BufferGeometry {
   const b = new GeoBuilder();
   b.groundAO = 0;
-  b.rbox(0.2, 0.05, 0.3, 0.02, 0, 0, 0.15, color, { ao: 0 });
+  const w = 0.2 - (i / n) * 0.035;
+  // one stripe per piece: the colours alternate along the whole tail
+  b.box(w, 0.045, SCARF_SEG, 0, 0, SCARF_SEG / 2, i % 2 === 0 ? A : B, { ao: 0, noGround: true });
+  if (i === n - 1) {
+    for (let k = 0; k < 5; k++) b.box(0.018, 0.02, 0.07, -w / 2 + 0.02 + (k * (w - 0.04)) / 4, 0, SCARF_SEG + 0.035, k % 2 ? B : A, { ao: 0, noGround: true });
+  }
   return b.build();
 }
 
@@ -587,17 +606,22 @@ export function createRider(look: RiderLook = {}): Rider {
   body.add(mesh(riderGeometry(C, m.seat, hat)));
   lean.add(body);
 
-  // Scarf tails trail from the neck and flutter with speed.
+  // Two scarf tails (a long and a short one) from the knot at the back of the neck: chains of short pieces that the
+  // player view lets stream in the wind, hang when the bike stands, and swing with the lateral motion.
   const scarf: THREE.Group[] = [];
-  let parent: THREE.Object3D = body;
-  for (let i = 0; i < 3; i++) {
-    const seg = new THREE.Group();
-    seg.add(mesh(scarfSegment(i % 2 === 0 ? C.scarfA : C.scarfB)));
-    seg.position.set(i === 0 ? 0.13 : 0, i === 0 ? 0.6 : 0, i === 0 ? 0.2 : 0.3);
-    parent.add(seg);
-    scarf.push(seg);
-    parent = seg;
-  }
+  SCARF_TAILS.forEach((n, chain) => {
+    let parent: THREE.Object3D = body;
+    for (let i = 0; i < n; i++) {
+      const seg = new THREE.Group();
+      seg.add(mesh(scarfSegment(i, n, C.scarfA, C.scarfB)));
+      if (i === 0) seg.position.set(chain === 0 ? 0.13 : 0.03, chain === 0 ? 0.58 : 0.55, 0.15);
+      else seg.position.set(0, 0, SCARF_SEG);
+      seg.userData = { chain, i, n };
+      parent.add(seg);
+      scarf.push(seg);
+      parent = seg;
+    }
+  });
 
   return {
     root,
