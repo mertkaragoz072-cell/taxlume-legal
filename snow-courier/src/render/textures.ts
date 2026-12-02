@@ -248,3 +248,133 @@ export function paverTexture(): THREE.CanvasTexture {
   grain(ctx, size, rng, 8);
   return finish(c);
 }
+
+
+// ---------------------------------------------------------------------------
+// Realistic snow: albedo + relief + glitter, from one tileable height field
+// ---------------------------------------------------------------------------
+
+/** Tileable value noise on a `cx` × `cy` lattice, bilinear with smoothstep, values 0..1 in a size×size grid. */
+function tileNoise(size: number, cx: number, cy: number, rng: Rng): Float32Array {
+  const lat = new Float32Array(cx * cy);
+  for (let i = 0; i < lat.length; i++) lat[i] = rng.next();
+  const out = new Float32Array(size * size);
+  const sm = (t: number): number => t * t * (3 - 2 * t);
+  for (let y = 0; y < size; y++) {
+    const fy = (y / size) * cy;
+    const y0 = Math.floor(fy);
+    const ty = sm(fy - y0);
+    const ya = (y0 % cy) * cx;
+    const yb = ((y0 + 1) % cy) * cx;
+    for (let x = 0; x < size; x++) {
+      const fx = (x / size) * cx;
+      const x0 = Math.floor(fx);
+      const tx = sm(fx - x0);
+      const xa = x0 % cx;
+      const xb = (x0 + 1) % cx;
+      const top = lat[ya + xa] * (1 - tx) + lat[ya + xb] * tx;
+      const bot = lat[yb + xa] * (1 - tx) + lat[yb + xb] * tx;
+      out[y * size + x] = top * (1 - ty) + bot * ty;
+    }
+  }
+  return out;
+}
+
+export interface SnowMaps {
+  /** Colour: blue in the hollows, bright on the crests, fine grain. */
+  map: THREE.CanvasTexture;
+  /** Relief: drifts, wind ripples and grain, lit by the low sun. */
+  normal: THREE.CanvasTexture;
+  /** Glitter: R = how strongly a crystal flashes, G = its phase. Read by the snow shader. */
+  sparkle: THREE.CanvasTexture;
+}
+
+/**
+ * Snow that behaves like snow: soft drifts with wind ripples, hollows tinted blue by the sky, crests bright and
+ * slightly warm, a fine grain, a normal map so the low sun rakes across the relief, and a sparse crystal map that the
+ * material turns into glints. Everything tiles seamlessly.
+ */
+export function snowMaps(seed = 7, size = 512): SnowMaps {
+  const rng = new Rng(seed);
+  const n = size * size;
+  const h = new Float32Array(n);
+  // large drifts → small mounds
+  const octaves: [number, number][] = [[3, 1], [6, 0.55], [12, 0.3], [24, 0.16], [48, 0.08]];
+  let norm = 0;
+  for (const [cells, amp] of octaves) {
+    const nz = tileNoise(size, cells, cells, rng);
+    for (let i = 0; i < n; i++) h[i] += nz[i] * amp;
+    norm += amp;
+  }
+  // wind ripples: long, low ridges that run mostly along the road
+  const ripple = tileNoise(size, 34, 5, rng);
+  const ripple2 = tileNoise(size, 22, 3, rng);
+  for (let i = 0; i < n; i++) h[i] = h[i] / norm + (ripple[i] - 0.5) * 0.07 + (ripple2[i] - 0.5) * 0.05;
+  // fine grain
+  const grainN = tileNoise(size, size / 2, size / 2, rng);
+  for (let i = 0; i < n; i++) h[i] += (grainN[i] - 0.5) * 0.045;
+
+  // colour
+  const [cA, ctxA] = canvas(size, size);
+  const img = ctxA.createImageData(size, size);
+  for (let i = 0; i < n; i++) {
+    // remap the height to 0..1 with a gentle S so crests and hollows read
+    let t = (h[i] - 0.28) / 0.5;
+    t = Math.min(1, Math.max(0, t));
+    t = t * t * (3 - 2 * t);
+    const g = (rng.next() - 0.5) * 5;
+    // hollows: sky-blue shadow  ·  crests: bright, a breath of warmth from the sun
+    img.data[i * 4] = Math.min(255, 196 + t * 58 + g);
+    img.data[i * 4 + 1] = Math.min(255, 214 + t * 41 + g);
+    img.data[i * 4 + 2] = Math.min(255, 240 + t * 14 + g * 0.8);
+    img.data[i * 4 + 3] = 255;
+  }
+  ctxA.putImageData(img, 0, 0);
+
+  // relief
+  const [cN, ctxN] = canvas(size, size);
+  const nimg = ctxN.createImageData(size, size);
+  const k = 7.5;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const xl = h[y * size + ((x + size - 1) % size)];
+      const xr = h[y * size + ((x + 1) % size)];
+      const yu = h[((y + size - 1) % size) * size + x];
+      const yd = h[((y + 1) % size) * size + x];
+      let nx = (xl - xr) * k;
+      let ny = (yd - yu) * k;
+      const len = Math.hypot(nx, ny, 1);
+      nx /= len;
+      ny /= len;
+      const i = (y * size + x) * 4;
+      nimg.data[i] = (nx * 0.5 + 0.5) * 255;
+      nimg.data[i + 1] = (ny * 0.5 + 0.5) * 255;
+      nimg.data[i + 2] = (1 / len * 0.5 + 0.5) * 255;
+      nimg.data[i + 3] = 255;
+    }
+  }
+  ctxN.putImageData(nimg, 0, 0);
+
+  // glitter: a few percent of the texels are crystals
+  const ssize = 256;
+  const [cS, ctxS] = canvas(ssize, ssize);
+  const simg = ctxS.createImageData(ssize, ssize);
+  for (let i = 0; i < ssize * ssize; i++) {
+    const crystal = rng.next() < 0.03;
+    simg.data[i * 4] = crystal ? 120 + rng.next() * 135 : 0;
+    simg.data[i * 4 + 1] = rng.next() * 255;
+    simg.data[i * 4 + 2] = 0;
+    simg.data[i * 4 + 3] = 255;
+  }
+  ctxS.putImageData(simg, 0, 0);
+
+  const map = finish(cA);
+  const normal = finish(cN, true, false);
+  const sparkle = finish(cS, true, false);
+  // crisp points: no mip-mapping, or they would blur into a faint haze before they could glint
+  sparkle.generateMipmaps = false;
+  sparkle.minFilter = THREE.NearestFilter;
+  sparkle.magFilter = THREE.NearestFilter;
+  sparkle.anisotropy = 1;
+  return { map, normal, sparkle };
+}

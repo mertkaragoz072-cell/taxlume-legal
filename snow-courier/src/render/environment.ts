@@ -4,8 +4,8 @@ import { iceAt, tunnelPiece } from '../core/world';
 import { Rng } from '../core/rng';
 import { mergePair } from './geom';
 import { LAYOUT } from './layout';
-import { mats } from './materials';
-import { asphaltTexture, paverTexture, snowTexture, tireTrackTexture } from './textures';
+import { mats, withSparkle } from './materials';
+import { asphaltTexture, paverTexture, snowMaps, snowTexture, tireTrackTexture } from './textures';
 import { buildGroundPlanes, buildRoadParts, buildSide, type RoadParts, type SideGeo, type Theme } from './models/street';
 import { buildTunnel, type TunnelPiece } from './models/scenery';
 
@@ -44,12 +44,16 @@ export class Environment {
 
   constructor() {
     const snow = snowTexture();
+    const sm = snowMaps();
+    // Snow with relief and glints for the road and the open ground; the old soft texture stays for ice.
+    const snowMat = (extra: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial =>
+      withSparkle(new THREE.MeshStandardMaterial({ map: sm.map, normalMap: sm.normal, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.92, ...extra }), sm.sparkle);
     const asphalt = asphaltTexture();
     const pavers = paverTexture();
-    const snowRoad = new THREE.MeshStandardMaterial({ map: snow, roughness: 0.85, color: 0xffffff });
+    const snowRoad = snowMat({ color: 0xffffff });
     const asphaltRoad = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.9, color: 0xffffff });
     this.roadMat = { village: snowRoad, downtown: asphaltRoad, lake: snowRoad, harbor: asphaltRoad };
-    this.groundMat = new THREE.MeshStandardMaterial({ map: snow, roughness: 0.9 });
+    this.groundMat = snowMat();
     this.groundMats = {
       village: this.groundMat,
       downtown: this.groundMat,

@@ -141,6 +141,16 @@ export function buildRoadParts(theme: Theme | 'tunnel', seed: number): RoadParts
     b.rbox(0.38, 0.26, L, 0.06, s * (LAYOUT.road + 0.17), 0.13, -L / 2, PAL.curb, { ao: 0.1 });
     b.rbox(0.42, 0.06, L, 0.03, s * (LAYOUT.road + 0.17), 0.28, -L / 2, PAL.snow, { ao: 0, noGround: true });
   }
+  // Ploughed snow piled along both kerbs: long, lumpy berms, a little grey where the road spray reached them
+  if (theme !== 'tunnel') {
+    for (const side of [-1, 1]) {
+      for (let z = -rng.range(0, 1.2); z > -L; z -= rng.range(1.5, 2.6)) {
+        const r = rng.range(0.45, 0.85);
+        const shade = rng.chance(0.4) ? PAL.snowShade : PAL.snow;
+        b.sphere(r, side * (LAYOUT.curbOut + rng.range(0.05, 0.55)), 0.12, z, shade, { sx: rng.range(0.9, 1.5), sy: rng.range(0.4, 0.62), sz: rng.range(1.7, 2.6), seg: 6, ao: 0.12, noGround: true });
+      }
+    }
+  }
   // Dashed lane lines
   const dashLen = 2.6;
   const period = 5.2;
@@ -160,11 +170,15 @@ export function buildRoadParts(theme: Theme | 'tunnel', seed: number): RoadParts
     const c = { x: LAYOUT.facade - 0.4, y, z };
     // Reuse the garland helper style inline to avoid a circular import.
     const n = 48;
+    let prev: { x: number; y: number; z: number } | null = null;
     for (let k = 0; k <= n; k++) {
       const t = k / n;
       const x = a.x + (c.x - a.x) * t;
       const yy = y - 1.7 * 4 * t * (1 - t);
-      b.sphere(0.12, x, yy, z, k % 2 ? 0x2c7f4b : 0x37955a, { seg: 5, ao: 0, noGround: true });
+      // a rope between the baubles, so the strand reads as one garland instead of floating blobs
+      if (prev) b.wire(prev, { x, y: yy, z }, 0.045, 0x24563a, { ao: 0, noGround: true });
+      prev = { x, y: yy, z };
+      b.sphere(0.1, x, yy, z, k % 2 ? 0x2c7f4b : 0x37955a, { seg: 7, ao: 0, noGround: true });
       if (k % 3 === 1) g.gem(0.075, x, yy - 0.18, z + 0.1, PAL.lights[(k + seed) % PAL.lights.length]);
       if (k % 6 === 3) b.sphere(0.12, x, yy - 0.24, z, PAL.red, { seg: 5, ao: 0, noGround: true });
     }

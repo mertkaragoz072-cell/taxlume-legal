@@ -212,6 +212,23 @@ export class PlayerView {
           drag: 1,
           color: 0xf4faff,
         });
+        // fine powder thrown up and back: tiny bright crystals that arc away and fall
+        for (let k = 0; k < 2; k++) {
+          fx.emit({
+            x: p.x + (Math.random() - 0.5) * 0.4,
+            y: 0.12 + Math.random() * 0.12,
+            z: 0.9,
+            vx: (Math.random() - 0.5) * 3.2 - this.roll * 3,
+            vy: 1.4 + Math.random() * 2.8,
+            vz: 2.5 + Math.random() * 5 * Math.min(1.4, speed / 24),
+            max: 0.45 + Math.random() * 0.5,
+            size: 0.06 + Math.random() * 0.08,
+            grow: 0,
+            gravity: 9,
+            drag: 0.6,
+            color: 0xffffff,
+          });
+        }
       }
     }
   }

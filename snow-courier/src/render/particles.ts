@@ -148,7 +148,7 @@ export class Particles {
 }
 
 const snowVert = /* glsl */ `
-attribute vec4 aSeed; // x,y,z start, w = phase
+attribute vec4 aSeed; // x,y,z start, w = id (0..1)
 uniform float uTime;
 uniform float uDist;
 uniform float uScale;
@@ -157,28 +157,43 @@ uniform float uDensity;
 uniform float uWind;
 uniform float uSizeMul;
 varying float vAlpha;
+varying float vSoft;
 void main() {
-  if (aSeed.w > uDensity) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vAlpha = 0.0; return; }
+  if (aSeed.w > uDensity) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vAlpha = 0.0; vSoft = 0.0; return; }
+  float id = aSeed.w;
+  float kind = fract(id * 91.7);           // 0..1: most flakes are small, a few are big and out of focus
+  float ph = id * 6.2831;
   vec3 p = aSeed.xyz;
-  float fall = uTime * (2.2 + fract(aSeed.w * 7.31) * 1.6);
+  // big flakes sink slower and flutter more, like real ones
+  float fall = uTime * (1.5 + fract(id * 7.31) * 1.5) * (1.1 - 0.35 * kind);
   p.y = mod(p.y - fall, 26.0) - 2.0;
-  p.x += sin(uTime * 0.7 + aSeed.w * 6.28) * 0.7 + uTime * uWind;
+  p.x += sin(uTime * (0.55 + kind) + ph) * (0.3 + kind * 0.55) + uTime * uWind * (0.55 + kind * 0.7);
+  p.z += cos(uTime * (0.45 + kind * 0.8) + ph * 1.7) * 0.45;
   p.x = mod(p.x + 20.0, 40.0) - 20.0;
   p.z = mod(p.z + uDist, 80.0) - 70.0;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  float s = uSize * uSizeMul * (0.5 + fract(aSeed.w * 13.7));
-  gl_PointSize = clamp(s * uScale / max(0.5, -mv.z), 1.0, 26.0);
-  vAlpha = smoothstep(75.0, 30.0, -mv.z) * smoothstep(0.2, 1.4, -mv.z);
+  float s = uSize * uSizeMul * (0.4 + kind * kind * 2.4);
+  gl_PointSize = clamp(s * uScale / max(0.5, -mv.z), 1.0, 44.0);
+  vSoft = smoothstep(0.55, 1.0, kind);
+  vAlpha = smoothstep(80.0, 28.0, -mv.z) * smoothstep(0.2, 1.4, -mv.z) * (0.5 + 0.5 * kind) ;
 }`;
 
 const snowFrag = /* glsl */ `
+uniform float uStreak;
 varying float vAlpha;
+varying float vSoft;
 void main() {
-  float d = length(gl_PointCoord - 0.5) * 2.0;
-  float a = smoothstep(1.0, 0.2, d) * vAlpha * 0.92;
-  if (a < 0.02) discard;
-  gl_FragColor = vec4(1.0, 1.0, 1.0, a);
+  vec2 q = gl_PointCoord - 0.5;
+  // flying fast, the flakes smear into short streaks
+  q.y *= mix(1.0, 0.5, uStreak);
+  float d = length(q) * 2.0;
+  float crisp = smoothstep(1.0, 0.15, d);
+  crisp = crisp * crisp * (0.55 + 0.6 * smoothstep(0.5, 0.0, d)); // soft disc with a brighter heart
+  float blur = smoothstep(1.0, 0.0, d) * 0.45;                       // out-of-focus flakes: a faint wide glow
+  float a = mix(crisp, blur, vSoft) * vAlpha;
+  if (a < 0.015) discard;
+  gl_FragColor = vec4(1.0, 1.0, 1.0, min(a, 0.95));
 }`;
 
 /** Falling snow: animated entirely on the GPU, wrapped around the camera. */
@@ -186,7 +201,7 @@ export class Snowfall {
   readonly points: THREE.Points;
   private material: THREE.ShaderMaterial;
 
-  constructor(count = 900) {
+  constructor(count = 1500) {
     const seeds = new Float32Array(count * 4);
     let s = 12345;
     const rnd = (): number => {
@@ -213,6 +228,7 @@ export class Snowfall {
         uDensity: { value: 0.58 },
         uWind: { value: 0.4 },
         uSizeMul: { value: 1 },
+        uStreak: { value: 0 },
       },
       transparent: true,
       depthWrite: false,
@@ -234,8 +250,21 @@ export class Snowfall {
     u.uSizeMul.value = sizeMul;
   }
 
+  private lastTime = 0;
+  private lastDist = 0;
+  private smoothSpeed = 0;
+
   update(time: number, dist: number): void {
-    this.material.uniforms.uTime.value = time;
-    this.material.uniforms.uDist.value = dist;
+    const u = this.material.uniforms;
+    u.uTime.value = time;
+    u.uDist.value = dist;
+    // How fast the rider moves through the flakes decides how much they smear (ignoring restarts and teleports).
+    const dt = time - this.lastTime;
+    const dd = dist - this.lastDist;
+    if (dt > 0.001 && dd >= 0 && dd < 5) this.smoothSpeed += (dd / dt - this.smoothSpeed) * Math.min(1, dt * 4);
+    else if (dd < 0 || dd >= 5) this.smoothSpeed = 0;
+    this.lastTime = time;
+    this.lastDist = dist;
+    u.uStreak.value = Math.min(1, Math.max(0, (this.smoothSpeed - 12) / 30));
   }
 }

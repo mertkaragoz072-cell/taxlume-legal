@@ -98,6 +98,11 @@ pressed up to 0.16 s before landing is buffered.
   player name and the language (see below).
 * **Languages**: English, Türkçe, Deutsch, Español, Français, Português, Русский, Italiano — picked from the device
   language, changeable in the settings.
+* **Snow that looks like snow** (`render/textures.ts` `snowMaps`, `materials.ts` `withSparkle`): the ground has drifts,
+  wind ripples and a fine grain, blue in the hollows and bright on the crests, a normal map so the low sun rakes across
+  it, and crystals that glint as the camera races over them (only where the sun reaches, dimmer at night); ploughed
+  berms line the kerbs; the falling snow has big out-of-focus flakes, small crisp ones, flutter, and smears into
+  streaks at speed; the rear wheel throws fine powder.
 * **Marks in the snow** (`render/trail.ts`): the vehicle presses a groove into the snow with pushed-up edges that
   follows every lane change; a snowmobile leaves its two ski lines and a wide track. The line breaks while you are
   in the air, shows as dark wet lines on a plain road, white scratches on ice, and fades at night and in the

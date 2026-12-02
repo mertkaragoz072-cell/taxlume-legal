@@ -59,3 +59,36 @@ export const mats = {
     polygonOffsetUnits: -2,
   }),
 };
+
+/**
+ * Snow that glitters: a standard material whose lit surface gets small bright flashes from a crystal map. The flash of
+ * a crystal depends on the angle you look at it from, so as the camera races over the snow the glints twinkle;
+ * they only appear where the sun reaches the snow (not in shadow), and fade at night.
+ */
+export function withSparkle<T extends THREE.MeshStandardMaterial>(m: T, sparkle: THREE.Texture, strength = 1): T {
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uSparkle = { value: sparkle };
+    shader.uniforms.uSparkleK = { value: strength };
+    shader.uniforms.uNightS = nightUniform;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uSparkle;\nuniform float uSparkleK;\nuniform float uNightS;')
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        #ifdef USE_MAP
+        {
+          vec4 sp = texture2D(uSparkle, vMapUv * 2.4);
+          vec3 vd = normalize(vViewPosition);
+          // each crystal catches the light for a short range of viewing angles
+          float tw = sin(dot(vd.xy, vec2(73.0, 119.0)) + sp.g * 37.0 + vViewPosition.z * 0.7);
+          tw = pow(max(tw, 0.0), 10.0);
+          float lit = clamp(dot(reflectedLight.directDiffuse, vec3(0.333)) * 1.4, 0.0, 1.0);
+          float glint = sp.r * tw * lit * uSparkleK * (1.0 - 0.75 * uNightS);
+          reflectedLight.directSpecular += vec3(1.0, 0.96, 0.9) * glint * 2.4;
+        }
+        #endif`,
+      );
+  };
+  m.customProgramCacheKey = () => 'snow-sparkle';
+  return m;
+}
