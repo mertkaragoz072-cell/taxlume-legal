@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GeoBuilder, mergePair } from '../geom';
 import { mats } from '../materials';
 
-const C = {
+const BASE = {
   teal: 0x2fb7a8,
   tealDark: 0x1f8f86,
   cream: 0xfdf3df,
@@ -28,6 +28,8 @@ const C = {
   tail: 0xff3b30,
 };
 
+type Pal = typeof BASE;
+
 const WHEEL_R = 0.36;
 const FRONT_Z = -0.82;
 const REAR_Z = 0.62;
@@ -49,7 +51,7 @@ export interface Rider {
   sprayPoint: THREE.Vector3;
 }
 
-function wheelGeometry(): THREE.BufferGeometry {
+function wheelGeometry(C: Pal): THREE.BufferGeometry {
   const b = new GeoBuilder();
   b.groundAO = 0;
   // Tyre: chunky torus around the X axis.
@@ -64,7 +66,7 @@ function wheelGeometry(): THREE.BufferGeometry {
   return b.build();
 }
 
-function bikeGeometry(): { std: THREE.BufferGeometry; glow: THREE.BufferGeometry } {
+function bikeGeometry(C: Pal): { std: THREE.BufferGeometry; glow: THREE.BufferGeometry } {
   const b = new GeoBuilder();
   const g = b.g;
   b.groundAO = 0.15;
@@ -97,7 +99,7 @@ function bikeGeometry(): { std: THREE.BufferGeometry; glow: THREE.BufferGeometry
   return { std: b.build(), glow: g.build() };
 }
 
-function steerGeometry(): { std: THREE.BufferGeometry; glow: THREE.BufferGeometry } {
+function steerGeometry(C: Pal): { std: THREE.BufferGeometry; glow: THREE.BufferGeometry } {
   const b = new GeoBuilder();
   const g = b.g;
   b.groundAO = 0.1;
@@ -124,7 +126,7 @@ function steerGeometry(): { std: THREE.BufferGeometry; glow: THREE.BufferGeometr
   return { std: b.build(), glow: g.build() };
 }
 
-function riderGeometry(): THREE.BufferGeometry {
+function riderGeometry(C: Pal): THREE.BufferGeometry {
   const b = new GeoBuilder();
   b.groundAO = 0;
   // Everything is positioned relative to the hip pivot.
@@ -196,7 +198,8 @@ function scarfSegment(color: number): THREE.BufferGeometry {
 }
 
 /** Builds the rider on a scooter, facing -Z, standing on the road at the origin. */
-export function createRider(): Rider {
+export function createRider(skin?: Partial<Pick<Pal, 'teal' | 'tealDark' | 'jacket' | 'jacketShade' | 'helmet'>>): Rider {
+  const C: Pal = { ...BASE, ...skin };
   const root = new THREE.Group();
   const lean = new THREE.Group();
   root.add(lean);
@@ -207,10 +210,10 @@ export function createRider(): Rider {
     return m;
   };
 
-  const bike = bikeGeometry();
+  const bike = bikeGeometry(C);
   lean.add(mesh(mergePair(bike.std, bike.glow)));
 
-  const wheelGeo = wheelGeometry();
+  const wheelGeo = wheelGeometry(C);
   const frontWheel = new THREE.Group();
   frontWheel.position.set(0, WHEEL_R, FRONT_Z);
   frontWheel.add(mesh(wheelGeo));
@@ -219,7 +222,7 @@ export function createRider(): Rider {
   rearWheel.add(mesh(wheelGeo));
   lean.add(frontWheel, rearWheel);
 
-  const st = steerGeometry();
+  const st = steerGeometry(C);
   const steer = new THREE.Group();
   steer.position.set(0, 1.0, -0.62);
   steer.add(mesh(mergePair(st.std, st.glow)));
@@ -227,7 +230,7 @@ export function createRider(): Rider {
 
   const body = new THREE.Group();
   body.position.copy(HIP);
-  body.add(mesh(riderGeometry()));
+  body.add(mesh(riderGeometry(C)));
   lean.add(body);
 
   // Scarf tails trail from the neck and flutter with speed.

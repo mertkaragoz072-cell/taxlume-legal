@@ -44,6 +44,16 @@ pressed up to 0.16 s before landing is buffered.
   top shows the current leg (to the next shop, or to the customer) and the chip under the score names the order
   and the distance.
 * **Speed** eases from 17 m/s towards 40 m/s (`core/speed.ts`).
+* **Power-ups** float in the safe lane every ~15 s of riding: **magnet** (9 s, coins fly to you), **shield**
+  (survives one crash, then 1.2 s of invulnerability) and **turbo** (5 s, +30 % speed, invulnerable, smashes
+  whatever is in the way). Smashed obstacles are knocked away and pay points.
+* **Combo**: coins, near misses, smashes, tricks and deliveries feed a combo whose multiplier (×1–×5) scales the
+  points of everything after it. It holds for a moment after each gain and then drains, so only steady,
+  risky play keeps it high (a perfect coin-collecting autopilot sits around ×1–×3).
+* **Close calls**: squeezing past a car within ~0.5 m, or skimming over the top of one, pays a bonus.
+* **Ramp tricks**: after a ramp launch a sideways swipe is a barrel roll instead of a lane change; each landed
+  roll pays points (up to four per flight).
+* **Garage**: gold from your runs buys rider outfits (5 colourways). The gold wallet and outfits persist.
 * **Obstacles**: sedans, SUVs, vans, trucks (solid, dodge them) · road barriers and snowmen (jump) ·
   Christmas arches (duck) · pedestrians on crosswalks · **ramps** that launch you over the cars behind them.
 * **Gold coins** trace jump arcs, ramp flights and lane changes, so following the coins is usually the safe line.
@@ -69,6 +79,7 @@ src/
     environment.ts  endless street: ring of pre-built 40 m chunks, village ⇄ downtown zones
     traffic.ts      pooled obstacle meshes + all coins in one InstancedMesh
     stops.ts        stalls, pick-up pads, light pillars and customers of the delivery loop
+    powerups.ts     floating power-up pickups (the shield bubble / turbo flame / magnet arc live in player.ts)
     particles.ts    CPU particle pool (1 draw call) + GPU snowfall
     camera.ts, stage.ts, sky.ts, textures.ts (canvas-generated), materials.ts
   ui/        DOM HUD, menu, pause, game-over (no framework)
@@ -109,11 +120,11 @@ Key decisions:
 ## Testing
 
 ```bash
-npm test         # 38 unit tests: control feel, collisions, ramps, the order loop (pick-up, carry, deliver,
-                 # rewards), determinism, geometry budgets, regressions found in review, and an autopilot
+npm test         # 55 unit tests: control feel, collisions, ramps, the order loop (pick-up, carry, deliver,
+                 # rewards), power-ups, combo, near misses, tricks, determinism, geometry budgets, regressions found in review, and an autopilot
                  # that must survive 24 seeds × 180 s (and 30 fps) of generated track and deliver orders
 npm run e2e      # real touch events through CDP: tap PLAY, swipe lanes/jump/duck, jump a barrier, duck an
-                 # arch, ramp over a car, take and deliver an order, crash, game-over, retry, pause/resume, 90 s autopilot,
+                 # arch, ramp over a car, take and deliver an order, pick up a shield, ramp trick, buy an outfit, crash, game-over, retry, pause/resume, 90 s autopilot,
                  # console-error and performance-budget assertions
 node e2e/scenes.mjs   # hand-built situations → PNGs in e2e/out/scenes for visual review
 node e2e/offline.mjs  # loads dist/index.html from file:// and proves it makes no network requests

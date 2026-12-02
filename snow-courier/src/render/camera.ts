@@ -25,6 +25,8 @@ export class CameraRig {
   private blend = 0; // 0 = menu orbit, 1 = follow
   private mode: CameraMode = 'menu';
   private menuT = 0;
+  private garage = 0;
+  private garageOn = false;
   private follow = new THREE.Vector3();
   private followLook = new THREE.Vector3();
   private menuPos = new THREE.Vector3();
@@ -37,6 +39,11 @@ export class CameraRig {
     this.mode = mode;
   }
 
+  /** The garage sheet covers the lower half: lift the rider into the upper half and slow the orbit. */
+  setGarage(on: boolean): void {
+    this.garageOn = on;
+  }
+
   addShake(amount: number): void {
     this.shake = Math.min(1.2, this.shake + amount);
   }
@@ -44,6 +51,7 @@ export class CameraRig {
   update(game: Game, dt: number, baseFov: number, riderPos: THREE.Vector3): void {
     this.blend = clamp(this.blend + (this.mode === 'follow' ? dt / 0.9 : -dt / 0.7), 0, 1);
     this.menuT += dt;
+    this.garage = clamp(this.garage + (this.garageOn ? dt / 0.45 : -dt / 0.45), 0, 1);
     const p = game.p;
     const dead = game.state === 'dead';
 
@@ -57,7 +65,7 @@ export class CameraRig {
     const lateral = laneX(p.lane) - p.x;
     this.roll = damp(this.roll, clamp(lateral * 0.012, -0.03, 0.03), 6, dt);
     const speedK = clamp(game.speed / 40, 0, 1);
-    this.fovKick = damp(this.fovKick, speedK * 7 + (p.grounded ? 0 : 1.5), 3, dt);
+    this.fovKick = damp(this.fovKick, speedK * 7 + (p.grounded ? 0 : 1.5) + (game.power.turbo > 0 ? 6 : 0), 3, dt);
 
     this.shake = Math.max(0, this.shake - dt * 2.2);
     const sx = (Math.random() - 0.5) * this.shake * 0.35;
@@ -68,7 +76,9 @@ export class CameraRig {
 
     // --- menu hero shot: slow swing around the rider ------------------------
     const a = -0.55 + Math.sin(this.menuT * 0.45) * 0.25;
-    const menu = this.menuPos.set(Math.sin(a) * 5.2, 1.9 + Math.sin(this.menuT * 0.6) * 0.15, -Math.cos(a) * 5.2 + 0.2);
+    const gz = ease(this.garage);
+    const menu = this.menuPos.set(Math.sin(a) * (5.2 - gz * 1.4), 1.9 - gz * 0.35 + Math.sin(this.menuT * 0.6) * 0.15, -Math.cos(a) * (5.2 - gz * 1.4) + 0.2);
+    this.menuLook.set(0.1, 1.15 - gz * 1.25, 0);
 
     const t = ease(this.blend);
     this.camera.position.lerpVectors(menu, follow, t);

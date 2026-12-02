@@ -105,7 +105,7 @@ describe('crashing in mid-air', () => {
     const fx = new Particles();
     view.crash(g);
     for (let i = 0; i < 180; i++) view.update(g, 1 / 60, i / 60, fx);
-    expect(view.root.position.y).toBeLessThan(0.05);
-    expect(view.root.position.y).toBeGreaterThanOrEqual(0);
+    expect(view.anchor.position.y).toBeLessThan(0.05);
+    expect(view.anchor.position.y).toBeGreaterThanOrEqual(0);
   });
 });

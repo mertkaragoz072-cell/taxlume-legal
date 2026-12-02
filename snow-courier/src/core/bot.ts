@@ -26,6 +26,7 @@ export class Autopilot {
     for (const o of g.obstacles) {
       const sp = SPECS[o.kind];
       if (!sp.solid && o.kind !== 'ramp') continue;
+      if (o.smashed !== undefined) continue;
       const front = o.s - sp.len / 2 - (p.s + CFG.player.halfL);
       const back = o.s + sp.len / 2 - (p.s - CFG.player.halfL);
       if (back < 0 || front > look) continue;
@@ -72,6 +73,7 @@ export class Autopilot {
         best = l;
       }
     }
+    // (in a ramp flight a sideways swipe is a trick, so lane changes wait for the landing)
     if (best < p.lane) out.push('left');
     else if (best > p.lane) out.push('right');
 

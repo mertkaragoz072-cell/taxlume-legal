@@ -58,6 +58,47 @@ export const CFG = {
   score: {
     coinValue: 10,
   },
+  /** Power-ups that float in the safe lane now and then. */
+  power: {
+    magnetTime: 9,
+    magnetRadius: 7.5,
+    /** Speed (m/s) at which the magnet drags coins towards the rider. */
+    magnetPull: 28,
+    turboTime: 5,
+    turboSpeedMul: 1.3,
+    turboAccel: 36,
+    /** A shield never lasts longer than this if nothing hits you (s). */
+    shieldMax: 25,
+    /** Invulnerability after a shield breaks or turbo ends (s). */
+    grace: 1.2,
+    /** Time between power-ups in seconds of riding (min distance below), first one after `first` m. */
+    first: 230,
+    spawnSeconds: 15,
+    spawnMin: 330,
+    height: 1.15,
+  },
+  /** Combo: coins, near misses, tricks and smashes keep it alive; it multiplies their points. */
+  combo: {
+    /** Seconds after the last gain before the combo starts to drain, and how fast it drains (per second). */
+    window: 0.45,
+    decay: 8,
+    /** Combo gained per coin (a near miss is worth several coins). */
+    coin: 0.5,
+    /** Combo count per +1 multiplier, and the cap. */
+    perMult: 12,
+    maxMult: 5,
+    nearMiss: 25,
+    /** Closer than this (m) to an obstacle without touching it is a near miss. */
+    nearGap: 0.55,
+    smash: 30,
+    trick: 60,
+  },
+  /** Mid-air tricks: swipe sideways while flying off a ramp. */
+  trick: {
+    max: 4,
+    minHeight: 1.1,
+    cooldown: 0.28,
+  },
   /** The delivery loop: take an order at a roadside shop, carry it, hand it over to the customer. */
   orders: {
     /** Number of different goods (pizza, tea, cake, bagel, gift). */

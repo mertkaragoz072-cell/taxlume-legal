@@ -2,7 +2,7 @@ import { CFG, laneX } from './config';
 import { Rng, clamp } from './rng';
 import { rampLaunchVy, targetSpeed } from './speed';
 import { TrackGenerator } from './track';
-import { SPECS, type Command, type GameEvent, type Obstacle, type Order, type Pickup, type Stop } from './types';
+import { SPECS, type Command, type GameEvent, type Obstacle, type Order, type Pickup, type PowerKind, type Stop } from './types';
 
 export type GameState = 'ready' | 'playing' | 'dead';
 
@@ -52,6 +52,17 @@ export class Game {
   bonus = 0;
   /** Start of the current leg (last delivery / missed shop): the progress bar runs from here. */
   legStartS = 0;
+  /** Points from coins, near misses, tricks and smashes (all multiplied by the combo). */
+  points = 0;
+  combo = 0;
+  /** Seconds left before the combo drops back to zero. */
+  comboT = 0;
+  /** Seconds left of each power-up (a shield lasts until it is hit, up to a cap). */
+  power: Record<PowerKind, number> = { magnet: 0, shield: 0, turbo: 0 };
+  /** Seconds of invulnerability left (after a shield breaks or a turbo ends). */
+  invuln = 0;
+  /** Tricks done in the current ramp flight. */
+  tricks = 0;
 
   /** Test / debug hook: stop generating new obstacles (hand-built scenes). */
   freezeTrack = false;
@@ -65,6 +76,9 @@ export class Game {
   /** Ramp the rider is currently driving up (null when on flat road). */
   private curRamp: Obstacle | null = null;
   private groundRamp: Obstacle | null = null;
+  /** Airborne after leaving a ramp: sideways swipes are tricks, not lane changes. */
+  private flight = false;
+  private trickCd = 0;
 
   constructor(public seed = 1) {
     this.sideRng = new Rng(seed ^ 0x5bd1e995);
@@ -82,7 +96,17 @@ export class Game {
   }
 
   get score(): number {
-    return Math.floor(this.distance) + this.coins * CFG.score.coinValue + this.bonus;
+    return Math.floor(this.distance) + this.points + this.bonus;
+  }
+
+  /** Combo multiplier: +1 for every `perMult` combo, up to the cap. */
+  get mult(): number {
+    return Math.min(CFG.combo.maxMult, 1 + Math.floor(this.combo / CFG.combo.perMult));
+  }
+
+  /** Cannot be hurt right now (turbo, or the grace period after a shield / turbo). */
+  get protectedNow(): boolean {
+    return this.power.turbo > 0 || this.invuln > 0;
   }
 
   /** The next shop that is still waiting (null while it has not been generated yet). */
@@ -134,6 +158,14 @@ export class Game {
     this.deliveries = 0;
     this.bonus = 0;
     this.legStartS = 0;
+    this.points = 0;
+    this.combo = 0;
+    this.comboT = 0;
+    this.power = { magnet: 0, shield: 0, turbo: 0 };
+    this.invuln = 0;
+    this.tricks = 0;
+    this.flight = false;
+    this.trickCd = 0;
     this.crashDistance = 0;
     this.bufferedJump = 0;
     this.bufferedDuck = 0;
@@ -156,6 +188,15 @@ export class Game {
       case 'left':
       case 'right': {
         const dir = cmd === 'left' ? -1 : 1;
+        // Off a ramp, a sideways swipe is a trick (barrel roll), not a lane change.
+        if (this.flight && !p.grounded && p.y > CFG.trick.minHeight) {
+          if (this.tricks < CFG.trick.max && this.trickCd <= 0) {
+            this.tricks++;
+            this.trickCd = CFG.trick.cooldown;
+            this.events.push({ type: 'trick', dir, count: this.tricks });
+          }
+          break;
+        }
         const to = p.lane + dir;
         if (to < 0 || to >= CFG.lane.count) {
           this.events.push({ type: 'bump', dir });
@@ -209,8 +250,10 @@ export class Game {
     }
 
     this.time += dt;
-    const target = targetSpeed(this.time);
-    const a = CFG.speed.accel * dt;
+    this.tickTimers(dt);
+    const turbo = this.power.turbo > 0;
+    const target = targetSpeed(this.time) * (turbo ? CFG.power.turboSpeedMul : 1);
+    const a = (turbo ? CFG.power.turboAccel : CFG.speed.accel) * dt;
     this.speed += clamp(target - this.speed, -a, a);
     p.s += this.speed * dt;
     this.ensureTrack();
@@ -226,7 +269,9 @@ export class Game {
     this.bufferedDuck = Math.max(0, this.bufferedDuck - dt);
 
     this.collide();
+    if (this.state === 'playing') this.nearMisses();
     if (this.state === 'playing') this.collect();
+    if (this.state === 'playing' && this.power.magnet > 0) this.pullCoins(dt);
 
     if (this.state === 'playing') this.updateOrders();
     this.cull();
@@ -281,6 +326,8 @@ export class Game {
         if (pastEnd) {
           // Rolled off the top of a ramp: launch.
           p.vy = rampLaunchVy(this.speed);
+          this.flight = true;
+          this.tricks = 0;
           this.events.push({ type: 'launch' });
         } else {
           // Slid off the side of a ramp: just drop.
@@ -304,6 +351,12 @@ export class Game {
         p.onRamp = ground > 0.05;
         this.curRamp = p.onRamp ? this.groundRamp : null;
         this.events.push({ type: 'land', hard });
+        if (this.flight && this.tricks > 0) {
+          const points = this.award(CFG.combo.trick * this.tricks, 4 * this.tricks);
+          this.events.push({ type: 'trickLand', count: this.tricks, points });
+        }
+        this.flight = false;
+        this.tricks = 0;
         if (this.bufferedJump > 0 && !p.onRamp) this.doJump();
         else if (this.bufferedDuck > 0) this.doDuck();
       }
@@ -317,6 +370,7 @@ export class Game {
     for (const o of this.obstacles) {
       const sp = SPECS[o.kind];
       if (!sp.solid && o.kind !== 'ramp') continue;
+      if (o.smashed !== undefined) continue;
       const ds = Math.abs(p.s - o.s);
       if (ds > 10) continue;
       const hx = sp.w / 2 + CFG.player.halfW - m.marginX;
@@ -333,11 +387,105 @@ export class Game {
       } else {
         hit = p.y < sp.h - m.marginY;
       }
-      if (hit) {
-        this.crash(o);
-        return;
+      if (!hit) continue;
+      if (o.kind === 'ramp') {
+        // A ramp's wall is never smashed: only a protected rider rides through it.
+        if (this.protectedNow || this.power.shield > 0) continue;
+      } else if (this.protectedNow) {
+        this.smash(o);
+        continue;
+      } else if (this.power.shield > 0) {
+        this.power.shield = 0;
+        this.invuln = CFG.power.grace;
+        this.events.push({ type: 'shieldBreak', by: o });
+        this.smash(o);
+        continue;
+      }
+      this.crash(o);
+      return;
+    }
+  }
+
+  private smash(o: Obstacle): void {
+    o.smashed = this.time;
+    const points = this.award(CFG.combo.smash, 2);
+    this.events.push({ type: 'smash', by: o, points });
+  }
+
+  /** Points are multiplied by the combo; every award also feeds the combo. */
+  private award(base: number, comboGain: number): number {
+    const pts = Math.round(base * this.mult);
+    this.points += pts;
+    this.bump(comboGain);
+    return pts;
+  }
+
+  private bump(n: number): void {
+    const before = this.mult;
+    // Capped just above the top multiplier: a huge stored combo would take forever to drain.
+    this.combo = Math.min(this.combo + n, CFG.combo.perMult * CFG.combo.maxMult + 4);
+    this.comboT = CFG.combo.window;
+    if (this.mult > before) this.events.push({ type: 'combo', mult: this.mult });
+  }
+
+  private tickTimers(dt: number): void {
+    // The combo holds for a moment after each gain, then drains: only a steady stream keeps the multiplier up.
+    if (this.comboT > 0) this.comboT -= dt;
+    else if (this.combo > 0) this.combo = Math.max(0, this.combo - CFG.combo.decay * dt);
+    if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt);
+    if (this.trickCd > 0) this.trickCd -= dt;
+    for (const k of ['magnet', 'shield', 'turbo'] as const) {
+      if (this.power[k] <= 0) continue;
+      this.power[k] -= dt;
+      if (this.power[k] <= 0) {
+        this.power[k] = 0;
+        if (k === 'turbo') this.invuln = Math.max(this.invuln, CFG.power.grace);
+        this.events.push({ type: 'powerEnd', power: k });
       }
     }
+  }
+
+  /** Passing an obstacle by a whisker (sideways, or just over its top) pays a bonus once. */
+  private nearMisses(): void {
+    const p = this.p;
+    const m = CFG.collision;
+    for (const o of this.obstacles) {
+      const sp = SPECS[o.kind];
+      if (o.nm || o.smashed !== undefined || !sp.solid || o.kind === 'arch') continue;
+      if (Math.abs(p.s - o.s) > 0.8) continue;
+      o.nm = true;
+      let near: boolean;
+      if (p.y >= sp.h - m.marginY) near = p.y - sp.h < 0.4;
+      else near = Math.abs(p.x - o.x) - (sp.w / 2 + CFG.player.halfW) < CFG.combo.nearGap;
+      if (!near) continue;
+      const points = this.award(CFG.combo.nearMiss, 3);
+      this.events.push({ type: 'nearMiss', by: o, points });
+    }
+  }
+
+  /** The magnet drags nearby coins to the rider. */
+  private pullCoins(dt: number): void {
+    const p = this.p;
+    const R = CFG.power.magnetRadius;
+    const cy = p.y + 0.9;
+    for (const c of this.pickups) {
+      if (c.taken || c.power) continue;
+      const ds = p.s - c.s;
+      if (ds > 2 || ds < -R) continue;
+      const dx = p.x - c.x;
+      const dy = cy - c.y;
+      const dist = Math.hypot(dx, dy, ds);
+      if (dist > R || dist < 0.01) continue;
+      const step = Math.min(dist, CFG.power.magnetPull * (1 + (R - dist) / R) * dt);
+      c.x += (dx / dist) * step;
+      c.y += (dy / dist) * step;
+      c.s += (ds / dist) * step;
+    }
+  }
+
+  private activate(power: PowerKind): void {
+    this.power[power] = power === 'magnet' ? CFG.power.magnetTime : power === 'turbo' ? CFG.power.turboTime : CFG.power.shieldMax;
+    this.events.push({ type: 'power', power });
   }
 
   private crash(by: Obstacle): void {
@@ -355,10 +503,17 @@ export class Game {
     for (const c of this.pickups) {
       if (c.taken) continue;
       if (Math.abs(c.s - p.s) > reach + 1) continue;
-      if (Math.abs(c.x - p.x) < 0.95 && Math.abs(c.s - p.s) < reach && Math.abs(c.y - cy) < 1.15) {
+      // Power-ups are bigger and more forgiving to grab than a coin.
+      const big = c.power !== undefined;
+      if (Math.abs(c.x - p.x) < (big ? 1.4 : 0.95) && Math.abs(c.s - p.s) < reach + (big ? 0.6 : 0) && Math.abs(c.y - cy) < (big ? 1.7 : 1.15)) {
         c.taken = true;
-        this.coins++;
-        this.events.push({ type: 'coin', pickup: c });
+        if (c.power) {
+          this.activate(c.power);
+        } else {
+          this.coins++;
+          this.award(CFG.score.coinValue, CFG.combo.coin);
+          this.events.push({ type: 'coin', pickup: c });
+        }
       }
     }
   }
@@ -389,6 +544,7 @@ export class Game {
         this.deliveries++;
         const reward = Math.min(o.rewardMax, o.rewardBase + o.rewardStep * (this.deliveries - 1));
         this.bonus += reward;
+        this.bump(6);
         this.order = null;
         this.legStartS = stop.s;
         this.events.push({ type: 'deliver', stop, reward, count: this.deliveries });

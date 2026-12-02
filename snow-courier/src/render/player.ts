@@ -2,16 +2,36 @@ import * as THREE from 'three';
 import { laneX } from '../core/config';
 import type { Game } from '../core/game';
 import { clamp } from '../core/rng';
+import { SKINS } from '../skins';
 import { createRider, WHEEL_RADIUS, type Rider } from './models/rider';
 import type { Particles } from './particles';
 
 const damp = (cur: number, target: number, lambda: number, dt: number): number =>
   cur + (target - cur) * (1 - Math.exp(-lambda * dt));
 
-/** Drives the rider model from the game state: leaning, jumping, ducking, wheels, scarf, crash tumble. */
+const TAU = Math.PI * 2;
+
+/**
+ * Drives the rider model from the game state: leaning, jumping, ducking, wheels, scarf, crash tumble,
+ * ramp tricks and the power-up effects (shield bubble, turbo flame, magnet arc). Every outfit is built
+ * once; choosing one in the garage just switches which rider is visible.
+ */
 export class PlayerView {
-  readonly rider: Rider = createRider();
-  readonly root = this.rider.root;
+  /** Holds every outfit's rider plus the effects; sits at the origin. */
+  readonly root = new THREE.Group();
+  private riders: Rider[] = SKINS.map((k) =>
+    createRider({ teal: k.bike, tealDark: k.bikeDark, jacket: k.jacket, jacketShade: k.jacketShade, helmet: k.helmet }),
+  );
+  rider: Rider = this.riders[0];
+  private skin = 0;
+  private trickCur = 0;
+  private trickTarget = 0;
+  private bubble: THREE.Mesh;
+  private bubbleRim: THREE.Mesh;
+  private flame: THREE.Group;
+  private flameOuter: THREE.Mesh;
+  private flameInner: THREE.Mesh;
+  private arc: THREE.Mesh;
   private roll = 0;
   private yaw = 0;
   private pitch = 0;
@@ -26,12 +46,69 @@ export class PlayerView {
   private bikeVy = 0;
 
   constructor() {
+    for (const r of this.riders) {
+      r.root.visible = false;
+      this.root.add(r.root);
+    }
+    this.riders[0].root.visible = true;
+
+    // Shield: a soft blue bubble with a brighter skin.
+    this.bubble = new THREE.Mesh(
+      new THREE.SphereGeometry(1.55, 22, 16),
+      new THREE.MeshBasicMaterial({ color: 0x74c0ff, transparent: true, opacity: 0.2, depthWrite: false }),
+    );
+    this.bubbleRim = new THREE.Mesh(
+      new THREE.SphereGeometry(1.6, 22, 16),
+      new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.BackSide }),
+    );
+    // Turbo: a two-layer flame out of the back.
+    this.flame = new THREE.Group();
+    const cone = (r: number, h: number, color: number, opacity: number): THREE.Mesh => {
+      const g = new THREE.ConeGeometry(r, h, 10, 1, true);
+      g.rotateX(Math.PI / 2); // tip towards +Z (backwards)
+      g.translate(0, 0, h / 2);
+      return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
+    };
+    this.flameOuter = cone(0.34, 2.4, 0xff7a1a, 0.85);
+    this.flameInner = cone(0.18, 1.5, 0xffe27a, 0.95);
+    this.flame.add(this.flameOuter, this.flameInner);
+    this.flame.position.set(0, 0.62, 1.15);
+    // Magnet: a spinning arc of pink energy.
+    this.arc = new THREE.Mesh(
+      new THREE.TorusGeometry(1.2, 0.055, 6, 40, Math.PI * 1.3),
+      new THREE.MeshBasicMaterial({ color: 0xff6a8a, transparent: true, opacity: 0.8, depthWrite: false }),
+    );
+    this.bubble.visible = this.bubbleRim.visible = this.flame.visible = this.arc.visible = false;
+    this.root.add(this.bubble, this.bubbleRim, this.flame, this.arc);
+
     this.root.traverse((o) => {
-      o.castShadow = true;
+      o.castShadow = o !== this.bubble && o !== this.bubbleRim && o !== this.flameOuter && o !== this.flameInner && o !== this.arc;
     });
   }
 
+  /** The moving root of the visible rider: where the camera and effects follow. */
+  get anchor(): THREE.Group {
+    return this.rider.root;
+  }
+
+  setSkin(i: number): void {
+    const k = Math.max(0, Math.min(this.riders.length - 1, i));
+    if (k === this.skin) return;
+    const from = this.rider.root;
+    this.skin = k;
+    this.rider = this.riders[k];
+    this.riders.forEach((r, j) => (r.root.visible = j === k));
+    this.rider.root.position.copy(from.position);
+    this.reset();
+  }
+
+  /** A barrel roll: one full turn towards `dir` (-1 left, +1 right). */
+  trick(dir: number): void {
+    this.trickTarget -= dir * TAU;
+  }
+
   reset(): void {
+    this.trickCur = this.trickTarget = 0;
     this.crashed = false;
     this.roll = this.yaw = this.pitch = this.duck = 0;
     const r = this.rider;
@@ -67,7 +144,14 @@ export class PlayerView {
     const dx = laneX(p.lane) - p.x;
     this.roll = damp(this.roll, clamp(-dx * 0.28, -0.5, 0.5), 14, dt);
     this.yaw = damp(this.yaw, clamp(-dx * 0.16, -0.3, 0.3), 14, dt);
-    r.lean.rotation.z = this.roll;
+    // Barrel rolls: spin towards the target; on the ground, settle to the nearest upright pose.
+    if (p.grounded) {
+      const k = Math.round(this.trickCur / TAU);
+      this.trickCur -= k * TAU;
+      this.trickTarget = 0;
+    }
+    this.trickCur = damp(this.trickCur, this.trickTarget, p.grounded ? 24 : 11, dt);
+    r.lean.rotation.z = this.roll + this.trickCur;
     r.root.rotation.y = this.yaw;
     r.steer.rotation.y = clamp(-dx * 0.22, -0.4, 0.4);
 
@@ -95,6 +179,8 @@ export class PlayerView {
       s.rotation.x = -0.12 - flutter * 0.38 + Math.sin(time * 8 + i) * 0.1 * flutter;
     }
 
+    this.updateEffects(game, time, fx, dt);
+
     // Snow spray from the rear wheel
     if (p.grounded && speed > 4 && game.state === 'playing') {
       this.sprayTimer -= dt;
@@ -119,7 +205,58 @@ export class PlayerView {
     }
   }
 
+  private updateEffects(game: Game, time: number, fx: Particles, dt: number): void {
+    const r = this.rider;
+    const p = game.p;
+    const pos = r.root.position;
+    const shield = game.power.shield;
+    const turbo = game.power.turbo > 0;
+    // Shield bubble (blinks when about to run out)
+    const showShield = shield > 0 && (shield > 4 || Math.floor(time * 8) % 2 === 0);
+    this.bubble.visible = this.bubbleRim.visible = showShield;
+    const pulse = 1 + Math.sin(time * 6) * 0.03;
+    this.bubble.position.set(pos.x, pos.y + 1.0, 0.35);
+    this.bubble.scale.setScalar(pulse);
+    this.bubbleRim.position.copy(this.bubble.position);
+    this.bubbleRim.scale.setScalar(pulse);
+    // Turbo flame
+    this.flame.visible = turbo;
+    if (turbo) {
+      this.flame.position.set(pos.x, pos.y + 0.62, 1.15);
+      const f = 0.85 + Math.sin(time * 40) * 0.12 + Math.random() * 0.08;
+      this.flameOuter.scale.set(1, 1, f * 1.1);
+      this.flameInner.scale.set(1, 1, f);
+      for (let i = 0; i < 2; i++) {
+        fx.emit({
+          x: pos.x + (Math.random() - 0.5) * 0.3,
+          y: pos.y + 0.55 + Math.random() * 0.2,
+          z: 2.2,
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: Math.random() * 0.8,
+          vz: 1 + Math.random() * 3,
+          max: 0.35 + Math.random() * 0.2,
+          size: 0.34,
+          grow: 1.4,
+          color: Math.random() < 0.5 ? 0xff9a2a : 0xffd54d,
+        });
+      }
+    }
+    // Magnet arc
+    this.arc.visible = game.power.magnet > 0;
+    if (this.arc.visible) {
+      this.arc.position.set(pos.x, pos.y + 0.95, 0.3);
+      this.arc.rotation.z = -time * 4;
+      this.arc.scale.setScalar(1 + Math.sin(time * 5) * 0.06);
+    }
+    // After a shield breaks or turbo ends the rider flickers while still invulnerable
+    r.lean.visible = !(game.invuln > 0 && !turbo && Math.floor(time * 16) % 2 === 0);
+    void p;
+    void dt;
+  }
+
   private updateCrash(dt: number): void {
+    this.bubble.visible = this.bubbleRim.visible = this.flame.visible = this.arc.visible = false;
+    this.rider.lean.visible = true;
     const r = this.rider;
     // Bike slides to a stop and tips onto its side
     this.bikeSlide = Math.max(0, this.bikeSlide - 38 * dt);

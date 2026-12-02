@@ -207,6 +207,43 @@ export class AudioFx {
     this.tone(120, 0.45, 'sine', 0.5, 0, 38);
     this.tone(60, 0.5, 'square', 0.15, 0.02, 30);
   }
+  /** Power-up collected: a bright upward sweep and sparkle. */
+  power(): void {
+    this.tone(520, 0.3, 'triangle', 0.18, 0, 1560);
+    [1568, 1976, 2349].forEach((f, i) => this.tone(f, 0.18, 'sine', 0.12, 0.12 + i * 0.07));
+  }
+  powerEnd(): void {
+    this.tone(660, 0.22, 'triangle', 0.1, 0, 330);
+  }
+  shieldBreak(): void {
+    this.noise(0.35, 0.3, 'highpass', 3000, 800);
+    this.tone(1200, 0.3, 'sine', 0.18, 0, 300);
+  }
+  /** Something big knocked away: a crunch and a thump. */
+  smash(): void {
+    this.noise(0.28, 0.4, 'lowpass', 2600, 160);
+    this.tone(140, 0.2, 'square', 0.18, 0, 60);
+  }
+  nearMiss(): void {
+    this.noise(0.2, 0.16, 'bandpass', 2400, 600);
+    this.tone(880, 0.12, 'triangle', 0.12, 0.04, 1320);
+  }
+  trick(): void {
+    this.noise(0.18, 0.12, 'bandpass', 1200, 3200);
+    this.tone(700, 0.18, 'triangle', 0.12, 0, 1100);
+  }
+  trickLand(count: number): void {
+    for (let i = 0; i < Math.min(4, count + 1); i++) this.tone(880 * Math.pow(1.26, i), 0.16, 'triangle', 0.16, i * 0.07);
+  }
+  comboUp(mult: number): void {
+    const f = 660 * Math.pow(1.122, mult * 2);
+    this.tone(f, 0.12, 'square', 0.1);
+    this.tone(f * 1.5, 0.2, 'triangle', 0.12, 0.08);
+  }
+  buy(): void {
+    this.tone(988, 0.1, 'triangle', 0.2);
+    this.tone(1319, 0.28, 'triangle', 0.2, 0.09);
+  }
   /** Shop bell: a bright double ding. */
   pickup(): void {
     this.tone(1568, 0.22, 'triangle', 0.22);

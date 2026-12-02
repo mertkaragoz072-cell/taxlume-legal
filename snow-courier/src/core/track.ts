@@ -343,6 +343,8 @@ export class TrackGenerator {
   private lastWasHeavy = false;
   /** The next row at or beyond this point is a shop row. */
   private shopDueS: number = CFG.orders.firstShop;
+  /** The next normal row at or beyond this point carries a power-up in its free lane. */
+  private powerDueS: number = CFG.power.first;
 
   constructor(seed: number) {
     this.rng = new Rng(seed);
@@ -357,6 +359,12 @@ export class TrackGenerator {
       const rowStart = this.cursor + gap;
       const row = this.makeRow(rowStart, expectedSpeed * 1.04, d);
       for (const st of row.stops ?? []) out.stops.push({ ...st, id: this.nextId++ });
+      // A power-up floats in the row's free lane (the stretch around a shop stays calm).
+      if (!row.stops && rowStart >= this.powerDueS && row.len >= 8) {
+        const power = this.rng.weighted(['magnet', 'shield', 'turbo'] as const, [3, 3, 2.2]);
+        out.pickups.push({ id: this.nextId++, x: laneX(row.exitLane), y: CFG.power.height, s: rowStart + 2, taken: false, power });
+        this.powerDueS = rowStart + Math.max(CFG.power.spawnMin, expectedSpeed * CFG.power.spawnSeconds) + this.rng.range(0, 90);
+      }
       for (const o of row.obstacles) out.obstacles.push({ ...o, id: this.nextId++ });
       for (const p of row.pickups) out.pickups.push({ ...p, id: this.nextId++, taken: false });
       // Guide coins through the gap: they lead from the previous free lane to this row's.

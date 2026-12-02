@@ -28,7 +28,7 @@ await page.goto(`${base}?q=0`);
 await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
 const S = () => page.evaluate(() => {
   const a = window.app, g = a.game;
-  return { phase: a.phase, state: g.state, lane: g.p.lane, x: +g.p.x.toFixed(2), y: +g.p.y.toFixed(2), grounded: g.p.grounded, duckT: +g.p.duckT.toFixed(2), speed: +g.speed.toFixed(1), dist: Math.round(g.distance), coins: g.coins, deliveries: g.deliveries, bonus: g.bonus, hasOrder: !!g.order, score: g.score, calls: a.stats.drawCalls, tris: a.stats.triangles };
+  return { phase: a.phase, state: g.state, lane: g.p.lane, x: +g.p.x.toFixed(2), y: +g.p.y.toFixed(2), grounded: g.p.grounded, duckT: +g.p.duckT.toFixed(2), speed: +g.speed.toFixed(1), dist: Math.round(g.distance), coins: g.coins, deliveries: g.deliveries, bonus: g.bonus, hasOrder: !!g.order, turbo: g.power.turbo > 0, score: g.score, calls: a.stats.drawCalls, tris: a.stats.triangles };
 });
 const advance = (s) => page.evaluate((s) => window.app.advance(s), s);
 
@@ -174,6 +174,36 @@ s = await S();
 check('reaching the customer delivers it for a bonus', s.deliveries === 1 && s.bonus > 0 && !s.hasOrder, `deliveries ${s.deliveries}, bonus ${s.bonus}`);
 check('the bonus counts in the score', s.score >= s.dist + s.bonus, `score ${s.score}`);
 
+// 5c. Power-up: a shield picked up on the road saves one crash ------------------------------------------
+await page.evaluate(() => { const g = window.app.game; g.p.lane = 1; g.p.x = 0; g.stops = []; });
+pos = await sNow();
+await page.evaluate((s) => {
+  const g = window.app.game;
+  g.obstacles = [{ id: 880101, kind: 'sedan', lane: 1, x: 0, s: s + 60, variant: 2 }];
+  g.pickups = [{ id: 880102, x: 0, y: 1.15, s: s + 22, taken: false, power: 'shield' }];
+}, pos);
+await advance(1.6);
+check('riding into a power-up activates it (HUD pill lit)', (await S()).state === 'playing' && (await page.locator('#powers .power.on').count()) === 1);
+await page.screenshot({ path: `${out}/03c-shield.png` });
+await advance(3.5);
+s = await S();
+check('the shield absorbs one crash', s.state === 'playing' && (await page.evaluate(() => window.app.game.power.shield)) === 0, s.state);
+
+// 5d. Ramp trick with a real swipe -------------------------------------------------------------------------
+await page.evaluate(() => { const g = window.app.game; g.p.lane = 1; g.p.x = 0; g.obstacles = []; g.pickups = []; g.invuln = 0; });
+pos = await sNow();
+await page.evaluate((s) => { window.app.game.obstacles = [{ id: 880201, kind: 'ramp', lane: 1, x: 0, s: s + 30, variant: 0 }]; }, pos);
+await page.evaluate(() => { const a = window.app; a.manual = true; for (let i = 0; i < 60 * 8 && !(a.game.p.y > 3); i++) a.tick(1 / 60, false); a.tick(1 / 60, true); });
+const lane0 = (await S()).lane;
+await swipe(-110, 0);
+await advance(0.1);
+const air = await page.evaluate(() => ({ tricks: window.app.game.tricks, lane: window.app.game.p.lane }));
+check('a sideways swipe in a ramp flight is a trick, not a lane change', air.tricks === 1 && air.lane === lane0, JSON.stringify(air));
+await page.screenshot({ path: `${out}/03d-trick.png` });
+const pts0 = await page.evaluate(() => window.app.game.points);
+await advance(1.5);
+check('landing the trick pays points', (await page.evaluate(() => window.app.game.points)) >= pts0 + 60);
+
 await page.evaluate(() => { const g = window.app.game; g.p.lane = 1; g.p.x = 0; });
 pos = await sNow();
 await place([{ kind: 'sedan', lane: 1, x: 0, s: pos + 18 }]);
@@ -218,7 +248,7 @@ const speeds = [];
 for (let i = 0; i < 6; i++) {
   await advance(15);
   const t = await S();
-  speeds.push(t.speed);
+  if (!t.turbo) speeds.push(t.speed); // a turbo boost is a temporary jump, not the gradual ramp
   if (t.state !== 'playing') break;
 }
 s = await S();
@@ -231,6 +261,29 @@ check('triangle count stays mobile-friendly', s.tris < 380000, `${s.tris}`);
 await page.evaluate(() => { window.app.ui.hideHint(); });
 await advance(0.1);
 await page.screenshot({ path: `${out}/07-run-late.png` });
+
+// 10. Garage: buy and wear an outfit with real taps -----------------------------------------------------------------
+await page.goto(`${base}?q=0`);
+await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
+await page.evaluate(() => { const a = window.app; a.profile.totalCoins = 800; a.profile.spent = 0; a.profile.owned = [0]; a.profile.skin = 0; a.toMenu(); });
+await tapSelector('#btnGarage');
+await page.waitForTimeout(300);
+check('the garage opens and lists the outfits', (await page.locator('#skinGrid .skin').count()) === 5 && (await page.locator('#walletAmt').textContent()) === '800');
+await page.locator('#skinGrid .skin').nth(2).tap();
+await page.waitForTimeout(200);
+let prof = await page.evaluate(() => ({ skin: window.app.profile.skin, owned: window.app.profile.owned, wallet: window.app.wallet }));
+check('buying an outfit spends the gold and wears it', prof.skin === 2 && prof.owned.includes(2) && prof.wallet === 300, JSON.stringify(prof));
+await page.locator('#skinGrid .skin').nth(4).tap();
+await page.waitForTimeout(200);
+prof = await page.evaluate(() => ({ skin: window.app.profile.skin, wallet: window.app.wallet }));
+check('an outfit that costs too much is refused', prof.skin === 2 && prof.wallet === 300, JSON.stringify(prof));
+await page.locator('#skinGrid .skin').nth(0).tap();
+await page.waitForTimeout(200);
+check('an owned outfit can be worn again for free', (await page.evaluate(() => window.app.profile.skin)) === 0 && (await page.evaluate(() => window.app.wallet)) === 300);
+await page.evaluate(() => window.app.advance(0.4));
+await page.screenshot({ path: `${out}/08-garage.png` });
+await tapSelector('#btnGarageClose');
+check('the garage closes', !(await page.locator('#garage').isVisible()));
 
 check('no console errors or exceptions', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();

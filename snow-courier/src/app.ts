@@ -1,5 +1,4 @@
 import { Autopilot } from './core/bot';
-import { CFG } from './core/config';
 import { Game } from './core/game';
 import type { GameEvent } from './core/types';
 import { AudioFx } from './audio/audio';
@@ -16,7 +15,10 @@ import { CoinView, prewarmTraffic, TrafficView } from './render/traffic';
 import { StopsView } from './render/stops';
 import { Ui, type HudState } from './ui/ui';
 import { PAL } from './render/palette';
-import { laneX } from './core/config';
+import { CFG, laneX } from './core/config';
+import { PowerupView } from './render/powerups';
+import { POWER_COLORS } from './render/models/powerups';
+import { SKINS } from './skins';
 
 export type Phase = 'loading' | 'menu' | 'playing' | 'paused' | 'dead';
 
@@ -42,6 +44,7 @@ export class App {
   readonly env = new Environment();
   readonly traffic = new TrafficView();
   readonly stops = new StopsView();
+  readonly powerups = new PowerupView();
   readonly coins = new CoinView();
   readonly player = new PlayerView();
   readonly fx = new Particles();
@@ -68,7 +71,7 @@ export class App {
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.stage = new Stage(canvas);
     this.cam = new CameraRig(this.stage.camera);
-    this.stage.scene.add(this.env.group, this.traffic.group, this.stops.group, this.coins.mesh, this.player.root, this.fx.points, this.snow.points);
+    this.stage.scene.add(this.env.group, this.traffic.group, this.stops.group, this.powerups.group, this.coins.mesh, this.player.root, this.fx.points, this.snow.points);
 
     this.audio.setMuted(this.profile.muted);
     this.ui = new Ui(
@@ -93,10 +96,19 @@ export class App {
           saveProfile(this.profile);
           return next;
         },
+        garage: () => ({
+          wallet: this.wallet,
+          owned: this.profile.owned,
+          skin: this.profile.skin,
+          skins: SKINS.map((k) => ({ price: k.price, colors: [k.bike, k.jacket, k.helmet] as [number, number, number] })),
+        }),
+        pickSkin: (i) => this.pickSkin(i),
+        onGarage: (open) => this.cam.setGarage(open),
       },
       this.profile.lang ?? undefined,
     );
     this.ui.setSoundIcon(!this.profile.muted);
+    this.player.setSkin(this.profile.skin);
     this.input = new SwipeInput(document.getElementById('app') as HTMLElement, (c) => {
       if (this.phase === 'playing') this.game.command(c);
     });
@@ -132,12 +144,45 @@ export class App {
     });
   }
 
+  /** Gold available to spend in the garage. */
+  get wallet(): number {
+    return Math.max(0, this.profile.totalCoins - this.profile.spent);
+  }
+
+  private pickSkin(i: number): 'equipped' | 'bought' | 'poor' {
+    const p = this.profile;
+    const skin = SKINS[i];
+    if (!skin) return 'poor';
+    this.audio.unlock();
+    if (p.owned.includes(i)) {
+      p.skin = i;
+      this.player.setSkin(i);
+      this.audio.click();
+      saveProfile(p);
+      return 'equipped';
+    }
+    if (this.wallet < skin.price) {
+      this.audio.bump();
+      return 'poor';
+    }
+    p.spent += skin.price;
+    p.owned.push(i);
+    p.skin = i;
+    this.player.setSkin(i);
+    this.audio.buy();
+    haptic('success');
+    saveProfile(p);
+    this.ui.setWallet(this.wallet);
+    return 'bought';
+  }
+
   // --- lifecycle ---------------------------------------------------------------
 
   async load(): Promise<void> {
     await this.env.prepare((p) => this.ui.setLoading(p * 0.92));
     prewarmTraffic();
     this.stops.prewarm();
+    this.powerups.prewarm();
     this.ui.setLoading(1);
     this.resize();
     // Compile shaders now (not on the first gameplay frame).
@@ -248,7 +293,7 @@ export class App {
     this.cam.reset();
     this.phase = 'menu';
     this.input.enabled = false;
-    this.ui.showMenu(this.profile.best);
+    this.ui.showMenu(this.profile.best, this.wallet);
     this.ui.setSpeedFx(0);
     this.audio.setPaused(false);
     this.audio.setEngine(0, false);
@@ -330,9 +375,10 @@ export class App {
     this.env.update(g.p.s);
     this.traffic.sync(g, this.time);
     this.stops.sync(g, this.time);
+    this.powerups.sync(g, this.time);
     this.coins.sync(g.pickups, g.p.s, this.time);
     this.player.update(g, this.phase === 'paused' ? 0 : dt, this.time, this.fx);
-    this.cam.update(g, this.phase === 'paused' ? 0 : dt, this.stage.baseFov, this.player.root.position);
+    this.cam.update(g, this.phase === 'paused' ? 0 : dt, this.stage.baseFov, this.player.anchor.position);
     this.stage.followSun(g.p.x * 0.5, -6);
     this.stage.sky.update(this.phase === 'paused' ? 0 : dt, this.stage.camera.position);
     this.snow.update(this.time, g.p.s);
@@ -407,6 +453,52 @@ export class App {
           this.ui.toast('missed');
           this.audio.bump();
           break;
+        case 'power': {
+          this.audio.power();
+          haptic('medium');
+          this.ui.pop(e.power === 'magnet' ? 'powerMagnet' : e.power === 'shield' ? 'powerShield' : 'powerTurbo', '', 'blue');
+          this.burst(g.p.x, 1.1, 0.3, POWER_COLORS[e.power], 26, 5);
+          if (e.power === 'turbo') this.cam.addShake(0.5);
+          break;
+        }
+        case 'powerEnd':
+          this.audio.powerEnd();
+          break;
+        case 'shieldBreak':
+          this.audio.shieldBreak();
+          haptic('heavy');
+          this.ui.pop('popShield', '', 'blue');
+          this.burst(g.p.x, 1.1, 0.3, 0x74c0ff, 40, 7);
+          this.cam.addShake(0.6);
+          break;
+        case 'smash': {
+          this.audio.smash();
+          haptic('medium');
+          this.ui.pop('popSmash', `+${e.points}`, 'orange');
+          this.cam.addShake(0.45);
+          this.debris(e.by.x, -(e.by.s - g.p.s), PAL.carBodies[e.by.variant % PAL.carBodies.length]);
+          break;
+        }
+        case 'nearMiss':
+          this.audio.nearMiss();
+          haptic('light');
+          this.ui.pop('popNear', `+${e.points}`, 'gold');
+          break;
+        case 'trick':
+          this.audio.trick();
+          this.player.trick(e.dir);
+          haptic('light');
+          break;
+        case 'trickLand':
+          this.audio.trickLand(e.count);
+          haptic('success');
+          this.ui.pop('popTrick', `×${e.count}  +${e.points}`, 'green');
+          this.burst(g.p.x, 0.6, 0.2, 0x7af0a8, 24, 5);
+          break;
+        case 'combo':
+          this.audio.comboUp(e.mult);
+          this.ui.pop('popCombo', `×${e.mult}`, 'orange');
+          break;
         case 'crash':
           this.onCrash();
           break;
@@ -425,6 +517,16 @@ export class App {
       order: g.order ? { item: g.order.item } : null,
       goalDist: g.goalDistance,
       shopSide: !g.order && shop ? shop.side : 0,
+      power: {
+        magnet: g.power.magnet / CFG.power.magnetTime,
+        shield: g.power.shield / CFG.power.shieldMax,
+        turbo: g.power.turbo / CFG.power.turboTime,
+      },
+      combo: {
+        count: Math.floor(g.combo),
+        mult: g.mult,
+        frac: g.mult >= CFG.combo.maxMult ? 1 : (g.combo % CFG.combo.perMult) / CFG.combo.perMult,
+      },
     };
   }
 
@@ -462,6 +564,25 @@ export class App {
         gravity: 6,
         drag: 0.6,
         color: PAL.lights[i % PAL.lights.length],
+      });
+    }
+  }
+
+  /** Chunks flying off a smashed obstacle. */
+  private debris(x: number, z: number, color: number): void {
+    for (let i = 0; i < 34; i++) {
+      this.fx.emit({
+        x: x + (Math.random() - 0.5) * 1.5,
+        y: 0.6 + Math.random() * 1.2,
+        z,
+        vx: (Math.random() - 0.5) * 12,
+        vy: 2 + Math.random() * 7,
+        vz: -Math.random() * 8,
+        max: 0.8 + Math.random() * 0.6,
+        size: 0.32 + Math.random() * 0.3,
+        grow: 0.4,
+        gravity: 14,
+        color: i % 3 === 0 ? 0xf4faff : i % 3 === 1 ? color : 0x3a4050,
       });
     }
   }

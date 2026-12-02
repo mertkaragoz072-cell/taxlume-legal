@@ -37,3 +37,21 @@ const ICONS: string[] = [
 ];
 
 export const itemIcon = (item: number): string => ICONS[((item % ICONS.length) + ICONS.length) % ICONS.length];
+
+const POWER_ICONS = {
+  magnet: svg(
+    `<path d="M7 6v10a9 9 0 0 0 18 0V6h-6v10a3 3 0 0 1-6 0V6z" fill="#e0443c"/><rect x="7" y="6" width="6" height="5" fill="#eef1f7"/><rect x="19" y="6" width="6" height="5" fill="#eef1f7"/>`,
+  ),
+  shield: svg(
+    `<path d="M16 3 26 6.500v8.500c0 6.500-4.500 11-10 14C10.500 26 6 21.500 6 15V6.500z" fill="#3f86dc"/><path d="M16 8 21 9.800v5.200c0 3.500-2 6-5 8-3-2-5-4.500-5-8V9.800z" fill="#ffd54d"/>`,
+  ),
+  turbo: svg(
+    `<path d="M18.500 2 7 18h7.500L12.500 30 25 12h-7.500z" fill="#ff9a1a"/><path d="M18.500 2 7 18h7.500L12.500 30 25 12h-7.500z" fill="none" stroke="#fff3b0" stroke-width="1.500" stroke-linejoin="round"/>`,
+  ),
+};
+
+export const powerIcon = (kind: 'magnet' | 'shield' | 'turbo'): string => POWER_ICONS[kind];
+
+export const COIN_ICON = svg(
+  `<circle cx="16" cy="16" r="12" fill="#ffc92e" stroke="#d58a0a" stroke-width="3"/><path d="M16 8.500l2.200 5 5.300.4-4 3.500 1.200 5.200-4.700-2.800-4.700 2.800 1.200-5.200-4-3.500 5.300-.4z" fill="#ffe27a"/>`,
+);

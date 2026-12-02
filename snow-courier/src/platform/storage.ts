@@ -44,12 +44,19 @@ export interface Profile {
   totalCoins: number;
   bestDeliveries: number;
   totalDeliveries: number;
+  /** Gold spent in the garage, owned outfits and the one being worn. */
+  spent: number;
+  owned: number[];
+  skin: number;
   runs: number;
   muted: boolean;
   lang: 'tr' | 'en' | null;
 }
 
-export const defaultProfile: Profile = { best: 0, bestDistance: 0, totalCoins: 0, bestDeliveries: 0, totalDeliveries: 0, runs: 0, muted: false, lang: null };
+export const defaultProfile: Profile = { best: 0, bestDistance: 0, totalCoins: 0, bestDeliveries: 0, totalDeliveries: 0, spent: 0, owned: [0], skin: 0, runs: 0, muted: false, lang: null };
 
-export const loadProfile = (): Profile => ({ ...defaultProfile, ...load<Partial<Profile>>('profile', {}) });
+export const loadProfile = (): Profile => {
+  const p = { ...defaultProfile, ...load<Partial<Profile>>('profile', {}) };
+  return { ...p, owned: p.owned.includes(0) ? [...p.owned] : [0, ...p.owned] };
+};
 export const saveProfile = (p: Profile): void => save('profile', p);

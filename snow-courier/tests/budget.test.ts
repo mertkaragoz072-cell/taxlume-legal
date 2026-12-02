@@ -5,6 +5,7 @@ import { createRider } from '../src/render/models/rider';
 import { vehicleGeometry } from '../src/render/models/vehicles';
 import { obstacleGeo } from '../src/render/models/props';
 import { stallGeometry, itemGeometry, customerGeometry, padGeometry } from '../src/render/models/shop';
+import { powerGeometry } from '../src/render/models/powerups';
 import type * as THREE from 'three';
 
 const tris = (g: THREE.BufferGeometry): number =>
@@ -49,6 +50,10 @@ describe('geometry budgets (triangles)', () => {
     expect(tris(padGeometry(0xffb12e))).toBeLessThan(400);
   });
 
+  it('power-ups are light', () => {
+    for (const k of ['magnet', 'shield', 'turbo'] as const) expect(tris(powerGeometry(k)), k).toBeLessThan(900);
+  });
+
   it('the rider is detailed but bounded', () => {
     const r = createRider();
     let n = 0;
@@ -58,6 +63,8 @@ describe('geometry budgets (triangles)', () => {
     });
     console.info(`rider: ${n}`);
     expect(n).toBeLessThan(9000);
+    // the wardrobe holds five of them, only one is ever drawn
+    expect(n * 5).toBeLessThan(45000);
   });
 
   it('an empty builder does not crash', () => {

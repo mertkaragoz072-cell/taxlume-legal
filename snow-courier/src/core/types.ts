@@ -52,9 +52,15 @@ export const SPECS: Record<ObstacleKind, ObstacleSpec> = {
   crosswalk: spec({ w: FULL, len: 4.2, h: 0, solid: false }),
 };
 
+export type PowerKind = 'magnet' | 'shield' | 'turbo';
+
 export interface Obstacle {
   id: number;
   kind: ObstacleKind;
+  /** Game time (s) when it was smashed by a turbo or a shield; it no longer hurts and flies away. */
+  smashed?: number;
+  /** A near miss has already been awarded for this obstacle. */
+  nm?: boolean;
   /** Lane index, or 1 for obstacles spanning the road (arch / crosswalk). */
   lane: number;
   /** Lateral centre (m). */
@@ -67,6 +73,8 @@ export interface Obstacle {
 
 export interface Pickup {
   id: number;
+  /** Absent for a gold coin. */
+  power?: PowerKind;
   x: number;
   /** Height of the coin centre above the road (m). */
   y: number;
@@ -104,6 +112,14 @@ export type GameEvent =
   | { type: 'pickup'; stop: Stop; order: Order }
   | { type: 'deliver'; stop: Stop; reward: number; count: number }
   | { type: 'missed'; stop: Stop }
+  | { type: 'power'; power: PowerKind }
+  | { type: 'powerEnd'; power: PowerKind }
+  | { type: 'shieldBreak'; by: Obstacle }
+  | { type: 'smash'; by: Obstacle; points: number }
+  | { type: 'nearMiss'; by: Obstacle; points: number }
+  | { type: 'trick'; dir: -1 | 1; count: number }
+  | { type: 'trickLand'; count: number; points: number }
+  | { type: 'combo'; mult: number }
   | { type: 'jump' }
   | { type: 'land'; hard: boolean }
   | { type: 'duck' }

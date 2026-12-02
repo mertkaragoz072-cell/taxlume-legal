@@ -97,6 +97,21 @@ export class TrafficView {
         this.group.add(m);
       }
       m.position.set(o.x, 0, -dz);
+      m.visible = true;
+      if (o.smashed !== undefined) {
+        // Knocked away: the obstacle flies off to the side, spinning, and is gone after a second.
+        const t = game.time - o.smashed;
+        if (t > 1.1) {
+          m.visible = false;
+          continue;
+        }
+        const dir = o.x >= game.p.x ? 1 : -1;
+        m.position.x += dir * (3 + t * 15);
+        m.position.y = Math.max(0, 3 + t * 9 - 24 * t * t);
+        m.position.z -= t * 8;
+        m.rotation.set(t * 5, dir * t * 3, dir * t * 9);
+        continue;
+      }
       if (o.kind === 'grandma') {
         // Idle fidget: sway side to side, as if she is waiting for the traffic to clear.
         m.rotation.z = Math.sin(time * 2.2 + o.id) * 0.04;
@@ -145,7 +160,7 @@ export class CoinView {
     let n = 0;
     const d = this.dummy;
     for (const c of pickups) {
-      if (c.taken) continue;
+      if (c.taken || c.power) continue;
       const dz = c.s - playerS;
       if (dz < -6 || dz > 200) continue;
       if (n >= MAX_COINS) break;

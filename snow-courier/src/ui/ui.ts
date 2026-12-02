@@ -1,5 +1,5 @@
 import { detectLang, t, type Lang, type StrKey } from '../i18n';
-import { itemIcon, SHOP_ICON } from './icons';
+import { COIN_ICON, itemIcon, powerIcon, SHOP_ICON } from './icons';
 
 export interface UiHandlers {
   onPlay(): void;
@@ -9,6 +9,18 @@ export interface UiHandlers {
   onHome(): void;
   onToggleSound(): boolean;
   onToggleLang(): Lang;
+  /** Garage: what is for sale and what the player has, and a tap on an outfit. */
+  garage(): GarageState;
+  pickSkin(i: number): 'equipped' | 'bought' | 'poor';
+  /** The garage sheet opened or closed (the 3D rider moves up to stay visible). */
+  onGarage(open: boolean): void;
+}
+
+export interface GarageState {
+  wallet: number;
+  owned: number[];
+  skin: number;
+  skins: { price: number; colors: [number, number, number] }[];
 }
 
 export interface GameOverData {
@@ -32,6 +44,10 @@ export interface HudState {
   goalDist: number;
   /** Side of the next shop when known: -1 left, 1 right, 0 unknown. */
   shopSide: number;
+  /** Remaining fraction (0..1, 0 = inactive) of each power-up. */
+  power: { magnet: number; shield: number; turbo: number };
+  /** Combo count, multiplier and the fraction of the combo window left. */
+  combo: { count: number; mult: number; frac: number };
 }
 
 const COIN_SVG = `<span class="coin-ico" aria-hidden="true"><i></i></span>`;
@@ -73,7 +89,8 @@ export class Ui {
   <div class="tagline" data-t="tagline"></div>
   <div class="menu-bottom">
     <button id="btnPlay" class="btn primary huge"><span data-t="play"></span></button>
-    <div class="bestpill"><span data-t="best"></span> <b id="menuBest">0</b></div>
+    <button id="btnGarage" class="btn secondary"><span data-t="garage"></span></button>
+    <div class="pills"><div class="bestpill"><span data-t="best"></span> <b id="menuBest">0</b></div><div class="bestpill"><span class="wico">${COIN_ICON}</span> <b id="menuWallet">0</b></div></div>
     <div class="studio" data-t="studio"></div>
   </div>
 </div>
@@ -85,6 +102,13 @@ export class Ui {
     <div id="coinPill" class="pill">${COIN_SVG}<b id="hudCoins">0</b></div>
   </div>
   <div class="hud-score"><div id="hudScore" class="score">0</div><div id="hudDist" class="dist">0 m</div></div>
+  <div id="powers" class="powers">
+    <div class="power" data-k="turbo"><span class="pico">${powerIcon('turbo')}</span></div>
+    <div class="power" data-k="shield"><span class="pico">${powerIcon('shield')}</span></div>
+    <div class="power" data-k="magnet"><span class="pico">${powerIcon('magnet')}</span></div>
+  </div>
+  <div id="combo" class="combo"><b id="comboMult">×2</b><span data-t="popCombo"></span><i><u id="comboBar"></u></i></div>
+  <div id="pops" class="pops"></div>
   <div id="order" class="order"><span id="orderIcon" class="oicon"></span><span id="orderText"></span><b id="orderDist"></b></div>
   <div id="toast" class="toast"></div>
   <div id="hint" class="hint">
@@ -92,6 +116,14 @@ export class Ui {
     <div class="hint-row"><span class="arrow">⇡</span><span data-t="hintJump"></span></div>
     <div class="hint-row"><span class="arrow">⇣</span><span data-t="hintDuck"></span></div>
     <div class="hint-row shop"><span class="arrow shopic">${SHOP_ICON}</span><span data-t="hintOrder"></span></div>
+  </div>
+</div>
+
+<div id="garage" class="screen modal sheetwrap">
+  <div class="card sheet">
+    <div class="sheet-head"><h2 data-t="garage"></h2><div class="wallet"><span class="wico">${COIN_ICON}</span><b id="walletAmt">0</b></div></div>
+    <div id="skinGrid" class="skins"></div>
+    <button id="btnGarageClose" class="btn ghost wide"><span data-t="close"></span></button>
   </div>
 </div>
 
@@ -134,6 +166,8 @@ export class Ui {
       this.el[id].addEventListener('pointerdown', (e) => e.stopPropagation());
     };
     tap('btnPlay', () => this.h.onPlay());
+    tap('btnGarage', () => this.openGarage());
+    tap('btnGarageClose', () => this.closeGarage());
     tap('btnPause', () => this.h.onPause());
     tap('btnResume', () => this.h.onResume());
     tap('btnRestart', () => this.h.onRestart());
@@ -163,7 +197,7 @@ export class Ui {
     this.el.loadfill.style.width = `${Math.round(p * 100)}%`;
   }
 
-  private show(id: string, on: boolean): void {
+  show(id: string, on: boolean): void {
     this.el[id].classList.toggle('show', on);
   }
 
@@ -171,8 +205,14 @@ export class Ui {
     this.show('loader', false);
   }
 
-  showMenu(best: number): void {
+  setWallet(n: number): void {
+    this.el.menuWallet.textContent = fmt(n);
+    this.el.walletAmt.textContent = fmt(n);
+  }
+
+  showMenu(best: number, wallet = 0): void {
     this.el.menuBest.textContent = fmt(best);
+    this.setWallet(wallet);
     this.show('menu', true);
     this.show('hud', false);
     this.show('pause', false);
@@ -218,6 +258,20 @@ export class Ui {
     this.el.progFill.style.width = pct;
     this.el.progMarker.style.left = pct;
 
+    for (const el of this.el.powers.children) {
+      const k = (el as HTMLElement).dataset.k as 'magnet' | 'shield' | 'turbo';
+      const f = s.power[k];
+      (el as HTMLElement).classList.toggle('on', f > 0);
+      (el as HTMLElement).style.setProperty('--f', `${Math.round(f * 100)}%`);
+    }
+    const showCombo = s.combo.count >= 3;
+    this.el.combo.classList.toggle('on', showCombo);
+    if (showCombo) {
+      this.el.comboMult.textContent = s.combo.mult >= 2 ? `×${s.combo.mult}` : String(s.combo.count);
+      this.el.comboBar.style.width = `${Math.round(s.combo.frac * 100)}%`;
+      this.el.combo.dataset.m = String(s.combo.mult);
+    }
+
     // The goal chip: what to do next and how far it is.
     const carrying = s.order !== null;
     const chip = this.el.order;
@@ -249,6 +303,77 @@ export class Ui {
     el.classList.add('on');
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => el.classList.remove('on'), 1800);
+  }
+
+  /** A short floating line of feedback ("CLOSE CALL! +25"). */
+  pop(key: StrKey, sub: string, tone: 'gold' | 'blue' | 'orange' | 'green' = 'gold'): void {
+    const host = this.el.pops;
+    const el = document.createElement('div');
+    el.className = `pop ${tone}`;
+    el.textContent = t(this.lang, key);
+    if (sub) {
+      const b = document.createElement('b');
+      b.textContent = sub;
+      el.appendChild(b);
+    }
+    host.appendChild(el);
+    while (host.children.length > 3) host.firstElementChild?.remove();
+    window.setTimeout(() => el.remove(), 1300);
+  }
+
+  private openGarage(): void {
+    this.renderGarage();
+    this.show('garage', true);
+    this.el.menu.classList.add('garage-open');
+    this.h.onGarage(true);
+  }
+
+  private closeGarage(): void {
+    this.show('garage', false);
+    this.el.menu.classList.remove('garage-open');
+    this.h.onGarage(false);
+  }
+
+  private renderGarage(): void {
+    const g = this.h.garage();
+    this.el.walletAmt.textContent = fmt(g.wallet);
+    const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
+    const grid = this.el.skinGrid;
+    grid.textContent = '';
+    g.skins.forEach((sk, i) => {
+      const owned = g.owned.includes(i);
+      const card = document.createElement('button');
+      card.className = `skin${i === g.skin ? ' sel' : ''}${owned ? '' : ' locked'}`;
+      card.dataset.ui = '1';
+      const sw = document.createElement('span');
+      sw.className = 'sw';
+      for (const c of sk.colors) {
+        const d = document.createElement('i');
+        d.style.background = hex(c);
+        sw.appendChild(d);
+      }
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = t(this.lang, `skin${i}` as StrKey);
+      const st = document.createElement('span');
+      st.className = 'st';
+      if (i === g.skin) st.textContent = t(this.lang, 'equipped');
+      else if (owned) st.textContent = t(this.lang, 'equip');
+      else st.innerHTML = `<span class="wico">${COIN_ICON}</span>${fmt(sk.price)}`;
+      card.append(sw, nm, st);
+      card.addEventListener('pointerdown', (e) => e.stopPropagation());
+      card.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const r = this.h.pickSkin(i);
+        this.renderGarage();
+        if (r === 'poor') {
+          const again = this.el.skinGrid.children[i] as HTMLElement;
+          again.classList.add('shake');
+          this.pop('tooPoor', '', 'orange');
+        }
+      });
+      grid.appendChild(card);
+    });
   }
 
   clearToast(): void {
