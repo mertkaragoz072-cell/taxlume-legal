@@ -39,6 +39,8 @@ function withGlow<T extends THREE.MeshStandardMaterial>(m: T): T {
 export const mats = {
   /** Lit, soft, slightly glossy "plastic toy" look (+ glow channel). */
   std: withGlow(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.0 })),
+  /** Car paint and glass: glossier than the toy-like world around it, so the sky and the snow slide over the bodywork. */
+  car: withGlow(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.3, envMapIntensity: 1.25 })),
   /** Opaque painted-on-the-road details (lane dashes, curbs). */
   ground: withGlow(
     new THREE.MeshStandardMaterial({

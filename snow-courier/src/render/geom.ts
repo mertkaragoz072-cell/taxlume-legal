@@ -256,7 +256,10 @@ export class GeoBuilder {
 
   /** Appends an already-built vertex-coloured geometry (from another builder). */
   addPrebuilt(geo: THREE.BufferGeometry): this {
-    this.parts.push(geo.clone());
+    const g = geo.clone();
+    // honour `place()`: a lofted car stamped into a street chunk must land where it was put
+    g.applyMatrix4(this.base);
+    this.parts.push(g);
     return this;
   }
 

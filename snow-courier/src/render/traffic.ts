@@ -104,6 +104,7 @@ export class TrafficView {
         m.userData.sig = sig;
         m.rotation.set(0, 0, 0); // pooled meshes must not inherit a snowman's / grandma's pose
         m.geometry = geometryFor(o);
+        m.material = CAR_KINDS.has(o.kind) ? mats.car : mats.std;
         m.castShadow = o.kind !== 'crosswalk' && o.kind !== 'ramp' && o.kind !== 'megaramp';
         m.receiveShadow = o.kind !== 'crosswalk';
         this.live.set(o.id, m);

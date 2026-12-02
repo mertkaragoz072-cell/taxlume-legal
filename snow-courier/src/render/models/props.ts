@@ -59,31 +59,49 @@ function signalHead(b: GeoBuilder, g: GeoBuilder, x: number, y: number, z: numbe
   b.rbox(0.52, 0.06, 0.42, 0.03, x, y + 0.6, z, SNOW, { ao: 0, noGround: true });
 }
 
-export function pineTree(b: GeoBuilder, g: GeoBuilder, scale = 1, decorated = false, rng = 0.5): void {
+/**
+ * A fir: a trunk, a dozen overlapping tiers of drooping branches that narrow towards the top, each a little
+ * different (colour, tilt, width), and snow lying on the upper side of every tier with clumps at the tips.
+ * `detail` 1 is the hero version next to the road, 0.5 the cheaper one for the backdrop.
+ */
+export function pineTree(b: GeoBuilder, g: GeoBuilder, scale = 1, decorated = false, rng = 0.5, detail = 1): void {
   b.place(0, 0, 0, 0, scale, () => {
-    b.cyl(0.18, 0.24, 0.8, 0, 0.4, 0, PAL.woodDark, { seg: 7 });
-    const tiers: [number, number, number][] = [
-      [1.25, 1.35, 1.1],
-      [0.98, 1.2, 2.0],
-      [0.72, 1.05, 2.8],
-      [0.46, 0.9, 3.5],
-    ];
-    for (const [r, h, y] of tiers) {
-      b.cone(r, h, 0, y, 0, rng > 0.5 ? 0x2c7f4b : 0x2f8a52, { seg: 9 });
-      // snow draped on the upper half of each tier
-      b.cone(r * 0.72, h * 0.55, 0, y + h * 0.2, 0, SNOW, { seg: 9, ao: 0.05, noGround: true });
+    b.cyl(0.14, 0.26, 1.3, 0, 0.65, 0, PAL.woodDark, { seg: 7 });
+    const n = detail >= 1 ? 7 : 4;
+    const topY = 4.5;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      // tiers narrow towards the top; the lowest ones hang over the trunk like a skirt
+      const r = 1.55 * Math.pow(1 - t, 0.85) + 0.24;
+      const y = 0.55 + t * (topY - 0.55 - 0.5);
+      const h = 1.25 - 0.45 * t;
+      const j = (rng * 9.7 + i * 0.61) % 1;
+      const green = new THREE.Color().setHSL(0.37 + 0.02 * j, 0.5 - 0.08 * t, 0.2 + 0.07 * j + 0.03 * t);
+      const tilt = (j - 0.5) * 0.06;
+      b.cone(r, h, 0, y, 0, green, { seg: detail >= 1 ? 13 : 9, sx: 1 + 0.1 * Math.sin(i * 2.3 + rng * 9), sz: 1 + 0.1 * Math.cos(i * 1.9 + rng * 7), ry: i * 0.8 + rng * 6, rx: tilt, ao: 0.2 });
+      // snow settled on the branches: a thin white cap over most of the tier, heavier near the middle
+      b.cone(r * 0.86, h * 0.7, 0, y + h * 0.2, 0, SNOW, { seg: detail >= 1 ? 13 : 9, ao: 0.04, noGround: true, ry: i * 0.8 + rng * 6, rx: tilt });
+      if (detail >= 1 && i < n - 1) {
+        // clumps of snow on the tips of the branches, a few per tier
+        for (let k = 0; k < 2; k++) {
+          const a = i * 1.7 + k * 3.1 + rng * 6.28;
+          b.sphere(0.13 + 0.05 * j, Math.cos(a) * r * 0.78, y + 0.12, Math.sin(a) * r * 0.78, SNOW, { sy: 0.55, seg: 4, ao: 0, noGround: true });
+        }
+      }
     }
+    b.cone(0.06, 0.55, 0, topY - 0.05, 0, 0x2a7f48, { seg: 6, ao: 0 });
     if (decorated) {
-      b.sphere(0.14, 0, 4.2, 0, 0xffd54d, { ao: 0, seg: 6 });
-      g.sphere(0.2, 0, 4.2, 0, 0xffe06a, { seg: 8 });
+      b.sphere(0.14, 0, topY + 0.55, 0, 0xffd54d, { ao: 0, seg: 6 });
+      g.sphere(0.2, 0, topY + 0.55, 0, 0xffe06a, { seg: 8 });
       const orn: [number, number, number, number][] = [
-        [0.62, 1.3, 0.55, 0],
-        [-0.55, 1.5, 0.6, 1],
-        [0.2, 2.1, 0.62, 2],
-        [-0.5, 2.4, -0.3, 3],
-        [0.45, 2.75, -0.3, 4],
-        [-0.1, 3.3, 0.38, 0],
-        [0.3, 1.1, -0.85, 1],
+        [0.62, 1.5, 0.75, 0],
+        [-0.7, 1.9, 0.6, 1],
+        [0.25, 2.5, 0.68, 2],
+        [-0.55, 2.9, -0.35, 3],
+        [0.5, 3.3, -0.3, 4],
+        [-0.12, 3.8, 0.4, 0],
+        [0.4, 1.2, -1.0, 1],
+        [-0.3, 2.1, -0.8, 2],
       ];
       for (const [x, y, z, ci] of orn) g.gem(0.13, x, y, z, PAL.lights[ci % PAL.lights.length]);
     }

@@ -205,6 +205,6 @@ export function skyscraper(B: Builders, rng: Rng, x: number, z: number): void {
 /** Evergreen backdrop for the village. */
 export function pineGroup(B: Builders, rng: Rng, x: number, z: number, n: number): void {
   for (let i = 0; i < n; i++) {
-    B.b.place(x + rng.range(-4, 4), 0, z + rng.range(-5, 5), 0, rng.range(1.1, 1.8), () => pineTree(B.b, B.g, 1, false, rng.next()));
+    B.b.place(x + rng.range(-4, 4), 0, z + rng.range(-5, 5), 0, rng.range(1.1, 1.8), () => pineTree(B.b, B.g, 1, false, rng.next(), 0.5));
   }
 }
