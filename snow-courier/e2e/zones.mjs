@@ -23,8 +23,12 @@ for (const [name, s] of shots) {
   await page.evaluate((s) => {
     const a = window.app; a.profile.runs = 9; a.startRun(); a.ui.hideHint();
     const g = a.game; g.freezeTrack = true; g.obstacles = []; g.pickups = []; g.stops = []; g.speed = 22;
+    g.droneDueS = 1e9;
+    g.drone = null;
     g.p.s = s; g.update(0.05); g.drainEvents();
     a.cam.reset();
+    a.cam.setMode('follow');
+    a.game.droneDueS = 1e9;
     a.advance(2.6);
   }, s);
   await page.waitForTimeout(200);
