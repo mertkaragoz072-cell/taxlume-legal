@@ -1,0 +1,22 @@
+import { launch } from './browser.mjs';
+const browser = await launch();
+const ctx = await browser.newContext({ viewport: { width: 360, height: 700 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'tr-TR' });
+const page = await ctx.newPage();
+page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+await page.goto('http://localhost:5173/?q=0');
+await page.waitForFunction(() => window.ready === true, null, { timeout: 90000 });
+await page.evaluate(() => { const a = window.app; a.profile.runs = 0; a.startRun(); a.advance(0.8); });
+await page.waitForTimeout(300);
+await page.screenshot({ path: 'e2e/out/orders/ui-hint.png' });
+await page.evaluate(() => {
+  const a = window.app, g = a.game; a.ui.hideHint();
+  g.freezeTrack = true; g.obstacles = []; g.pickups = [];
+  g.stops = [{ id: 51, kind: 'shop', s: g.p.s + 30, lane: 1, side: -1, item: 1, done: false }];
+  a.advance(2.5);
+});
+await page.waitForTimeout(200);
+await page.screenshot({ path: 'e2e/out/orders/ui-tr-carry.png' });
+await page.evaluate(() => { const a = window.app, g = a.game; g.obstacles = [{ id: 61, kind: 'sedan', lane: 1, x: 0, s: g.p.s + 6, variant: 1 }]; a.advance(4); });
+await page.waitForTimeout(600);
+await page.screenshot({ path: 'e2e/out/orders/ui-tr-over.png' });
+await browser.close();

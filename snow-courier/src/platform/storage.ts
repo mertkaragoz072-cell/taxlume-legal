@@ -42,12 +42,14 @@ export interface Profile {
   best: number;
   bestDistance: number;
   totalCoins: number;
+  bestDeliveries: number;
+  totalDeliveries: number;
   runs: number;
   muted: boolean;
   lang: 'tr' | 'en' | null;
 }
 
-export const defaultProfile: Profile = { best: 0, bestDistance: 0, totalCoins: 0, runs: 0, muted: false, lang: null };
+export const defaultProfile: Profile = { best: 0, bestDistance: 0, totalCoins: 0, bestDeliveries: 0, totalDeliveries: 0, runs: 0, muted: false, lang: null };
 
 export const loadProfile = (): Profile => ({ ...defaultProfile, ...load<Partial<Profile>>('profile', {}) });
 export const saveProfile = (p: Profile): void => save('profile', p);

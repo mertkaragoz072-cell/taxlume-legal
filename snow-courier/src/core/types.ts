@@ -74,15 +74,42 @@ export interface Pickup {
   taken: boolean;
 }
 
+/** A roadside place of the delivery loop. */
+export interface Stop {
+  id: number;
+  /** `shop`: take an order here. `customer`: hand an order over here. */
+  kind: 'shop' | 'customer';
+  /** Along the track (m). */
+  s: number;
+  /** Shop: lane of the pick-up pad. Customer: unused (the whole road counts). */
+  lane: number;
+  /** Which sidewalk the stall / customer stands on: -1 left, +1 right. */
+  side: -1 | 1;
+  /** Which goods (0..CFG.orders.items-1). */
+  item: number;
+  /** Used up: picked up, delivered, or driven past. */
+  done: boolean;
+}
+
+/** The order the courier is carrying. */
+export interface Order {
+  item: number;
+  /** Where it was picked up and where the customer waits (m along the track). */
+  startS: number;
+  endS: number;
+}
+
 export type GameEvent =
   | { type: 'coin'; pickup: Pickup }
+  | { type: 'pickup'; stop: Stop; order: Order }
+  | { type: 'deliver'; stop: Stop; reward: number; count: number }
+  | { type: 'missed'; stop: Stop }
   | { type: 'jump' }
   | { type: 'land'; hard: boolean }
   | { type: 'duck' }
   | { type: 'lane'; from: number; to: number }
   | { type: 'bump'; dir: number }
   | { type: 'launch' }
-  | { type: 'checkpoint'; index: number }
   | { type: 'crash'; by: Obstacle };
 
 export type Command = 'left' | 'right' | 'jump' | 'duck';

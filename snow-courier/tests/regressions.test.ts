@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/core/game';
-import { CFG } from '../src/core/config';
 import type { GameEvent } from '../src/core/types';
 import { TrafficView } from '../src/render/traffic';
 import { PlayerView } from '../src/render/player';
@@ -34,18 +33,19 @@ describe('after a crash', () => {
     advance(g, 2);
     expect(g.distance).toBe(d);
     expect(g.score).toBe(score);
-    expect(g.checkpointProgress).toBeCloseTo((d % CFG.score.checkpoint) / CFG.score.checkpoint, 6);
   });
 
-  it('no checkpoint is announced in the very step that kills you', () => {
-    const g = bare([{ id: 1, kind: 'sedan', lane: 1, x: 0, s: CFG.score.checkpoint + 4, variant: 0 }]);
-    g.p.s = CFG.score.checkpoint - 12;
+  it('a customer reached in the very step that kills you does not pay out', () => {
+    const g = bare([{ id: 1, kind: 'sedan', lane: 1, x: 0, s: 40, variant: 0 }]);
+    g.order = { item: 0, startS: 0, endS: 40.3 };
+    g.stops = [{ id: 9, kind: 'customer', s: 40.3, lane: 1, side: 1, item: 0, done: false }];
+    g.p.s = 28;
     g.speed = 30;
     const events: GameEvent[] = [];
     advance(g, 3, events);
-    expect(events.some((e) => e.type === 'crash')).toBe(true);
     const crashAt = events.findIndex((e) => e.type === 'crash');
-    expect(events.slice(crashAt).some((e) => e.type === 'checkpoint')).toBe(false);
+    expect(crashAt).toBeGreaterThanOrEqual(0);
+    expect(events.slice(crashAt).some((e) => e.type === 'deliver')).toBe(false);
   });
 });
 

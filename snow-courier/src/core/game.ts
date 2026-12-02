@@ -1,8 +1,8 @@
 import { CFG, laneX } from './config';
-import { clamp } from './rng';
+import { Rng, clamp } from './rng';
 import { rampLaunchVy, targetSpeed } from './speed';
 import { TrackGenerator } from './track';
-import { SPECS, type Command, type GameEvent, type Obstacle, type Pickup } from './types';
+import { SPECS, type Command, type GameEvent, type Obstacle, type Order, type Pickup, type Stop } from './types';
 
 export type GameState = 'ready' | 'playing' | 'dead';
 
@@ -35,6 +35,8 @@ export class Game {
   readonly p: PlayerState = Game.freshPlayer();
   obstacles: Obstacle[] = [];
   pickups: Pickup[] = [];
+  /** Roadside shops and customers. */
+  stops: Stop[] = [];
   events: GameEvent[] = [];
 
   time = 0;
@@ -43,12 +45,18 @@ export class Game {
   /** Time since the crash (s). */
   deadTime = 0;
   killedBy: Obstacle | null = null;
-  /** Latest checkpoint index reached. */
-  checkpoint = 0;
+  /** The order being carried, if any. */
+  order: Order | null = null;
+  /** Orders delivered this run, and the score bonus they earned. */
+  deliveries = 0;
+  bonus = 0;
+  /** Start of the current leg (last delivery / missed shop): the progress bar runs from here. */
+  legStartS = 0;
 
   /** Test / debug hook: stop generating new obstacles (hand-built scenes). */
   freezeTrack = false;
   private track: TrackGenerator;
+  private sideRng: Rng;
   private bufferedJump = 0;
   private bufferedDuck = 0;
   private accumulator = 0;
@@ -59,6 +67,7 @@ export class Game {
   private groundRamp: Obstacle | null = null;
 
   constructor(public seed = 1) {
+    this.sideRng = new Rng(seed ^ 0x5bd1e995);
     this.track = new TrackGenerator(seed);
     this.ensureTrack();
   }
@@ -73,12 +82,35 @@ export class Game {
   }
 
   get score(): number {
-    return Math.floor(this.distance) + this.coins * CFG.score.coinValue;
+    return Math.floor(this.distance) + this.coins * CFG.score.coinValue + this.bonus;
   }
 
-  /** Progress (0..1) towards the next checkpoint. */
-  get checkpointProgress(): number {
-    return (this.distance % CFG.score.checkpoint) / CFG.score.checkpoint;
+  /** The next shop that is still waiting (null while it has not been generated yet). */
+  get nextShop(): Stop | null {
+    for (const s of this.stops) if (s.kind === 'shop' && !s.done) return s;
+    return null;
+  }
+
+  /** The customer of the order being carried. */
+  get customer(): Stop | null {
+    for (const s of this.stops) if (s.kind === 'customer' && !s.done) return s;
+    return null;
+  }
+
+  /** Metres to the next goal: the customer when carrying, otherwise the next shop (estimated until it exists). */
+  get goalDistance(): number {
+    if (this.order) return Math.max(0, this.order.endS - this.p.s);
+    const shop = this.nextShop;
+    return Math.max(0, (shop ? shop.s : this.track.nextShopHint) - this.p.s);
+  }
+
+  /** Progress (0..1) along the current leg: shop → customer, or last stop → next shop. */
+  get legProgress(): number {
+    const p = this.p;
+    if (this.order) return clamp((p.s - this.order.startS) / Math.max(1, this.order.endS - this.order.startS), 0, 1);
+    const shop = this.nextShop;
+    const target = shop ? shop.s : this.track.nextShopHint;
+    return clamp((p.s - this.legStartS) / Math.max(1, target - this.legStartS), 0, 1);
   }
 
   get playerHeight(): number {
@@ -91,19 +123,24 @@ export class Game {
     Object.assign(this.p, Game.freshPlayer());
     this.obstacles = [];
     this.pickups = [];
+    this.stops = [];
     this.events = [];
     this.time = 0;
     this.speed = 0;
     this.coins = 0;
     this.deadTime = 0;
     this.killedBy = null;
-    this.checkpoint = 0;
+    this.order = null;
+    this.deliveries = 0;
+    this.bonus = 0;
+    this.legStartS = 0;
     this.crashDistance = 0;
     this.bufferedJump = 0;
     this.bufferedDuck = 0;
     this.accumulator = 0;
     this.curRamp = null;
     this.freezeTrack = false;
+    this.sideRng = new Rng(seed ^ 0x5bd1e995);
     this.track = new TrackGenerator(seed);
     this.ensureTrack();
   }
@@ -191,11 +228,7 @@ export class Game {
     this.collide();
     if (this.state === 'playing') this.collect();
 
-    const cp = Math.floor(this.distance / CFG.score.checkpoint);
-    if (this.state === 'playing' && cp > this.checkpoint) {
-      this.checkpoint = cp;
-      this.events.push({ type: 'checkpoint', index: cp });
-    }
+    if (this.state === 'playing') this.updateOrders();
     this.cull();
   }
 
@@ -330,11 +363,47 @@ export class Game {
     }
   }
 
+  /** Shops hand out orders to a rider on the pad; customers take them from anyone who rides past. */
+  private updateOrders(): void {
+    const p = this.p;
+    const o = CFG.orders;
+    for (const stop of this.stops) {
+      if (stop.done) continue;
+      if (stop.kind === 'shop') {
+        const onPad = Math.abs(p.s - stop.s) < o.padHalfS && Math.abs(p.x - laneX(stop.lane)) < o.padHalfW;
+        if (onPad && !this.order) {
+          stop.done = true;
+          const dist = clamp(this.speed * o.deliverySeconds, o.minDistance, o.maxDistance);
+          this.order = { item: stop.item, startS: p.s, endS: p.s + dist };
+          const side: -1 | 1 = this.sideRng.chance(0.5) ? -1 : 1;
+          this.stops.push({ id: ++Game.stopSeq + 4_000_000_000, kind: 'customer', s: this.order.endS, lane: 1, side, item: stop.item, done: false });
+          this.events.push({ type: 'pickup', stop, order: this.order });
+        } else if (p.s > stop.s + o.padHalfS + 0.4) {
+          stop.done = true;
+          this.legStartS = stop.s;
+          // Only an empty-handed rider can be blamed for driving past a shop.
+          if (!this.order) this.events.push({ type: 'missed', stop });
+        }
+      } else if (this.order && p.s >= stop.s) {
+        stop.done = true;
+        this.deliveries++;
+        const reward = Math.min(o.rewardMax, o.rewardBase + o.rewardStep * (this.deliveries - 1));
+        this.bonus += reward;
+        this.order = null;
+        this.legStartS = stop.s;
+        this.events.push({ type: 'deliver', stop, reward, count: this.deliveries });
+      }
+    }
+  }
+
+  private static stopSeq = 0;
+
   private ensureTrack(): void {
     if (this.freezeTrack) return;
     const rows = this.track.fill(this.p.s + CFG.track.horizon, Math.max(this.speed, targetSpeed(this.time)));
     if (rows.obstacles.length) this.obstacles.push(...rows.obstacles);
     if (rows.pickups.length) this.pickups.push(...rows.pickups);
+    if (rows.stops.length) this.stops.push(...rows.stops);
   }
 
   private cull(): void {
@@ -344,6 +413,9 @@ export class Game {
     }
     if (this.pickups.length && this.pickups[0].s < limit) {
       this.pickups = this.pickups.filter((c) => c.s > limit);
+    }
+    if (this.stops.length && this.stops.some((s) => s.s + 14 < limit)) {
+      this.stops = this.stops.filter((s) => s.s + 14 >= limit);
     }
   }
 }

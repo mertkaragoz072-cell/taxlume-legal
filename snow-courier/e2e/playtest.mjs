@@ -28,7 +28,7 @@ await page.goto(`${base}?q=0`);
 await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
 const S = () => page.evaluate(() => {
   const a = window.app, g = a.game;
-  return { phase: a.phase, state: g.state, lane: g.p.lane, x: +g.p.x.toFixed(2), y: +g.p.y.toFixed(2), grounded: g.p.grounded, duckT: +g.p.duckT.toFixed(2), speed: +g.speed.toFixed(1), dist: Math.round(g.distance), coins: g.coins, score: g.score, calls: a.stats.drawCalls, tris: a.stats.triangles };
+  return { phase: a.phase, state: g.state, lane: g.p.lane, x: +g.p.x.toFixed(2), y: +g.p.y.toFixed(2), grounded: g.p.grounded, duckT: +g.p.duckT.toFixed(2), speed: +g.speed.toFixed(1), dist: Math.round(g.distance), coins: g.coins, deliveries: g.deliveries, bonus: g.bonus, hasOrder: !!g.order, score: g.score, calls: a.stats.drawCalls, tris: a.stats.triangles };
 });
 const advance = (s) => page.evaluate((s) => window.app.advance(s), s);
 
@@ -62,7 +62,7 @@ check('the HUD is visible', await page.locator('#hud').isVisible());
 check('rider moves forward continuously', s.dist > 0 && s.speed > 5, `dist ${s.dist} speed ${s.speed}`);
 
 // Clear the road so mechanics are tested in isolation.
-await page.evaluate(() => { const g = window.app.game; g.freezeTrack = true; g.obstacles = []; g.pickups = []; });
+await page.evaluate(() => { const g = window.app.game; g.freezeTrack = true; g.obstacles = []; g.pickups = []; g.stops = []; });
 
 // 3. Swipes: lanes ------------------------------------------------------------------------------
 await swipe(-110, 0);
@@ -154,6 +154,27 @@ for (let i = 0; i < 12; i++) {
 s = await S();
 check('a ramp launches the rider over a car', s.state === 'playing' && peak > 3, `peak ${peak.toFixed(1)}m`);
 
+// 5b. The delivery loop: take an order at a shop, carry it, hand it to the customer ------------------
+pos = await sNow();
+await page.evaluate((s) => {
+  const g = window.app.game;
+  g.obstacles = [];
+  g.stops = [{ id: 990001, kind: 'shop', s, lane: 2, side: 1, item: 3, done: false }];
+}, pos + 70);
+await swipe(110, 0); // lane 1 → 2, onto the pick-up pad
+await advance(0.3);
+check('the shop is announced in the goal chip', (await page.locator('#orderText').textContent()).length > 0 && !(await page.locator('#order.carrying').count()));
+await advance(4.5);
+s = await S();
+check('riding through the pad takes the order', s.hasOrder, `order ${s.hasOrder}`);
+check('the HUD shows the carried order', (await page.locator('#order.carrying').count()) === 1 && /\d/.test(await page.locator('#orderDist').textContent()), await page.locator('#order').innerText());
+await page.screenshot({ path: `${out}/03b-order-taken.png` });
+await advance(30);
+s = await S();
+check('reaching the customer delivers it for a bonus', s.deliveries === 1 && s.bonus > 0 && !s.hasOrder, `deliveries ${s.deliveries}, bonus ${s.bonus}`);
+check('the bonus counts in the score', s.score >= s.dist + s.bonus, `score ${s.score}`);
+
+await page.evaluate(() => { const g = window.app.game; g.p.lane = 1; g.p.x = 0; });
 pos = await sNow();
 await place([{ kind: 'sedan', lane: 1, x: 0, s: pos + 18 }]);
 await advance(2);
@@ -168,6 +189,7 @@ await page.waitForTimeout(450); // let the CSS pop-in finish
 await page.screenshot({ path: `${out}/05-gameover.png` });
 const best = await page.evaluate(() => JSON.parse(localStorage.getItem('snowcourier.profile') || '{}').best ?? 0);
 check('best score is persisted', best > 0, `best ${best}`);
+check('game over lists the deliveries', (await page.locator('#oDeliv').textContent()) === '1');
 
 // 7. Retry -------------------------------------------------------------------------------------------
 await tapSelector('#btnRetry');
@@ -203,6 +225,7 @@ s = await S();
 check('autopilot survives 90 s of endless road', s.state === 'playing', `${s.dist} m, ${s.coins} coins`);
 check('speed increases gradually', speeds[speeds.length - 1] > speeds[0] + 4 && speeds.every((v, i) => i === 0 || v >= speeds[i - 1] - 0.2), speeds.join(' → '));
 check('coins are collected', s.coins > 100, `${s.coins}`);
+check('the autopilot completes several deliveries', s.deliveries >= 4, `${s.deliveries} deliveries, bonus ${s.bonus}`);
 check('draw calls stay mobile-friendly', s.calls < 150, `${s.calls}`);
 check('triangle count stays mobile-friendly', s.tris < 380000, `${s.tris}`);
 await page.evaluate(() => { window.app.ui.hideHint(); });

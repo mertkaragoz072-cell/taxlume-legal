@@ -1,14 +1,18 @@
 import { CFG, laneX } from './config';
 import { Rng, clamp } from './rng';
-import { SPECS, type Obstacle, type ObstacleKind, type Pickup } from './types';
+import { SPECS, type Obstacle, type ObstacleKind, type Pickup, type Stop } from './types';
 import { flightTime, rampLaunchVy, timeAbove } from './speed';
 
 type NewObstacle = Omit<Obstacle, 'id'>;
 type NewPickup = Omit<Pickup, 'id' | 'taken'>;
 
+type NewStop = Omit<Stop, 'id'>;
+
 interface Row {
   obstacles: NewObstacle[];
   pickups: NewPickup[];
+  /** Roadside shops that belong to this row. */
+  stops?: NewStop[];
   /** Length of the row along the track (m), including landing margin. */
   len: number;
   /** Lane that stays free of ground obstacles for the whole row. */
@@ -271,6 +275,24 @@ function mixedRow(c: Ctx): Row {
   };
 }
 
+/**
+ * A calm stretch with a roadside shop: no obstacles at all, coins lead to the pick-up pad.
+ * The pad lane is a neighbour of the lane the player is known to be in, so it is always reachable.
+ */
+function shopRow(c: Ctx): Row {
+  const lane = pickExit(c);
+  const len = CFG.orders.shopRowLength;
+  const side: -1 | 1 = lane === 0 ? -1 : lane === 2 ? 1 : c.rng.chance(0.5) ? -1 : 1;
+  const stop: NewStop = { kind: 'shop', s: c.s + len / 2, lane, side, item: c.rng.int(0, CFG.orders.items - 1), done: false };
+  return {
+    obstacles: [],
+    pickups: coinLine(lane, c.s + 1, Math.floor((len - 2) / COIN_SPACING)),
+    stops: [stop],
+    len,
+    exitLane: lane,
+  };
+}
+
 const PATTERNS: Record<PatternId, (c: Ctx) => Row> = {
   coins: coinsRow,
   cars: carsRow,
@@ -301,6 +323,7 @@ const UNLOCK: Record<PatternId, { from: number; weight: number }> = {
 export interface TrackRows {
   obstacles: Obstacle[];
   pickups: Pickup[];
+  stops: Stop[];
 }
 
 /**
@@ -318,6 +341,8 @@ export class TrackGenerator {
   private lane = 1;
   private last: PatternId | null = null;
   private lastWasHeavy = false;
+  /** The next row at or beyond this point is a shop row. */
+  private shopDueS: number = CFG.orders.firstShop;
 
   constructor(seed: number) {
     this.rng = new Rng(seed);
@@ -325,12 +350,13 @@ export class TrackGenerator {
 
   /** Generates rows until the track is built up to `untilS`. */
   fill(untilS: number, expectedSpeed: number): TrackRows {
-    const out: TrackRows = { obstacles: [], pickups: [] };
+    const out: TrackRows = { obstacles: [], pickups: [], stops: [] };
     while (this.cursor < untilS) {
       const d = clamp(this.cursor / 3600, 0, 1);
       const gap = this.gapFor(expectedSpeed, d);
       const rowStart = this.cursor + gap;
       const row = this.makeRow(rowStart, expectedSpeed * 1.04, d);
+      for (const st of row.stops ?? []) out.stops.push({ ...st, id: this.nextId++ });
       for (const o of row.obstacles) out.obstacles.push({ ...o, id: this.nextId++ });
       for (const p of row.pickups) out.pickups.push({ ...p, id: this.nextId++, taken: false });
       // Guide coins through the gap: they lead from the previous free lane to this row's.
@@ -356,7 +382,20 @@ export class TrackGenerator {
     return Math.max(16, speed * reaction * heavy) + this.rng.range(0, 6);
   }
 
+  /** Where the next shop is expected (m): used for the HUD before the shop itself has been generated. */
+  get nextShopHint(): number {
+    return this.shopDueS + CFG.orders.shopRowLength / 2;
+  }
+
   private makeRow(s: number, v: number, d: number): Row {
+    if (s >= this.shopDueS) {
+      const row = shopRow({ rng: this.rng, s, lane: this.lane, v, d });
+      this.last = null;
+      this.lastWasHeavy = false;
+      const spacing = Math.max(CFG.orders.shopSpacingMin, v * CFG.orders.shopSpacingSeconds);
+      this.shopDueS = s + row.len + spacing + this.rng.range(0, 70);
+      return row;
+    }
     const ids = (Object.keys(PATTERNS) as PatternId[]).filter(
       (id) => s >= UNLOCK[id].from && id !== this.last,
     );

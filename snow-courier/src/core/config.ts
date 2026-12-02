@@ -57,8 +57,29 @@ export const CFG = {
   },
   score: {
     coinValue: 10,
-    /** Distance between checkpoint banners / progress-bar wraps (m). */
-    checkpoint: 500,
+  },
+  /** The delivery loop: take an order at a roadside shop, carry it, hand it over to the customer. */
+  orders: {
+    /** Number of different goods (pizza, tea, cake, bagel, gift). */
+    items: 5,
+    /** First shop appears this far from the start line (m). */
+    firstShop: 150,
+    /** Time between two shops, in seconds of riding at the expected speed (min distance below). */
+    shopSpacingSeconds: 19,
+    shopSpacingMin: 340,
+    /** The customer waits about this many seconds of riding after pick-up (clamped to the range below, m). */
+    deliverySeconds: 11,
+    minDistance: 190,
+    maxDistance: 440,
+    /** Pick-up pad: half width (m) around the lane centre and half length along the road. */
+    padHalfW: 1.5,
+    padHalfS: 2.8,
+    /** Length of the calm, obstacle-free stretch around a shop (m). */
+    shopRowLength: 26,
+    /** Score for a delivery: base + step per delivery so far, capped. */
+    rewardBase: 100,
+    rewardStep: 20,
+    rewardMax: 300,
   },
   death: {
     /** Seconds from crash until the game-over panel shows. */

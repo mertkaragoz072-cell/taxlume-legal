@@ -46,6 +46,12 @@ export class Autopilot {
       for (let l = 0; l < CFG.lane.count; l++) if (Math.abs(c.x - laneX(l)) < 0.2) coinScore[l]++;
     }
 
+    // A shop is waiting and we are empty-handed: head for its pick-up pad (the stretch around it is calm).
+    if (!g.order) {
+      const shop = g.nextShop;
+      if (shop && shop.s - p.s > -2 && shop.s - p.s < look) coinScore[shop.lane] += 60;
+    }
+
     // Pick the lane that stays open longest, tie-break by coins and proximity.
     let best = p.lane;
     let bestVal = -Infinity;

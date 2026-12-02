@@ -4,6 +4,7 @@ import { buildRoadParts, buildSide } from '../src/render/models/street';
 import { createRider } from '../src/render/models/rider';
 import { vehicleGeometry } from '../src/render/models/vehicles';
 import { obstacleGeo } from '../src/render/models/props';
+import { stallGeometry, itemGeometry, customerGeometry, padGeometry } from '../src/render/models/shop';
 import type * as THREE from 'three';
 
 const tris = (g: THREE.BufferGeometry): number =>
@@ -38,6 +39,14 @@ describe('geometry budgets (triangles)', () => {
     }
     // The festive arch is large and appears one at a time.
     expect(tris(obstacleGeo.arch().std) + tris(obstacleGeo.arch().glow)).toBeLessThan(4200);
+  });
+
+  it('the delivery props are cheap: stall, goods, customer, pad', () => {
+    expect(tris(stallGeometry(0))).toBeLessThan(3500);
+    for (let i = 0; i < 5; i++) expect(tris(itemGeometry(i)), `item ${i}`).toBeLessThan(900);
+    const c = customerGeometry(0);
+    expect(tris(c.body) + tris(c.arm)).toBeLessThan(2500);
+    expect(tris(padGeometry(0xffb12e))).toBeLessThan(400);
   });
 
   it('the rider is detailed but bounded', () => {

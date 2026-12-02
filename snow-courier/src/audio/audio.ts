@@ -207,8 +207,16 @@ export class AudioFx {
     this.tone(120, 0.45, 'sine', 0.5, 0, 38);
     this.tone(60, 0.5, 'square', 0.15, 0.02, 30);
   }
-  checkpoint(): void {
-    [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.2, i * 0.09));
+  /** Shop bell: a bright double ding. */
+  pickup(): void {
+    this.tone(1568, 0.22, 'triangle', 0.22);
+    this.tone(2093, 0.4, 'sine', 0.2, 0.09);
+    this.tone(784, 0.3, 'triangle', 0.12, 0.02);
+  }
+  /** Order delivered: rising arpeggio and a shower of coins. */
+  deliver(): void {
+    [659, 784, 988, 1319, 1568].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.2, i * 0.08));
+    for (let i = 0; i < 6; i++) this.tone(1760 + (i % 3) * 330, 0.1, 'sine', 0.1, 0.45 + i * 0.06);
   }
   click(): void {
     this.tone(660, 0.07, 'triangle', 0.16);

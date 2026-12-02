@@ -4,7 +4,7 @@ import { Game } from './core/game';
 import type { GameEvent } from './core/types';
 import { AudioFx } from './audio/audio';
 import { SwipeInput } from './input/swipe';
-import { t, type Lang } from './i18n';
+import { t, type Lang, type StrKey } from './i18n';
 import { haptic, onNativeCommand, post } from './platform/bridge';
 import { loadProfile, saveProfile, type Profile } from './platform/storage';
 import { CameraRig } from './render/camera';
@@ -13,7 +13,10 @@ import { Particles, Snowfall } from './render/particles';
 import { PlayerView } from './render/player';
 import { Stage } from './render/stage';
 import { CoinView, prewarmTraffic, TrafficView } from './render/traffic';
-import { Ui } from './ui/ui';
+import { StopsView } from './render/stops';
+import { Ui, type HudState } from './ui/ui';
+import { PAL } from './render/palette';
+import { laneX } from './core/config';
 
 export type Phase = 'loading' | 'menu' | 'playing' | 'paused' | 'dead';
 
@@ -38,6 +41,7 @@ export class App {
   readonly game = new Game(Math.floor(Math.random() * 1e9));
   readonly env = new Environment();
   readonly traffic = new TrafficView();
+  readonly stops = new StopsView();
   readonly coins = new CoinView();
   readonly player = new PlayerView();
   readonly fx = new Particles();
@@ -64,7 +68,7 @@ export class App {
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.stage = new Stage(canvas);
     this.cam = new CameraRig(this.stage.camera);
-    this.stage.scene.add(this.env.group, this.traffic.group, this.coins.mesh, this.player.root, this.fx.points, this.snow.points);
+    this.stage.scene.add(this.env.group, this.traffic.group, this.stops.group, this.coins.mesh, this.player.root, this.fx.points, this.snow.points);
 
     this.audio.setMuted(this.profile.muted);
     this.ui = new Ui(
@@ -133,6 +137,7 @@ export class App {
   async load(): Promise<void> {
     await this.env.prepare((p) => this.ui.setLoading(p * 0.92));
     prewarmTraffic();
+    this.stops.prewarm();
     this.ui.setLoading(1);
     this.resize();
     // Compile shaders now (not on the first gameplay frame).
@@ -210,7 +215,7 @@ export class App {
     this.ui.hideHint();
     this.ui.clearToast();
     if (this.profile.runs < 3) this.ui.showHint();
-    this.ui.updateHud({ score: 0, distance: 0, coins: 0, progress: 0 });
+    this.ui.updateHud(this.hudState());
     post('runStart');
   }
 
@@ -288,9 +293,11 @@ export class App {
     p.best = Math.max(p.best, g.score);
     p.bestDistance = Math.max(p.bestDistance, Math.floor(g.distance));
     p.totalCoins += g.coins;
+    p.bestDeliveries = Math.max(p.bestDeliveries, g.deliveries);
+    p.totalDeliveries += g.deliveries;
     p.runs += 1;
     saveProfile(p);
-    this.ui.showGameOver({ distance: g.distance, coins: g.coins, score: g.score, best: p.best, record });
+    this.ui.showGameOver({ distance: g.distance, coins: g.coins, deliveries: g.deliveries, score: g.score, best: p.best, record });
     if (record) {
       this.audio.record();
       haptic('success');
@@ -322,6 +329,7 @@ export class App {
     this.fx.update(this.phase === 'paused' ? 0 : dt, scroll);
     this.env.update(g.p.s);
     this.traffic.sync(g, this.time);
+    this.stops.sync(g, this.time);
     this.coins.sync(g.pickups, g.p.s, this.time);
     this.player.update(g, this.phase === 'paused' ? 0 : dt, this.time, this.fx);
     this.cam.update(g, this.phase === 'paused' ? 0 : dt, this.stage.baseFov, this.player.root.position);
@@ -334,7 +342,7 @@ export class App {
       this.uiTimer -= dt;
       if (this.uiTimer <= 0) {
         this.uiTimer = 0.06;
-        this.ui.updateHud({ score: g.score, distance: g.distance, coins: g.coins, progress: g.checkpointProgress });
+        this.ui.updateHud(this.hudState());
         this.ui.setSpeedFx((g.speed - 24) / 16);
       }
     }
@@ -382,15 +390,79 @@ export class App {
           this.puff(g.p.x, 22);
           haptic('medium');
           break;
-        case 'checkpoint':
-          this.audio.checkpoint();
-          this.ui.toast('checkpoint');
+        case 'pickup':
+          this.audio.pickup();
+          this.ui.toast('orderTaken', t(this.ui.lang, `item${e.order.item}` as StrKey));
+          haptic('medium');
+          this.cam.addShake(0.15);
+          this.burst(laneX(e.stop.lane), 0.9, -(e.stop.s - g.p.s), 0xffd54d, 20, 5);
+          break;
+        case 'deliver':
+          this.audio.deliver();
+          this.ui.toast('delivered', `+${e.reward}`);
           haptic('success');
+          this.confetti(e.stop.side * 8.9, 2.2, -(e.stop.s - g.p.s));
+          break;
+        case 'missed':
+          this.ui.toast('missed');
+          this.audio.bump();
           break;
         case 'crash':
           this.onCrash();
           break;
       }
+    }
+  }
+
+  private hudState(): HudState {
+    const g = this.game;
+    const shop = g.nextShop;
+    return {
+      score: g.score,
+      distance: g.distance,
+      coins: g.coins,
+      progress: g.legProgress,
+      order: g.order ? { item: g.order.item } : null,
+      goalDist: g.goalDistance,
+      shopSide: !g.order && shop ? shop.side : 0,
+    };
+  }
+
+  /** A round burst of glittering particles (shop bell). */
+  private burst(x: number, y: number, z: number, color: number, n: number, speed: number): void {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      this.fx.emit({
+        x,
+        y,
+        z,
+        vx: Math.cos(a) * speed * (0.6 + Math.random() * 0.6),
+        vy: 2 + Math.random() * speed,
+        vz: Math.sin(a) * speed * 0.6,
+        max: 0.7 + Math.random() * 0.4,
+        size: 0.3,
+        gravity: 5,
+        color: i % 3 ? color : 0xffffff,
+      });
+    }
+  }
+
+  /** Celebration for a delivery: coloured paper in the air above the customer. */
+  private confetti(x: number, y: number, z: number): void {
+    for (let i = 0; i < 46; i++) {
+      this.fx.emit({
+        x: x + (Math.random() - 0.5) * 1.5,
+        y: y + Math.random() * 1.2,
+        z,
+        vx: (Math.random() - 0.5) * 7 - Math.sign(x) * 1.5,
+        vy: 3 + Math.random() * 6,
+        vz: (Math.random() - 0.5) * 6,
+        max: 1.1 + Math.random() * 0.8,
+        size: 0.26,
+        gravity: 6,
+        drag: 0.6,
+        color: PAL.lights[i % PAL.lights.length],
+      });
     }
   }
 

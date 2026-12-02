@@ -37,11 +37,17 @@ pressed up to 0.16 s before landing is buffered.
 
 ## The game
 
-* **Speed** eases from 17 m/s towards 40 m/s (`core/speed.ts`); a checkpoint every 500 m.
+* **The goal — deliveries.** Colourful market stalls stand along the road (a light pillar and a glowing pad mark
+  the lane to ride through). Take the order from the stall, carry it for ~11 s of riding, and the customer waving
+  on the pavement takes it from you as you ride past — in any lane. A delivery pays a score bonus that grows
+  with every delivery (100 → 300); missing a shop just means waiting for the next one. The progress bar at the
+  top shows the current leg (to the next shop, or to the customer) and the chip under the score names the order
+  and the distance.
+* **Speed** eases from 17 m/s towards 40 m/s (`core/speed.ts`).
 * **Obstacles**: sedans, SUVs, vans, trucks (solid, dodge them) · road barriers and snowmen (jump) ·
   Christmas arches (duck) · pedestrians on crosswalks · **ramps** that launch you over the cars behind them.
 * **Gold coins** trace jump arcs, ramp flights and lane changes, so following the coins is usually the safe line.
-* **Score** = metres + 10 × gold. Best score and settings persist.
+* **Score** = metres + 10 × gold + delivery bonuses. Best score and settings persist.
 * **Fair by construction**: the generator always leaves one reachable free lane, spaces rows by reaction time
   (1.15 s → 0.75 s as difficulty rises) and sizes ramp flights to the car rows behind them. A unit test proves
   it with an autopilot over many seeds (see *Testing*).
@@ -53,7 +59,8 @@ src/
   core/      Pure game rules — no DOM, no three.js. Deterministic, unit-tested.
     config.ts  every tunable (lane width, speeds, gravity, spawn distances…)
     game.ts    Game: player physics, ramps, collisions, coins, events, state machine
-    track.ts   TrackGenerator: endless obstacle "rows" built from patterns, difficulty ramp
+    track.ts   TrackGenerator: endless obstacle "rows" built from patterns, difficulty ramp,
+               and the calm shop rows of the delivery loop
     bot.ts     Autopilot used by tests and ?autoplay
   render/    three.js scene
     geom.ts      GeoBuilder: merges hundreds of primitives into ONE vertex-coloured geometry,
@@ -61,6 +68,7 @@ src/
     models/      rider, vehicles, props, buildings, street — all procedural
     environment.ts  endless street: ring of pre-built 40 m chunks, village ⇄ downtown zones
     traffic.ts      pooled obstacle meshes + all coins in one InstancedMesh
+    stops.ts        stalls, pick-up pads, light pillars and customers of the delivery loop
     particles.ts    CPU particle pool (1 draw call) + GPU snowfall
     camera.ts, stage.ts, sky.ts, textures.ts (canvas-generated), materials.ts
   ui/        DOM HUD, menu, pause, game-over (no framework)
@@ -101,11 +109,11 @@ Key decisions:
 ## Testing
 
 ```bash
-npm test         # 27 unit tests: control feel, collisions, ramps, determinism, geometry budgets,
-                 # regressions found in review, and an autopilot that must survive 24 seeds × 180 s
-                 # (and 30 fps) of generated track
+npm test         # 38 unit tests: control feel, collisions, ramps, the order loop (pick-up, carry, deliver,
+                 # rewards), determinism, geometry budgets, regressions found in review, and an autopilot
+                 # that must survive 24 seeds × 180 s (and 30 fps) of generated track and deliver orders
 npm run e2e      # real touch events through CDP: tap PLAY, swipe lanes/jump/duck, jump a barrier, duck an
-                 # arch, ramp over a car, crash, game-over, retry, pause/resume, 90 s endless autopilot,
+                 # arch, ramp over a car, take and deliver an order, crash, game-over, retry, pause/resume, 90 s autopilot,
                  # console-error and performance-budget assertions
 node e2e/scenes.mjs   # hand-built situations → PNGs in e2e/out/scenes for visual review
 node e2e/offline.mjs  # loads dist/index.html from file:// and proves it makes no network requests
@@ -136,8 +144,8 @@ both platforms; see "Known limits" below.
   budgets and the adaptive ladder are there to protect it, not proof of it.
 * Sound is synthesised and verified to run without errors, but nobody has listened to the mix yet.
 * Bundle id, icon and store texts are placeholders. The icon is a render of the game itself.
-* Not in this prototype (by design, but the code is shaped for them): power-ups, missions, bike skins,
-  leaderboards, ads/IAP, more zones.
+* Not in this prototype (by design, but the code is shaped for them): power-ups, longer missions or timed
+  orders, bike skins, leaderboards, ads/IAP, more zones.
 
 ## Credits
 

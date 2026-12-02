@@ -1,4 +1,5 @@
 import { detectLang, t, type Lang, type StrKey } from '../i18n';
+import { itemIcon, SHOP_ICON } from './icons';
 
 export interface UiHandlers {
   onPlay(): void;
@@ -13,9 +14,24 @@ export interface UiHandlers {
 export interface GameOverData {
   distance: number;
   coins: number;
+  deliveries: number;
   score: number;
   best: number;
   record: boolean;
+}
+
+export interface HudState {
+  score: number;
+  distance: number;
+  coins: number;
+  /** 0..1 along the current leg (to the next shop, or to the customer). */
+  progress: number;
+  /** The order being carried, if any. */
+  order: { item: number } | null;
+  /** Metres to the next goal (customer or shop). */
+  goalDist: number;
+  /** Side of the next shop when known: -1 left, 1 right, 0 unknown. */
+  shopSide: number;
 }
 
 const COIN_SVG = `<span class="coin-ico" aria-hidden="true"><i></i></span>`;
@@ -65,15 +81,17 @@ export class Ui {
 <div id="hud" class="screen hud">
   <div class="hud-top">
     <button id="btnPause" class="btn pause" aria-label="pause"><i></i><i></i></button>
-    <div class="progress"><div class="track"><div id="progFill" class="fill"></div><div id="progMarker" class="marker"></div></div><div class="flag"></div></div>
+    <div class="progress"><div class="track"><div id="progFill" class="fill"></div><div id="progMarker" class="marker"></div></div><div id="flagFinish" class="flag"></div><div id="flagShop" class="flag shopflag">${SHOP_ICON}</div></div>
     <div id="coinPill" class="pill">${COIN_SVG}<b id="hudCoins">0</b></div>
   </div>
   <div class="hud-score"><div id="hudScore" class="score">0</div><div id="hudDist" class="dist">0 m</div></div>
+  <div id="order" class="order"><span id="orderIcon" class="oicon"></span><span id="orderText"></span><b id="orderDist"></b></div>
   <div id="toast" class="toast"></div>
   <div id="hint" class="hint">
     <div class="hint-row"><span class="arrow">⇄</span><span data-t="hintMove"></span></div>
     <div class="hint-row"><span class="arrow">⇡</span><span data-t="hintJump"></span></div>
     <div class="hint-row"><span class="arrow">⇣</span><span data-t="hintDuck"></span></div>
+    <div class="hint-row shop"><span class="arrow shopic">${SHOP_ICON}</span><span data-t="hintOrder"></span></div>
   </div>
 </div>
 
@@ -93,6 +111,7 @@ export class Ui {
     <div class="stats">
       <div class="stat"><span data-t="distance"></span><b id="oDist">0</b></div>
       <div class="stat"><span data-t="coins"></span><b id="oCoins">0</b></div>
+      <div class="stat"><span data-t="deliveries"></span><b id="oDeliv">0</b></div>
       <div class="stat total"><span data-t="score"></span><b id="oScore">0</b></div>
       <div class="stat sub"><span data-t="best"></span><b id="oBest">0</b></div>
     </div>
@@ -175,6 +194,7 @@ export class Ui {
   showGameOver(d: GameOverData): void {
     this.el.oDist.textContent = `${fmt(d.distance)} ${t(this.lang, 'meters')}`;
     this.el.oCoins.textContent = fmt(d.coins);
+    this.el.oDeliv.textContent = fmt(d.deliveries);
     this.el.oScore.textContent = fmt(d.score);
     this.el.oBest.textContent = fmt(d.best);
     this.el.newBest.classList.toggle('on', d.record);
@@ -182,7 +202,7 @@ export class Ui {
     this.show('hud', false);
   }
 
-  updateHud(s: { score: number; distance: number; coins: number; progress: number }): void {
+  updateHud(s: HudState): void {
     this.el.hudScore.textContent = fmt(s.score);
     this.el.hudDist.textContent = `${fmt(s.distance)} ${t(this.lang, 'meters')}`;
     if (s.coins !== this.lastCoins) {
@@ -197,11 +217,33 @@ export class Ui {
     const pct = `${(s.progress * 100).toFixed(1)}%`;
     this.el.progFill.style.width = pct;
     this.el.progMarker.style.left = pct;
+
+    // The goal chip: what to do next and how far it is.
+    const carrying = s.order !== null;
+    const chip = this.el.order;
+    chip.classList.toggle('carrying', carrying);
+    this.el.progFill.classList.toggle('carrying', carrying);
+    this.el.flagFinish.style.display = carrying ? '' : 'none';
+    this.el.flagShop.style.display = carrying ? 'none' : '';
+    const sig = carrying ? `c${s.order!.item}` : 's';
+    if (chip.dataset.sig !== sig) {
+      chip.dataset.sig = sig;
+      this.el.orderIcon.innerHTML = carrying ? itemIcon(s.order!.item) : SHOP_ICON;
+    }
+    const name = carrying ? t(this.lang, `item${s.order!.item}` as StrKey) : t(this.lang, 'findShop');
+    const arrow = !carrying && s.shopSide !== 0 ? (s.shopSide < 0 ? '←' : '→') : '';
+    this.el.orderText.textContent = name;
+    this.el.orderDist.textContent = `${arrow} ${fmt(s.goalDist)} ${t(this.lang, 'meters')}`.trim();
   }
 
-  toast(key: StrKey): void {
+  toast(key: StrKey, sub?: string): void {
     const el = this.el.toast;
     el.textContent = t(this.lang, key);
+    if (sub) {
+      const small = document.createElement('small');
+      small.textContent = sub;
+      el.appendChild(small);
+    }
     el.classList.remove('on');
     void el.offsetWidth;
     el.classList.add('on');
