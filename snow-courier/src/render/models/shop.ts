@@ -3,6 +3,7 @@ import { GeoBuilder } from '../geom';
 import { PAL } from '../palette';
 import { LAYOUT } from '../layout';
 import { pineTree } from './props';
+import { personArm, personBody, type PersonSpec } from './people';
 
 const SNOW = PAL.snow;
 
@@ -113,65 +114,37 @@ export function itemGeometry(item: number): THREE.BufferGeometry {
   return b.build();
 }
 
-/** The little customer waiting at the kerb: body and the waving arm (its pivot is the shoulder). */
-export function customerGeometry(variant: number): { body: THREE.BufferGeometry; arm: THREE.BufferGeometry } {
-  const b = new GeoBuilder();
-  b.groundAO = 0.1;
-  const coat = [0xff7a3d, 0x3f9ad9, 0x8e66d2, 0x2faa6a][variant % 4];
-  const hat = [0xffd54d, 0xe0443c, 0xffffff, 0xff9ac2][variant % 4];
-  for (const sx of [-1, 1]) b.rbox(0.22, 0.24, 0.34, 0.07, sx * 0.17, 0.12, 0.03, 0x5a3b2c);
-  b.cone(0.5, 1.0, 0, 0.72, 0, coat, { seg: 12, ao: 0.2 });
-  b.sphere(0.36, 0, 1.12, 0, coat, { sy: 0.85, seg: 12, ao: 0.1 });
-  b.torus(0.22, 0.08, 0, 1.38, 0.02, 0xffffff, { rx: Math.PI / 2, ao: 0 });
-  b.sphere(0.3, 0, 1.66, 0.02, 0xffcba0, { seg: 14 });
-  for (const sx of [-1, 1]) {
-    b.sphere(0.05, sx * 0.11, 1.7, 0.27, 0x2a2230, { sy: 1.3, seg: 6, ao: 0 });
-    b.sphere(0.06, sx * 0.2, 1.58, 0.22, 0xff9a8a, { sz: 0.5, seg: 6, ao: 0 });
-  }
-  b.torus(0.07, 0.02, 0, 1.58, 0.29, 0xd9433a, { ao: 0, noGround: true }); // wide-open smile
-  b.sphere(0.34, 0, 1.84, 0, hat, { sy: 0.8, seg: 12, ao: 0 });
-  b.torus(0.3, 0.07, 0, 1.76, 0, 0xffffff, { rx: Math.PI / 2, ao: 0 });
-  b.sphere(0.1, 0, 2.13, 0, 0xffffff, { seg: 7, ao: 0 });
-  b.limb(0.08, { x: -0.36, y: 1.05, z: 0.02 }, { x: -0.45, y: 0.62, z: 0.12 }, coat, { ao: 0 });
-  b.sphere(0.09, -0.45, 0.58, 0.13, 0x3a3f4d, { seg: 6, ao: 0 });
+const CUSTOMERS: PersonSpec[] = [
+  { coat: 0xe0703a, coatShade: 0xc45a28, pants: 0x39435a, boots: 0x4a3426, skin: 0xf2c7a0, hat: 'beanie', hatColor: 0xf2c94c, hatTrim: 0xffffff, scarf: 0xd9433a, long: false, quilted: true },
+  { coat: 0x3f8ad0, coatShade: 0x2f6fb0, pants: 0x2f3340, boots: 0x2a2e38, skin: 0xe8b48c, hat: 'beanie', hatColor: 0xd9433a, hatTrim: 0xfdf3df, scarf: 0xf2f2f7, hair: 0x3a2a20, long: false, quilted: true },
+  { coat: 0x7a56b0, coatShade: 0x5e3f90, pants: 0x2f3340, boots: 0x2a2e38, skin: 0xf2c7a0, hat: 'ushanka', hatColor: 0xf4f6ff, hatTrim: 0xcfd6e4, scarf: 0xe8a0b4, hair: 0x6a4a3a, long: true, quilted: false },
+  { coat: 0x2fa56a, coatShade: 0x23854f, pants: 0x4a3f36, boots: 0x3a2e24, skin: 0xc99a70, hat: 'cap', hatColor: 0x23232e, hatTrim: 0x23232e, scarf: 0xf0d9a0, long: false, quilted: true },
+];
 
-  const a = new GeoBuilder();
-  a.groundAO = 0;
-  // Raised arm: drawn relative to the shoulder so the pivot is at the origin.
-  a.limb(0.08, { x: 0, y: 0, z: 0 }, { x: 0.22, y: 0.5, z: 0.06 }, coat, { ao: 0 });
-  a.sphere(0.1, 0.23, 0.55, 0.06, 0x3a3f4d, { seg: 6, ao: 0 });
-  return { body: b.build(), arm: a.build() };
+/** The customer waiting at the kerb: the body and the raised arm (its pivot is the shoulder, see SHOULDER). */
+export function customerGeometry(variant: number): { body: THREE.BufferGeometry; arm: THREE.BufferGeometry } {
+  const sp = CUSTOMERS[variant % CUSTOMERS.length];
+  return { body: personBody(sp), arm: personArm(sp) };
 }
 
-/** The shopkeeper behind the counter: a chef's hat, a white coat and a red apron. The arm (pivot: the shoulder) is raised to hand the order over. */
+/** The shopkeeper: a chef's hat, a white jacket, a moustache and an apron. The arm (pivot: the shoulder) is raised to hand the order over. */
 export function vendorGeometry(variant: number): { body: THREE.BufferGeometry; arm: THREE.BufferGeometry } {
-  const b = new GeoBuilder();
-  b.groundAO = 0.1;
-  const coat = 0xfdf3df;
-  const apron = [0xd9433a, 0x2f8fd0, 0x2faa6a, 0xf0a030][variant % 4];
-  b.cone(0.5, 1.0, 0, 0.72, 0, coat, { seg: 12, ao: 0.15 });
-  b.sphere(0.36, 0, 1.12, 0, coat, { sy: 0.85, seg: 12, ao: 0.1 });
-  b.rbox(0.36, 0.62, 0.05, 0.02, 0, 0.82, 0.3, apron, { ao: 0, noGround: true });
-  b.rbox(0.2, 0.2, 0.04, 0.02, 0, 0.62, 0.34, apron, { ao: 0, noGround: true });
-  b.torus(0.2, 0.07, 0, 1.38, 0.02, 0xd9433a, { rx: Math.PI / 2, ao: 0 }); // neckerchief
-  b.sphere(0.3, 0, 1.66, 0.02, 0xffcba0, { seg: 14 });
-  for (const sx of [-1, 1]) {
-    b.sphere(0.05, sx * 0.11, 1.7, 0.27, 0x2a2230, { sy: 1.3, seg: 6, ao: 0 });
-    b.sphere(0.06, sx * 0.2, 1.58, 0.22, 0xff9a8a, { sz: 0.5, seg: 6, ao: 0 });
-    b.sphere(0.055, sx * 0.07, 1.54, 0.3, 0x5a3b2c, { sx: 1.5, sy: 0.7, seg: 6, ao: 0 }); // moustache
-  }
-  b.torus(0.07, 0.02, 0, 1.58, 0.29, 0xd9433a, { ao: 0, noGround: true });
-  // chef's hat: a band, a tall puffed top
-  b.cyl(0.3, 0.3, 0.2, 0, 1.9, 0, 0xffffff, { seg: 12, ao: 0 });
-  b.sphere(0.4, 0, 2.18, 0, 0xffffff, { sy: 0.8, seg: 12, ao: 0.05 });
-  b.limb(0.08, { x: -0.36, y: 1.05, z: 0.02 }, { x: -0.45, y: 0.62, z: 0.12 }, coat, { ao: 0 });
-  b.sphere(0.09, -0.45, 0.58, 0.13, 0xffcba0, { seg: 6, ao: 0 });
-
-  const a = new GeoBuilder();
-  a.groundAO = 0;
-  a.limb(0.08, { x: 0, y: 0, z: 0 }, { x: 0.22, y: 0.5, z: 0.06 }, coat, { ao: 0 });
-  a.sphere(0.1, 0.23, 0.55, 0.06, 0xffcba0, { seg: 6, ao: 0 });
-  return { body: b.build(), arm: a.build() };
+  const sp: PersonSpec = {
+    coat: 0xfdf3df,
+    coatShade: 0xe8dcc0,
+    pants: 0x3a3f4d,
+    boots: 0x3a2e24,
+    skin: 0xf2c7a0,
+    hat: 'chef',
+    hatColor: 0xffffff,
+    hatTrim: 0xffffff,
+    scarf: 0xd9433a,
+    apron: [0xd9433a, 0x2f8fd0, 0x2faa6a, 0xf0a030][variant % 4],
+    moustache: true,
+    long: false,
+    quilted: false,
+  };
+  return { body: personBody(sp), arm: personArm(sp) };
 }
 
 /** A takeaway parcel: a cream carton with a red band and a bow. About 0.4 across, built around its centre. */

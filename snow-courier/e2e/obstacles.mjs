@@ -22,6 +22,8 @@ const SHOTS = [
   ['barrier-chase', 'barrier', 1, [0, 3.4, 10], [0, 0.8, -4]],
   ['ramp', 'ramp', 1, [3.6, 1.8, 7], [0, 0.8, 0]],
   ['snowman', 'snowman', 1, [1.6, 1.5, 5], [0, 1.0, 0]],
+  ['grandma', 'grandma', 1, [1.5, 1.5, 4.2], [0, 1.0, 0]],
+  ['sled', 'sled', 1, [2.4, 1.4, 4.5], [0, 0.7, 0]],
 ];
 for (const [name, kind, lane, eye, target] of SHOTS) {
   await page.evaluate(({ kind, lane }) => {

@@ -3,6 +3,7 @@ import { GeoBuilder } from '../geom';
 import { PAL } from '../palette';
 import { SPECS } from '../../core/types';
 import { ROAD_HALF_WIDTH } from '../../core/config';
+import { personBody } from './people';
 
 const SNOW = PAL.snow;
 const DARK = 0x3a4050;
@@ -495,34 +496,25 @@ function rampGeo(mega = false): GeoPair {
 }
 
 function grandmaGeo(variant: number): GeoPair {
-  const b = new GeoBuilder();
-  b.groundAO = 0.1;
   const coat = variant % 2 ? 0x7d4aa8 : 0x3f6fb5;
-  // Boots + coat
-  for (const sx of [-1, 1]) b.rbox(0.2, 0.2, 0.32, 0.07, sx * 0.14, 0.1, 0.03, 0x5a3b2c);
-  b.cone(0.46, 1.0, 0, 0.7, 0, coat, { seg: 12, ao: 0.2 });
-  b.sphere(0.34, 0, 1.0, 0, coat, { sy: 0.9, seg: 12, ao: 0.1 });
-  b.torus(0.2, 0.07, 0, 1.28, 0.02, 0xe0443c, { rx: Math.PI / 2, ao: 0 });
-  b.rbox(0.14, 0.4, 0.07, 0.03, 0.14, 1.05, 0.22, 0xe0443c, { ao: 0, rz: -0.15 });
-  // Head (faces +Z, the player)
-  b.sphere(0.24, 0, 1.52, 0.02, 0xffd0b0, { seg: 14 });
-  for (const sx of [-1, 1]) {
-    b.sphere(0.03, sx * 0.08, 1.55, 0.22, 0x2a2230, { seg: 6, ao: 0 });
-    b.torus(0.062, 0.012, sx * 0.08, 1.55, 0.235, 0x6a4a3a, { ao: 0, noGround: true });
-    b.sphere(0.045, sx * 0.14, 1.46, 0.19, 0xff9a8a, { sz: 0.5, seg: 6, ao: 0 });
-  }
-  b.sphere(0.035, 0, 1.49, 0.25, 0xffb089, { seg: 6, ao: 0 });
-  // White curls + knit hat with pompom
-  for (const sx of [-1, 1]) b.sphere(0.1, sx * 0.22, 1.46, -0.02, 0xf2f2f7, { seg: 7, ao: 0 });
-  b.sphere(0.27, 0, 1.64, -0.02, 0x6c4aa0, { sy: 0.7, seg: 12, ao: 0 });
-  b.torus(0.23, 0.05, 0, 1.6, 0, 0xf2f2f7, { rx: Math.PI / 2, ao: 0 });
-  b.sphere(0.07, 0, 1.84, -0.02, 0xf2f2f7, { seg: 6, ao: 0 });
-  // Arms + cane
-  b.limb(0.07, { x: -0.3, y: 1.0, z: 0.0 }, { x: -0.32, y: 0.7, z: 0.2 }, coat, { ao: 0 });
-  b.limb(0.07, { x: 0.3, y: 1.0, z: 0 }, { x: 0.45, y: 0.72, z: 0.22 }, coat, { ao: 0 });
-  b.sphere(0.07, 0.46, 0.7, 0.23, 0xe0443c, { seg: 6, ao: 0 });
-  b.limb(0.022, { x: 0.46, y: 0.78, z: 0.25 }, { x: 0.5, y: 0.0, z: 0.3 }, 0x7a5030, { ao: 0, noGround: true });
-  return { std: b.build(), glow: new GeoBuilder(true).build() };
+  const geo = personBody({
+    coat,
+    coatShade: shadeHex(coat, 0.8).getHex(),
+    pants: 0x4a4458,
+    boots: 0x5a3b2c,
+    skin: 0xf2cbb0,
+    hat: 'beanie',
+    hatColor: variant % 2 ? 0x6c4aa0 : 0xd9433a,
+    hatTrim: 0xf2f2f7,
+    scarf: 0xe0443c,
+    hair: 0xf2f2f7,
+    long: true,
+    quilted: false,
+    cane: true,
+    stoop: 0.7,
+  });
+  geo.scale(1.22, 1.22, 1.22);
+  return { std: geo, glow: new GeoBuilder(true).build() };
 }
 
 /** A kid on a wooden sled, facing -Z (the view turns it to face its direction of travel). */

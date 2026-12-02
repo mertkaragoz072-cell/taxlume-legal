@@ -3,6 +3,7 @@ import { laneX } from '../core/config';
 import type { Game } from '../core/game';
 import type { Stop } from '../core/types';
 import { mats } from './materials';
+import { SHOULDER, RAISED_HAND } from './models/people';
 import { beamGeometry, beamMaterial, customerGeometry, deliveryStripGeometry, itemGeometry, padGeometry, parcelGeometry, stallGeometry, vendorGeometry } from './models/shop';
 
 const SHOP_COLOR = 0xffb12e;
@@ -14,7 +15,8 @@ export const CUSTOMER_X = 6.2;
 /** The shopkeeper waits in front of the counter, at the kerb, so the order is handed over right beside the lane. */
 const VENDOR_X = 5.6;
 /** The raised hand of a figure (scale 1.25): out to the side and up, from its feet. */
-const HAND = { x: 0.74, y: 2.0 };
+const FIG = 1.25;
+const HAND = { x: (SHOULDER.x + RAISED_HAND.x) * FIG, y: (SHOULDER.y + RAISED_HAND.y) * FIG };
 /** Where the order sits on the bike: in the crate behind the rider. */
 const CRATE = { y: 1.75, z: 0.98 };
 
@@ -157,13 +159,13 @@ export class StopsView {
       const kbody = new THREE.Mesh(vg.body, mats.std);
       kbody.castShadow = true;
       const karm = new THREE.Group();
-      karm.position.set(0.36, 1.05, 0.02);
+      karm.position.set(SHOULDER.x, SHOULDER.y, SHOULDER.z);
       karm.add(new THREE.Mesh(vg.arm, mats.std));
       const holding = new THREE.Mesh(this.parcel, mats.std);
-      holding.position.set(0.24, 0.66, 0.1);
+      holding.position.set(RAISED_HAND.x + 0.04, RAISED_HAND.y + 0.1, 0.1);
       karm.add(holding);
       keeper.add(kbody, karm);
-      keeper.scale.setScalar(1.25);
+      keeper.scale.setScalar(FIG);
       keeper.position.set(stop.side * VENDOR_X, 0, 0);
       root.add(keeper);
       obj.arm = karm;
@@ -184,10 +186,10 @@ export class StopsView {
       const body = new THREE.Mesh(cg.body, mats.std);
       body.castShadow = true;
       const arm = new THREE.Group();
-      arm.position.set(0.36, 1.05, 0.02); // shoulder
+      arm.position.set(SHOULDER.x, SHOULDER.y, SHOULDER.z);
       arm.add(new THREE.Mesh(cg.arm, mats.std));
       figure.add(body, arm);
-      figure.scale.setScalar(1.25);
+      figure.scale.setScalar(FIG);
       figure.position.x = stop.side * CUSTOMER_X;
       root.add(figure);
       bubble.position.set(stop.side * (CUSTOMER_X - 0.2), 4.7, 0);

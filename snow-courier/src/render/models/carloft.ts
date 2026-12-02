@@ -143,3 +143,30 @@ export function poly(points: readonly (readonly [number, number])[], x: number):
   }
   return points[points.length - 1][1];
 }
+
+/** Puts a loft's rings in the order that makes its faces point out of the body (not into it). */
+export function orientOutward(rings: V3[][]): V3[][] {
+  const c: V3 = [0, 0, 0];
+  let n = 0;
+  for (const r of rings) {
+    for (const p of r) {
+      c[0] += p[0];
+      c[1] += p[1];
+      c[2] += p[2];
+      n++;
+    }
+  }
+  c[0] /= n;
+  c[1] /= n;
+  c[2] /= n;
+  const p00 = rings[0][0];
+  const p10 = rings[1][0];
+  const p01 = rings[0][1];
+  const u: V3 = [p10[0] - p00[0], p10[1] - p00[1], p10[2] - p00[2]];
+  const v: V3 = [p01[0] - p00[0], p01[1] - p00[1], p01[2] - p00[2]];
+  const nrm: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const out: V3 = [p00[0] - c[0], 0, p00[2] - c[2]];
+  const d = nrm[0] * out[0] + nrm[2] * out[2];
+  return d < 0 ? rings.map((r) => [...r].reverse()) : rings;
+}
+
