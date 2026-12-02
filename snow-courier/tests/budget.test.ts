@@ -43,7 +43,7 @@ describe('geometry budgets (triangles)', () => {
       // lofted bodies, glass, alloy wheels, lamps, door seams: a real car is worth ~3k triangles (a truck 4k)
       expect(tris(v.std) + tris(v.glow), kind).toBeLessThan(kind === 'truck' ? 4000 : 3100);
     }
-    for (const g of [obstacleGeo.barrier(0), obstacleGeo.snowman(0), obstacleGeo.ramp(), obstacleGeo.grandma(0), obstacleGeo.sled(0), obstacleGeo.snowball()]) {
+    for (const g of [obstacleGeo.barrier(0), obstacleGeo.snowman(0), obstacleGeo.ramp(), obstacleGeo.grandma(0), obstacleGeo.sled(0), obstacleGeo.snowball(), obstacleGeo.dog(0), obstacleGeo.dog(1), obstacleGeo.plow()]) {
       expect(tris(g.std) + tris(g.glow)).toBeLessThan(2500);
     }
     // The festive arch is large and appears one at a time.

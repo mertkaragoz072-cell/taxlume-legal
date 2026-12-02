@@ -4,6 +4,7 @@ import { PAL } from '../palette';
 import { SPECS } from '../../core/types';
 import { ROAD_HALF_WIDTH } from '../../core/config';
 import { personBody } from './people';
+import { shell, stations } from './bikeloft';
 
 const SNOW = PAL.snow;
 const DARK = 0x3a4050;
@@ -517,6 +518,111 @@ function grandmaGeo(variant: number): GeoPair {
   return { std: geo, glow: new GeoBuilder(true).build() };
 }
 
+/**
+ * A dog at a gallop, nose towards -Z (the view turns it to face the way it runs): a deep chest, a tapering body, a
+ * lifted head with a muzzle, pricked ears and a plume of a tail, legs reaching out in front and behind.
+ */
+function dogGeo(variant: number): GeoPair {
+  const b = new GeoBuilder();
+  b.groundAO = 0.12;
+  const COATS: [number, number, number][] = [
+    [0x9aa3ad, 0xf2f4f7, 0x3a3f4a], // husky: grey back, white belly and legs
+    [0xd9a24a, 0xf0d9a8, 0x5e3b27], // golden
+    [0x3a2f2a, 0xc9843a, 0x1b1b1f], // black and tan
+    [0xeeeeef, 0xffffff, 0x3a3f4a], // white
+  ];
+  const [coat, belly, dark] = COATS[variant % COATS.length];
+  // body: chest, mid, haunch as three overlapping ellipsoids
+  b.sphere(0.2, 0, 0.4, -0.2, coat, { sx: 0.82, sy: 1.0, sz: 1.15, seg: 9, ao: 0.15 });
+  b.sphere(0.18, 0, 0.39, 0.08, coat, { sx: 0.78, sy: 0.95, sz: 1.2, seg: 9, ao: 0.15 });
+  b.sphere(0.17, 0, 0.41, 0.3, coat, { sx: 0.85, sy: 1.0, sz: 1.0, seg: 8, ao: 0.1 });
+  b.sphere(0.15, 0, 0.3, -0.12, belly, { sx: 0.7, sy: 0.7, sz: 1.6, seg: 7, ao: 0.1, noGround: true });
+  // neck and head with a muzzle and a dark nose
+  b.limb(0.085, { x: 0, y: 0.44, z: -0.3 }, { x: 0, y: 0.58, z: -0.44 }, coat, { ao: 0 });
+  b.sphere(0.12, 0, 0.6, -0.5, coat, { sx: 0.95, seg: 9, ao: 0.1 });
+  b.sphere(0.075, 0, 0.55, -0.62, belly, { sx: 0.8, sy: 0.75, sz: 1.2, seg: 7, ao: 0 });
+  b.sphere(0.03, 0, 0.57, -0.7, dark, { seg: 5, ao: 0, noGround: true });
+  for (const sx of [-1, 1]) {
+    b.cone(0.045, 0.14, sx * 0.07, 0.73, -0.47, dark, { rz: sx * -0.2, seg: 4, ao: 0 });
+    b.sphere(0.02, sx * 0.07, 0.62, -0.58, 0x1b1b1f, { seg: 4, ao: 0, noGround: true });
+  }
+  // tail: a plume curling up over the back
+  b.limb(0.04, { x: 0, y: 0.45, z: 0.42 }, { x: 0, y: 0.62, z: 0.55 }, coat, { ao: 0 });
+  b.limb(0.035, { x: 0, y: 0.62, z: 0.55 }, { x: 0, y: 0.72, z: 0.45 }, belly, { ao: 0 });
+  // legs at a gallop: the front pair reaching forward, the back pair thrown out behind
+  for (const sx of [-1, 1]) {
+    b.limb(0.045, { x: sx * 0.09, y: 0.36, z: -0.26 }, { x: sx * 0.08, y: 0.04, z: -0.5 }, belly, { ao: 0 });
+    b.limb(0.05, { x: sx * 0.09, y: 0.36, z: 0.3 }, { x: sx * 0.08, y: 0.04, z: 0.56 }, belly, { ao: 0 });
+    b.sphere(0.04, sx * 0.08, 0.035, -0.52, dark, { sy: 0.7, seg: 5, ao: 0, noGround: true });
+    b.sphere(0.04, sx * 0.08, 0.035, 0.58, dark, { sy: 0.7, seg: 5, ao: 0, noGround: true });
+  }
+  return { std: b.build(), glow: new GeoBuilder(true).build() };
+}
+
+/**
+ * A snowplough coming down the road towards you: an orange cab-over truck with a big yellow V-blade out in front (snow
+ * heaped on it), an amber light bar flashing on the cab, a salt spreader behind. Front towards +Z.
+ */
+function plowGeo(): GeoPair {
+  const b = new GeoBuilder();
+  const g = b.g;
+  b.groundAO = 0.1;
+  const ORANGE = 0xee8a1e;
+  const YELLOW = 0xf2c200;
+  const DARK = 0x2a2e38;
+  const flat = { ao: 0, noGround: true } as const;
+  // chassis and wheels
+  b.box(2.2, 0.5, 6.4, 0, 0.78, 0.1, 0x3a4050, { ao: 0.2 });
+  for (const [z, w] of [[2.35, 1], [-1.7, 1.1], [-3.0, 1.1]] as const) {
+    for (const sx of [-1, 1]) {
+      b.cyl(0.55, 0.55, 0.42, sx * 1.05, 0.55, z, 0x1a1c22, { rz: Math.PI / 2, seg: 14, ao: 0.1 });
+      b.cyl(0.3, 0.3, 0.44, sx * 1.05, 0.55, z, 0xaab0bc, { rz: Math.PI / 2, seg: 8, ao: 0 });
+    }
+    void w;
+  }
+  // the cab: lofted shell, a tall windscreen and a lit light bar
+  b.addPrebuilt(
+    shell(
+      stations(0.7, 3.4, 10, [[0.7, 1.1], [2.0, 1.15], [3.4, 1.1]], [[0.7, 3.0], [2.2, 3.1], [3.0, 2.9], [3.4, 2.2]], [[0.7, 1.05], [3.4, 1.05]]),
+      { paint: ORANGE, trim: DARK, low: 0.2 },
+      { crown: 0.12, trimEdge: true },
+    ),
+  );
+  b.box(2.0, 1.0, 0.06, 0, 2.55, 3.2, 0x2a3e55, { rx: 0.22, ao: 0.1, noGround: true });
+  for (const sx of [-1, 1]) b.box(0.06, 0.9, 1.0, sx * 1.14, 2.5, 2.4, 0x2a3e55, { ao: 0.1, noGround: true });
+  b.box(2.3, 0.18, 0.5, 0, 1.15, 3.55, DARK, { ao: 0 });
+  b.box(1.8, 0.42, 0.06, 0, 1.55, 3.62, 0x23262e, flat);
+  for (const sx of [-1, 1]) g.sphere(0.17, sx * 0.85, 1.2, 3.62, 0xfff3c4, { seg: 8, sz: 0.5 });
+  b.box(1.5, 0.12, 0.34, 0, 3.22, 1.7, DARK, flat);
+  for (let i = 0; i < 6; i++) g.sphere(0.1, -0.62 + i * 0.25, 3.32, 1.7, 0xffa31a, { seg: 6 });
+  for (const sx of [-1, 1]) {
+    b.box(0.2, 0.34, 0.5, sx * 1.2, 2.2, 2.9, 0x2a2e38, flat); // mirrors
+    b.box(0.5, 0.1, 0.2, sx * 1.05, 0.9, 3.7, 0x2a2e38, flat);
+  }
+  // the V-blade: two yellow panels angled back from the nose, black cutting edge, frame arms, heaped snow
+  for (const sx of [-1, 1]) {
+    b.box(1.95, 1.05, 0.14, sx * 0.88, 0.85, 4.35, YELLOW, { ry: sx * 0.52, ao: 0.12 });
+    b.box(1.95, 0.1, 0.18, sx * 0.88, 0.32, 4.38, DARK, { ry: sx * 0.52, ao: 0, noGround: true });
+    b.box(1.9, 0.1, 0.2, sx * 0.88, 1.4, 4.33, 0xd9352c, { ry: sx * 0.52, ao: 0, noGround: true });
+    b.limb(0.07, { x: sx * 0.5, y: 0.9, z: 3.4 }, { x: sx * 0.6, y: 0.95, z: 4.2 }, DARK, { ao: 0 });
+    b.sphere(0.5, sx * 1.3, 0.9, 4.1, SNOW, { sx: 1.3, sy: 0.6, sz: 1.2, seg: 7, ao: 0.1, noGround: true });
+  }
+  b.sphere(0.55, 0, 0.7, 4.7, SNOW, { sx: 1.4, sy: 0.6, seg: 7, ao: 0.1, noGround: true });
+  // the salt spreader behind the cab: an orange hopper with a white mound of salt and a spinner at the back
+  b.box(2.3, 0.9, 2.4, 0, 1.6, -1.2, ORANGE, { ao: 0.2 });
+  b.box(2.0, 0.1, 2.2, 0, 2.1, -1.2, DARK, flat);
+  b.sphere(0.95, 0, 2.15, -1.2, 0xe6ebf2, { sx: 1.0, sy: 0.4, sz: 1.1, seg: 7, ao: 0.1, noGround: true });
+  b.cyl(0.4, 0.4, 0.06, 0, 1.0, -3.55, 0x8a93a2, { seg: 10, ao: 0, noGround: true });
+  b.sphere(0.9, 0, 0.9, -3.9, SNOW, { sx: 1.3, sy: 0.35, sz: 1.0, seg: 6, ao: 0.1, noGround: true });
+  // tail lights, mudflaps, a plate with snow on the roof
+  for (const sx of [-1, 1]) {
+    g.sphere(0.11, sx * 0.95, 1.1, -3.3, 0xff3b30, { seg: 6, sz: 0.5 });
+    b.box(0.5, 0.6, 0.05, sx * 1.05, 0.4, -3.6, DARK, flat);
+  }
+  b.box(2.0, 0.1, 1.6, 0, 3.12, 2.2, SNOW, flat);
+  return { std: b.build(), glow: g.build() };
+}
+
 /** A kid on a wooden sled, facing -Z (the view turns it to face its direction of travel). */
 function sledGeo(variant: number): GeoPair {
   const b = new GeoBuilder();
@@ -602,5 +708,7 @@ export const obstacleGeo = {
   sled: (v: number) => memo(`sled${v % 4}`, () => sledGeo(v)),
   snowball: () => memo('snowball', snowballGeo),
   grandma: (v: number) => memo(`grandma${v % 2}`, () => grandmaGeo(v)),
+  dog: (v: number) => memo(`dog${v % 4}`, () => dogGeo(v)),
+  plow: () => memo('plow', plowGeo),
   crosswalk: () => memo('crosswalk', crosswalkGeo),
 };

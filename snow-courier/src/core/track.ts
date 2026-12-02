@@ -47,6 +47,9 @@ type PatternId =
   | 'trucks'
   | 'sleds'
   | 'snowballs'
+  | 'dogs'
+  | 'crossCar'
+  | 'plows'
   | 'mixed';
 
 const CAR_KINDS: ObstacleKind[] = ['sedan', 'sedan', 'suv'];
@@ -321,6 +324,48 @@ function sledsRow(c: Ctx): Row {
   return { obstacles, pickups: coinLine(exit, c.s, 5), len: 10, exitLane: exit };
 }
 
+/** Dogs dart across the road (low: jump them, or dodge). */
+function dogsRow(c: Ctx): Row {
+  const exit = pickExit(c);
+  const blocked = otherLanes(exit);
+  const lanes = c.rng.chance(0.5) ? blocked : [c.rng.pick(blocked)];
+  const dir = c.rng.chance(0.5) ? 1 : -1;
+  const obstacles = lanes.map((l, i) => ({
+    ...ob('dog', l, c.s + 5 + i * 1.0, variant(c.rng)),
+    dyn: { dx: -dir * 9, ds: 0, trig: 36 },
+  }));
+  return { obstacles, pickups: coinLine(exit, c.s, 5), len: 10, exitLane: exit };
+}
+
+/**
+ * A car pulls out of a side street and crosses in front of you: it is 4.4 m wide, so it fills its lane and spills
+ * into the next one, never into the free lane (that one is at least a lane away from the car's lane).
+ */
+function crossCarRow(c: Ctx): Row {
+  const exit = pickExit(c);
+  const blocked = otherLanes(exit);
+  // the lane farthest from the free one, so that the car's body stays clear of it
+  const lane = blocked.reduce((a, b) => (Math.abs(b - exit) > Math.abs(a - exit) ? b : a));
+  const from = lane === 0 ? -1 : lane === 2 ? 1 : c.rng.chance(0.5) ? -1 : 1;
+  const obstacles: NewObstacle[] = [{ ...ob('crosscar', lane, c.s + 6, variant(c.rng)), dyn: { dx: from * 15, ds: 0, trig: 34 } }];
+  return { obstacles, pickups: coinLine(exit, c.s, 5), len: 11, exitLane: exit };
+}
+
+/** A snowplough comes down the road with its blade out: it fills one lane (two later on), the rest stay free. */
+function plowsRow(c: Ctx): Row {
+  const exit = pickExit(c);
+  const blocked = otherLanes(exit);
+  const lanes = c.d > 0.45 && c.rng.chance(0.4) ? blocked : [c.rng.pick(blocked)];
+  const obstacles: NewObstacle[] = [];
+  let len = 10;
+  lanes.forEach((l, i) => {
+    const off = c.rng.range(-1.5, 1.5) + i * 1.5;
+    obstacles.push(ob('plow', l, c.s + 7 + off, variant(c.rng)));
+    len = Math.max(len, 7 + off + SPECS.plow.len / 2 + 2);
+  });
+  return { obstacles, pickups: coinLine(exit, c.s, Math.max(4, Math.floor(len / COIN_SPACING))), len: len + 4, exitLane: exit };
+}
+
 /** Big snowballs roll down at you in the lanes next to the free one. Dodge them. */
 function snowballsRow(c: Ctx): Row {
   const exit = pickExit(c);
@@ -367,6 +412,9 @@ const PATTERNS: Record<PatternId, (c: Ctx) => Row> = {
   trucks: trucksRow,
   sleds: sledsRow,
   snowballs: snowballsRow,
+  dogs: dogsRow,
+  crossCar: crossCarRow,
+  plows: plowsRow,
   mixed: mixedRow,
 };
 
@@ -385,6 +433,9 @@ const UNLOCK: Record<PatternId, { from: number; weight: number }> = {
   trucks: { from: 950, weight: 3 },
   sleds: { from: 700, weight: 2.4 },
   snowballs: { from: 1050, weight: 2.4 },
+  dogs: { from: 600, weight: 2.2 },
+  crossCar: { from: 880, weight: 2.2 },
+  plows: { from: 1150, weight: 2.4 },
 };
 
 /** When each order kind starts to appear along the road (m), and how often next to the plain ones. */

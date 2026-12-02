@@ -7,9 +7,18 @@ import { vehicleGeometry, type CarKind } from './models/vehicles';
 import { obstacleGeo } from './models/props';
 import { coinFaceTexture } from './textures';
 
-const CAR_KINDS = new Set(['sedan', 'suv', 'van', 'truck']);
+const CAR_KINDS = new Set(['sedan', 'suv', 'van', 'truck', 'crosscar', 'plow']);
 
 function geometryFor(o: Obstacle): THREE.BufferGeometry {
+  if (o.kind === 'crosscar') {
+    // the car pulling out: a sedan or an SUV, turned across the road by the view
+    const v = vehicleGeometry(o.variant % 2 ? 'suv' : 'sedan', o.variant);
+    return mergeOnce(v.std, v.glow);
+  }
+  if (o.kind === 'plow') {
+    const g = obstacleGeo.plow();
+    return mergeOnce(g.std, g.glow);
+  }
   if (CAR_KINDS.has(o.kind)) {
     const v = vehicleGeometry(o.kind as CarKind, o.variant);
     return mergeOnce(v.std, v.glow);
@@ -47,6 +56,10 @@ function geometryFor(o: Obstacle): THREE.BufferGeometry {
       const g = obstacleGeo.grandma(o.variant);
       return mergeOnce(g.std, g.glow);
     }
+    case 'dog': {
+      const g = obstacleGeo.dog(o.variant);
+      return mergeOnce(g.std, g.glow);
+    }
     default: {
       const g = obstacleGeo.crosswalk();
       return mergeOnce(g.std, g.glow);
@@ -73,7 +86,11 @@ export function prewarmTraffic(): void {
     for (const g of [obstacleGeo.barrier(v), obstacleGeo.snowman(v), obstacleGeo.grandma(v)]) mergeOnce(g.std, g.glow);
   }
   for (const g of [obstacleGeo.arch(), obstacleGeo.ramp(), obstacleGeo.megaramp(), obstacleGeo.crosswalk(), obstacleGeo.snowball()]) mergeOnce(g.std, g.glow);
-  for (let v = 0; v < 4; v++) mergeOnce(obstacleGeo.sled(v).std, obstacleGeo.sled(v).glow);
+  for (let v = 0; v < 4; v++) {
+    mergeOnce(obstacleGeo.sled(v).std, obstacleGeo.sled(v).glow);
+    mergeOnce(obstacleGeo.dog(v).std, obstacleGeo.dog(v).glow);
+  }
+  mergeOnce(obstacleGeo.plow().std, obstacleGeo.plow().glow);
 }
 
 /** Shows the game's obstacles: pooled meshes positioned relative to the rider. */
@@ -136,6 +153,14 @@ export class TrafficView {
         // Faces the way it is sliding.
         m.rotation.y = o.dyn.dx < 0 ? -Math.PI / 2 : Math.PI / 2;
         m.position.y = Math.abs(Math.sin(o.s * 0.9)) * 0.04;
+      } else if (o.kind === 'dog' && o.dyn) {
+        // Runs the way it is going, with a bounding gait.
+        m.rotation.y = o.dyn.dx < 0 ? -Math.PI / 2 : Math.PI / 2;
+        m.position.y = Math.abs(Math.sin(time * 14 + o.id)) * 0.12;
+        m.rotation.z = Math.sin(time * 14 + o.id) * 0.06;
+      } else if (o.kind === 'crosscar' && o.dyn) {
+        // Turned across the road, facing the way it is pulling out.
+        m.rotation.y = o.dyn.dx < 0 ? -Math.PI / 2 : Math.PI / 2;
       } else if (o.kind === 'snowball') {
         m.rotation.x = o.s / 1.05;
       }

@@ -662,7 +662,9 @@ export class Game {
         o.ns = o.s;
       }
       const q = Math.max(0, 1 - (o.ns - ps) / d.trig);
-      o.x = o.nx! + d.dx * (1 - q);
+      // a sideways mover comes to rest at its nominal place when the rider reaches it (it must not carry on across the
+      // lane the rider is in while the rider is still alongside it: a crossing car is 4.4 m wide)
+      o.x = o.nx! + d.dx * (1 - (d.ds === 0 ? Math.min(1, q) : q));
       o.s = o.ns + d.ds * (1 - q);
     }
   }

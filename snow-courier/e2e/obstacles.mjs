@@ -24,12 +24,15 @@ const SHOTS = [
   ['snowman', 'snowman', 1, [1.6, 1.5, 5], [0, 1.0, 0]],
   ['grandma', 'grandma', 1, [1.5, 1.5, 4.2], [0, 1.0, 0]],
   ['sled', 'sled', 1, [2.4, 1.4, 4.5], [0, 0.7, 0]],
+  ['dog', 'dog', 1, [1.5, 0.9, 2.6], [0, 0.4, 0]],
+  ['plow', 'plow', 1, [3.8, 2.8, 11], [0, 1.5, 0]],
+  ['crosscar', 'crosscar', 1, [2.5, 2.2, 9], [0, 0.8, 0]],
 ];
 for (const [name, kind, lane, eye, target] of SHOTS) {
   await page.evaluate(({ kind, lane }) => {
     const a = window.app; a.startRun(); a.ui.hideHint();
     const g = a.game; g.freezeTrack = true; g.obstacles = []; g.pickups = []; g.stops = []; g.droneDueS = 1e9; g.p.s = 60; g.speed = 20;
-    g.obstacles = [{ id: 9001, kind, lane, x: (lane - 1) * 3, s: 60 + 14, variant: 0 }];
+    g.obstacles = [{ id: 9001, kind, lane, x: (lane - 1) * 3, s: 60 + 14, variant: 0, ...(kind === 'dog' || kind === 'crosscar' ? { dyn: { dx: -10, ds: 0, trig: 36 } } : {}) }];
     g.p.lane = 0; g.p.x = -3;
     a.cam.reset(); a.cam.setMode('follow');
     a.advance(0.05);

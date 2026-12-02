@@ -68,8 +68,11 @@ part of the simulation (the hitbox moves with the picture), so changing it means
   that light up), dawn, with an **icy stretch** (steering is half as quick, the road turns glossy blue, rows are
   spaced wider) and a **blizzard** (heavy wind-blown snow, fog closes in). Both are announced on screen.
 * **Moving obstacles**: kids on sleds slide across the road (jump them) and big snowballs roll down at you
-  (dodge them). They always meet the rider at their nominal spot, so the "one reachable free lane" guarantee
-  of the track generator still holds.
+  (dodge them). Later come **dogs** that dart across (from 600 m; low, jump them), **cars pulling out** of a side
+  street (from 880 m; 4.4 m wide, they fill their lane and spill into the next, never into the free one) and
+  **snowploughs** with their blade out in front (from 1 150 m; one lane, two later on). They always meet the rider at
+  their nominal spot and a sideways mover comes to rest there, so the "one reachable free lane" guarantee of the
+  track generator still holds.
 * **Delivery tips**: beating the time budget of an order pays up to +50 % (bar under the order chip). Being late
   only loses the tip.
 * **Daily missions and achievements** (`missions.ts`): three missions per day (same for everyone, one of each

@@ -13,6 +13,9 @@ export type ObstacleKind =
   | 'sled'
   | 'snowball'
   | 'grandma'
+  | 'dog'
+  | 'crosscar'
+  | 'plow'
   | 'crosswalk';
 
 export interface ObstacleSpec {
@@ -58,6 +61,12 @@ export const SPECS: Record<ObstacleKind, ObstacleSpec> = {
   /** A big snowball rolling down at you: dodge it like a car. */
   snowball: spec({ w: 2.1, len: 2.1, h: 2.1 }),
   grandma: spec({ w: 0.95, len: 0.95, h: 1.75 }),
+  /** A dog darting across the road: low, so you can jump it. */
+  dog: spec({ w: 0.95, len: 0.8, h: 0.7, jumpable: true }),
+  /** A car pulling out of a side street and crossing the whole road (its long side is across the road). */
+  crosscar: spec({ w: 4.4, len: 2.0, h: 1.6 }),
+  /** A snowplough coming down the road with its blade out in front. */
+  plow: spec({ w: 2.7, len: 7.2, h: 3.2 }),
   crosswalk: spec({ w: FULL, len: 4.2, h: 0, solid: false }),
 };
 
@@ -82,7 +91,7 @@ export interface Dynamics {
 
 export interface Obstacle {
   id: number;
-  /** Set for sleds and snowballs. `nx` / `ns` are the nominal (meeting) position, filled in by the game. */
+  /** Set for sleds, dogs, crossing cars and snowballs. `nx` / `ns` are the nominal (meeting) position, filled in by the game. */
   dyn?: Dynamics;
   nx?: number;
   ns?: number;
