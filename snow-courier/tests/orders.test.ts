@@ -132,10 +132,9 @@ describe('shops in the generated track', () => {
       for (let i = 0; i < shops.length; i++) {
         const s = shops[i];
         if (i > 0) expect(s.s - shops[i - 1].s).toBeGreaterThan(CFG.orders.shopSpacingMin);
-        expect(s.lane).toBeGreaterThanOrEqual(0);
-        expect(s.lane).toBeLessThanOrEqual(2);
-        if (s.lane === 0) expect(s.side).toBe(-1);
-        if (s.lane === 2) expect(s.side).toBe(1);
+        // a shop stands at the kerb: its pad is in the left or the right lane, on the shop's own side
+        expect([0, 2], `seed ${seed} shop ${i}`).toContain(s.lane);
+        expect(s.side).toBe(s.lane === 0 ? -1 : 1);
         const near = rows.obstacles.filter((o) => Math.abs(o.s - s.s) < CFG.orders.shopRowLength / 2 + SPECS[o.kind].len / 2);
         expect(near, `seed ${seed} shop ${i}`).toHaveLength(0);
       }

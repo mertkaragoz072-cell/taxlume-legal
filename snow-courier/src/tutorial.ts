@@ -62,8 +62,9 @@ export class Tutorial {
         break;
       }
       case 'shop': {
-        const lane = g.p.lane;
-        g.stops = [{ id: nextId++, kind: 'shop', s: s + 80, lane, side: lane === 2 ? 1 : lane === 0 ? -1 : 1, item: 0, done: false }];
+        // The shop stands at the kerb, so its pad is in an edge lane: the one the rider is in, or the right one.
+        const lane = g.p.lane === 0 ? 0 : 2;
+        g.stops = [{ id: nextId++, kind: 'shop', s: s + 80, lane, side: lane === 0 ? -1 : 1, item: 0, done: false }];
         this.marker = s + 80;
         break;
       }

@@ -32,6 +32,9 @@ export class PlayerView {
   private flameInner: THREE.Mesh;
   private arc: THREE.Mesh;
   private roll = 0;
+  /** A reach to the side to hand something over or take it: seconds left and the side. */
+  private reachT = 0;
+  private reachSide = 1;
   private yaw = 0;
   private pitch = 0;
   private duck = 0;
@@ -139,6 +142,12 @@ export class PlayerView {
     this.bikeVy = game.p.vy;
   }
 
+  /** Reach out to the side (-1 left, +1 right): hand an order over or take it. */
+  reach(side: -1 | 1): void {
+    this.reachT = 0.34;
+    this.reachSide = side;
+  }
+
   update(game: Game, dt: number, time: number, fx: Particles): void {
     const r = this.rider;
     const p = game.p;
@@ -169,6 +178,15 @@ export class PlayerView {
     const targetPitch = p.grounded ? (p.onRamp ? 0.25 : 0) : clamp(p.vy * 0.017, -0.45, 0.4);
     this.pitch = damp(this.pitch, targetPitch, 10, dt);
     r.lean.rotation.x = this.pitch;
+
+    // Reaching out: the rider leans and turns towards the shop or the customer for a moment.
+    let reachK = 0;
+    if (this.reachT > 0) {
+      this.reachT = Math.max(0, this.reachT - dt);
+      reachK = Math.sin(Math.PI * (1 - this.reachT / 0.34));
+    }
+    r.body.rotation.z = -this.reachSide * 0.4 * reachK;
+    r.body.rotation.y = -this.reachSide * 0.55 * reachK;
 
     // Duck: rider folds forward and low
     const duckTarget = p.duckT > 0 ? 1 : 0;

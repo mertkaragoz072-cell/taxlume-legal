@@ -143,6 +143,48 @@ export function customerGeometry(variant: number): { body: THREE.BufferGeometry;
   return { body: b.build(), arm: a.build() };
 }
 
+/** The shopkeeper behind the counter: a chef's hat, a white coat and a red apron. The arm (pivot: the shoulder) is raised to hand the order over. */
+export function vendorGeometry(variant: number): { body: THREE.BufferGeometry; arm: THREE.BufferGeometry } {
+  const b = new GeoBuilder();
+  b.groundAO = 0.1;
+  const coat = 0xfdf3df;
+  const apron = [0xd9433a, 0x2f8fd0, 0x2faa6a, 0xf0a030][variant % 4];
+  b.cone(0.5, 1.0, 0, 0.72, 0, coat, { seg: 12, ao: 0.15 });
+  b.sphere(0.36, 0, 1.12, 0, coat, { sy: 0.85, seg: 12, ao: 0.1 });
+  b.rbox(0.36, 0.62, 0.05, 0.02, 0, 0.82, 0.3, apron, { ao: 0, noGround: true });
+  b.rbox(0.2, 0.2, 0.04, 0.02, 0, 0.62, 0.34, apron, { ao: 0, noGround: true });
+  b.torus(0.2, 0.07, 0, 1.38, 0.02, 0xd9433a, { rx: Math.PI / 2, ao: 0 }); // neckerchief
+  b.sphere(0.3, 0, 1.66, 0.02, 0xffcba0, { seg: 14 });
+  for (const sx of [-1, 1]) {
+    b.sphere(0.05, sx * 0.11, 1.7, 0.27, 0x2a2230, { sy: 1.3, seg: 6, ao: 0 });
+    b.sphere(0.06, sx * 0.2, 1.58, 0.22, 0xff9a8a, { sz: 0.5, seg: 6, ao: 0 });
+    b.sphere(0.055, sx * 0.07, 1.54, 0.3, 0x5a3b2c, { sx: 1.5, sy: 0.7, seg: 6, ao: 0 }); // moustache
+  }
+  b.torus(0.07, 0.02, 0, 1.58, 0.29, 0xd9433a, { ao: 0, noGround: true });
+  // chef's hat: a band, a tall puffed top
+  b.cyl(0.3, 0.3, 0.2, 0, 1.9, 0, 0xffffff, { seg: 12, ao: 0 });
+  b.sphere(0.4, 0, 2.18, 0, 0xffffff, { sy: 0.8, seg: 12, ao: 0.05 });
+  b.limb(0.08, { x: -0.36, y: 1.05, z: 0.02 }, { x: -0.45, y: 0.62, z: 0.12 }, coat, { ao: 0 });
+  b.sphere(0.09, -0.45, 0.58, 0.13, 0xffcba0, { seg: 6, ao: 0 });
+
+  const a = new GeoBuilder();
+  a.groundAO = 0;
+  a.limb(0.08, { x: 0, y: 0, z: 0 }, { x: 0.22, y: 0.5, z: 0.06 }, coat, { ao: 0 });
+  a.sphere(0.1, 0.23, 0.55, 0.06, 0xffcba0, { seg: 6, ao: 0 });
+  return { body: b.build(), arm: a.build() };
+}
+
+/** A takeaway parcel: a cream carton with a red band and a bow. About 0.4 across, built around its centre. */
+export function parcelGeometry(): THREE.BufferGeometry {
+  const b = new GeoBuilder();
+  b.groundAO = 0;
+  b.rbox(0.44, 0.34, 0.34, 0.06, 0, 0, 0, 0xfdf3df, { ao: 0.08, noGround: true });
+  b.box(0.46, 0.07, 0.36, 0, 0, 0, 0xd9433a, { ao: 0, noGround: true });
+  b.box(0.07, 0.36, 0.36, 0, 0, 0, 0xd9433a, { ao: 0, noGround: true });
+  for (const sx of [-1, 1]) b.sphere(0.06, sx * 0.07, 0.2, 0, 0xd9433a, { sx: 1.3, sy: 0.8, seg: 6, ao: 0, noGround: true });
+  return b.build();
+}
+
 /** Flat glowing ring + forward chevrons, lying on the road. Origin at the pad centre. */
 export function padGeometry(color: number): THREE.BufferGeometry {
   const b = new GeoBuilder();

@@ -491,6 +491,7 @@ export class App {
     await this.env.prepare((p) => this.ui.setLoading(p * 0.92));
     prewarmTraffic();
     this.stops.prewarm();
+    this.stops.onReach = (side) => this.player.reach(side);
     this.powerups.prewarm();
     this.ui.setLoading(1);
     this.resize();
@@ -1236,6 +1237,7 @@ export class App {
           this.ui.toast('orderTaken', e.order.kind === 'normal' ? t(this.ui.lang, `item${e.order.item}` as StrKey) : t(this.ui.lang, e.order.kind === 'fragile' ? 'hintFragile' : e.order.kind === 'hot' ? 'hintHot' : 'hintBundle'));
           haptic('medium');
           this.cam.addShake(0.15);
+          this.stops.pickupFlight(e.stop, g, this.time);
           this.burst(laneX(e.stop.lane), 0.9, -(e.stop.s - g.p.s), 0xffd54d, 20, 5);
           break;
         case 'deliver':

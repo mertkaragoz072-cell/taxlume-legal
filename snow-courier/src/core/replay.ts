@@ -21,7 +21,7 @@ export interface ReplayLog {
 }
 
 /** Bump whenever a change to the simulation would make an old replay play out differently. */
-export const SIM_VERSION = 2;
+export const SIM_VERSION = 3;
 /** The longest replay accepted (10 minutes of riding): keeps a hostile log from eating the server's CPU. */
 export const MAX_STEPS = 120 * 60 * 10;
 export const MAX_CMDS = 20_000;

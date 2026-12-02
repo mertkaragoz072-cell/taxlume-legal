@@ -335,12 +335,14 @@ function snowballsRow(c: Ctx): Row {
 
 /**
  * A calm stretch with a roadside shop: no obstacles at all, coins lead to the pick-up pad.
- * The pad lane is a neighbour of the lane the player is known to be in, so it is always reachable.
+ * The shop stands at the kerb, so its pad is in the lane next to it: the left or the right edge lane, never the
+ * middle one. A rider already on an edge lane finds the shop on their own side; one in the middle chooses a side.
+ * Either way it is at most one lane change away, so it is always reachable.
  */
 function shopRow(c: Ctx): Row {
-  const lane = pickExit(c);
+  const lane = c.lane === 0 || c.lane === 2 ? c.lane : c.rng.chance(0.5) ? 0 : 2;
   const len = CFG.orders.shopRowLength;
-  const side: -1 | 1 = lane === 0 ? -1 : lane === 2 ? 1 : c.rng.chance(0.5) ? -1 : 1;
+  const side: -1 | 1 = lane === 0 ? -1 : 1;
   const stop: NewStop = { kind: 'shop', s: c.s + len / 2, lane, side, item: c.rng.int(0, CFG.orders.items - 1), done: false };
   if (c.orderKind && c.orderKind !== 'normal') stop.order = c.orderKind;
   return {
