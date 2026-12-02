@@ -137,7 +137,16 @@ part of the simulation (the hitbox moves with the picture), so changing it means
   missed lessons are offered again and it can be skipped.
 * **Music** (`audio/audio.ts`): three public-domain carols by place — Jingle Bells in the village, We Wish You a
   Merry Christmas downtown, Silent Night at night — with tempo following the speed, a busier arrangement on
-  combos, a wind bed that swells in a blizzard, and ducking on a crash.
+  combos, and ducking on a crash.
+* **Soundscape** (all synthesised, no audio files): the engine has three partials and revs up and thins out when
+  the wheel is in the air; **snow crunches under the tyres** (a looped bed of tiny grains whose rate follows the
+  speed; thin and hissing on ice); the wind swells with speed and **gusts in a blizzard** (two slow oscillators
+  push its loudness and pitch about); downtown hums (traffic, a transformer); the harbour has water against the
+  quay and, now and then, a **fog horn**; the frozen lake **sings** now and then; **tunnels echo** (a convolver
+  with a generated impulse response, mixed in with the tunnel). Roadside voices come from their side as you
+  approach: a dog's barks, the horn of the car pulling out, the snowplough's air horn and diesel rumble. The shop
+  door has a latch and a two-strike bell, a thrown parcel has a whoosh and a soft thud in the snow. `AudioFx.level()`
+  exposes the output level for tests.
 * **Obstacles**: sedans, SUVs, vans, trucks (solid, dodge them) · road barriers and snowmen (jump) ·
   Christmas arches (duck) · pedestrians on crosswalks · **ramps** that launch you over the cars behind them.
 * **Gold coins** trace jump arcs, ramp flights and lane changes, so following the coins is usually the safe line.
@@ -277,6 +286,7 @@ node e2e/riders.mjs   # close-ups of the three machines and their riders from th
 node e2e/fx.mjs       # the post-processing camera on every rung of the ladder: WebGL errors, budgets, side-by-side PNGs
 node e2e/scenes.mjs   # hand-built situations → PNGs in e2e/out/scenes for visual review
 node e2e/audio.mjs    # runs every sound effect and all three carols in a real audio context
+node e2e/soundscape.mjs # measures the output level of the snow, town, harbour, tunnel echo and roadside voices
 node e2e/offline.mjs  # loads dist/index.html from file:// and proves it makes no network requests
 ```
 
@@ -328,7 +338,8 @@ and a privacy policy must mention the player name and the replay that are sent.
 * The native shell has been type-checked and bundled for iOS and Android with Hermes, but **has not been run
   on a physical device or simulator** in this environment. Frame rate on real hardware is untested: the
   budgets and the adaptive ladder are there to protect it, not proof of it.
-* Sound is synthesised and verified to run without errors, but nobody has listened to the mix yet.
+* Sound is synthesised and its layers are measured in a real audio context (level meter), but nobody has listened
+  to the mix yet: the balance between engine, snow, wind and music is a first guess.
 * Bundle id, icon and store texts are placeholders. The icon is a render of the game itself.
 * The online boards, the clip recording and the share sheet have been **exercised in a desktop browser only**
   (the edge function is plain Deno/Supabase code that has not been deployed); MediaRecorder / `canvas.captureStream`

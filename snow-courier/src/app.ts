@@ -597,6 +597,7 @@ export class App {
     this.revived = false;
     this.doubled = false;
     this.popped.clear();
+    this.heard.clear();
     this.samples = [];
     this.lastTheme = '';
     this.wasTunnel = false;
@@ -1148,18 +1149,22 @@ export class App {
     if (this.sceneTimer <= 0) {
       this.sceneTimer = 0.25;
       this.announceZone(g.p.s);
+      const place = this.env.themeAt(Math.floor(g.p.s / CFG.track.chunkLength));
       this.audio.setScene({
         night: this.atmosphere.night,
-        downtown: this.env.themeAt(Math.floor(g.p.s / CFG.track.chunkLength)) === 'downtown',
+        downtown: place === 'downtown',
+        place,
+        tunnel: this.atmosphere.tunnel,
         storm: this.atmosphere.storm,
         speed: g.speed,
         intensity: Math.min(1, Math.max(0, (g.mult - 1) / 3) + (g.power.turbo > 0 ? 0.6 : 0)),
         playing: this.phase === 'playing',
       });
+      if (this.phase === 'playing') this.announceObstacles(g);
     }
 
     if (this.phase === 'playing') {
-      this.audio.setEngine(g.speed, true);
+      this.audio.setEngine(g.speed, true, g.p.grounded, g.onIce);
       this.uiTimer -= dt;
       if (this.uiTimer <= 0) {
         this.uiTimer = 0.06;
@@ -1213,6 +1218,24 @@ export class App {
     const inTunnel = this.atmosphere.tunnel > 0.5;
     if (inTunnel && !this.wasTunnel) this.ui.pop('zoneTunnel', '', 'orange');
     this.wasTunnel = inTunnel;
+  }
+
+  /** Obstacles that make a noise as you come up to them (a dog barks, a car honks, the plough rumbles): once each, panned to their side. */
+  private heard = new Set<number>();
+  private announceObstacles(g: Game): void {
+    for (const o of g.obstacles) {
+      if (o.smashed !== undefined) continue;
+      const ahead = o.s - g.p.s;
+      if (ahead < 14 || this.heard.has(o.id)) continue;
+      const range = o.kind === 'plow' ? 80 : o.kind === 'crosscar' ? 58 : o.kind === 'dog' ? 52 : 0;
+      if (!range || ahead > range) continue;
+      this.heard.add(o.id);
+      const pan = (o.nx ?? o.x) / 6;
+      if (o.kind === 'dog') this.audio.dogBark(pan);
+      else if (o.kind === 'crosscar') this.audio.carHorn(pan);
+      else this.audio.plowHorn(pan);
+    }
+    if (this.heard.size > 60) for (const id of this.heard) if (!g.obstacles.some((o) => o.id === id)) this.heard.delete(id);
   }
 
   private handleEvents(): void {
