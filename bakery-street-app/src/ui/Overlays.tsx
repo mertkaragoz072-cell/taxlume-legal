@@ -2,7 +2,7 @@
 import { weeklyProduct } from "../game/events.js";
 import { GAME_NAME } from "../config.js";
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Linking, Pressable, Text, TextInput, View } from "react-native";
 import { NAME_MAX } from "../game/profile.js";
 import { timings } from "../runtime/startup";
 import { failedKeys } from "../assets.js";
@@ -97,15 +97,15 @@ export function QuestPanel() {
           <InfoPill text={`★ ${rating.stars.toFixed(1).replace(".", ",")}`} />
           {star ? <InfoPill text={`⭐ ${game.productsDef[star].name} haftası +%${Math.round(world.cafe.cfg.bonuses.event.share * 100)}`} /> : null}
         </View>
-        <View style={{ flexDirection: "row", padding: u * 0.5, gap: u * 0.4, borderRadius: 99, backgroundColor: "#8A5A36", borderWidth: u * 0.35, borderColor: "#5E3A20" }}>
+        <View style={{ flexDirection: "row", padding: u * 0.6, gap: u * 0.4, borderRadius: 99, backgroundColor: "#F6EADA" }}>
           {([["today", "☀", "Bugün", badgeToday], ["goals", "🎯", "Hedefler", badgeGoals], ["quests", "📜", "Görevler", badgeQuests]] as [typeof tab, string, string, number][]).map(([id, icon, label, count]) => {
             const on = tab === id;
             return (
               <Pressable key={id} onPress={() => { act.sfx("tap"); setTab(id); }} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }}
-                style={({ pressed }) => ({ flex: 1, minHeight: Math.max(44, u * 7), borderRadius: 99, backgroundColor: on ? C.cream : "transparent", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: u * 0.5, transform: [{ scale: pressed ? 0.96 : 1 }],
+                style={({ pressed }) => ({ flex: 1, minHeight: Math.max(44, u * 7), borderRadius: 99, backgroundColor: on ? "#FFFFFF" : "transparent", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: u * 0.5, transform: [{ scale: pressed ? 0.96 : 1 }],
                   shadowColor: "#3B2412", shadowOpacity: on ? 0.3 : 0, shadowRadius: u * 0.5, shadowOffset: { width: 0, height: u * 0.3 } })}>
                 <Text allowFontScaling={false} style={{ fontSize: fs(u, TYPE.body) }}>{icon}</Text>
-                <Text allowFontScaling={false} numberOfLines={1} style={{ color: on ? C.brownDark : "#FFF1D8", fontFamily: FONT.bold, fontSize: fs(u, TYPE.body) }}>{label}</Text>
+                <Text allowFontScaling={false} numberOfLines={1} style={{ color: on ? "#4B3020" : "#A07E60", fontFamily: FONT.bold, fontSize: fs(u, TYPE.body) }}>{label}</Text>
                 {count ? <View style={{ minWidth: u * 3.2, height: u * 3.2, paddingHorizontal: u * 0.6, borderRadius: 99, backgroundColor: C.terracotta, alignItems: "center", justifyContent: "center" }}><Text allowFontScaling={false} style={{ color: "#FFF", fontFamily: FONT.bold, fontSize: fs(u, TYPE.tiny) }}>{count}</Text></View> : null}
               </Pressable>
             );
@@ -210,11 +210,24 @@ export function SettingsPanel({ onReset }: { onReset: () => void }) {
       {row("bigText", "🔠", "Büyük yazı (menüler ve paneller)")}
       {row("notify", "🔔", "Hatırlatmalar (fırın hazır, keşif döndü, kasa doldu; gece 22:00–09:00 sessiz)")}
       {row("lowfx", "🐢", "Düşük grafik (eski telefonlar: parıltı, ışık, yağmur ve gün ışığı kapanır)")}
+      <Text allowFontScaling={false} style={{ textAlign: "center", color: "#B08A66", fontFamily: FONT.regular, fontSize: fs(u, TYPE.tiny), marginTop: u }}>{`${GAME_NAME} 1.0 · Karagöz Studios`}</Text>
       {__DEV__ ? <Card left={<Text allowFontScaling={false} style={{ fontSize: u * 5 }}>⏱</Text>}>
         <Title name="Açılış süresi" />
         <Meta tone={failedKeys.length ? "bad" : "muted"} text={failedKeys.length ? `Yüklenemeyen resimler (${failedKeys.length}): ${failedKeys.slice(0, 30).join(", ")}${failedKeys.length > 30 ? "…" : ""}` : "Bütün resimler yüklendi."} />
         <Meta tone="muted" text={Object.keys(timings).length ? `Toplam ${(timings.toplam / 1000).toFixed(1).replace(".", ",")} sn · ${Object.entries(timings).filter(([k]) => k !== "toplam").map(([k, v]) => `${k} ${(v / 1000).toFixed(1).replace(".", ",")} sn`).join(" · ")}` : "Ölçüm yok"} />
       </Card> : null}
+      <Card left={<Text allowFontScaling={false} style={{ fontSize: u * 5 }}>🐈</Text>} right={<Btn variant="alt" label="Rehberi baştan izle" onPress={() => { world.rescue?.replayTour?.(); act.openOverlay(null); act.go("interior"); }} />}>
+        <Title name="Fındık Nine'nin rehberi" />
+        <Meta tone="muted" text="Oyunun ilk adımlarını Nine ile yeniden gör. İlerlemen değişmez." />
+      </Card>
+      <Card left={<Text allowFontScaling={false} style={{ fontSize: u * 5 }}>💌</Text>}>
+        <Title name="Destek ve gizlilik" />
+        <Meta tone="muted" text="Bir sorun mu var, bir önerin mi? Bize yaz, seve seve okuruz." />
+        <View style={{ flexDirection: "row", gap: u }}>
+          <Btn small variant="plain" label="E-posta" style={{ flex: 1 }} onPress={() => { Linking.openURL(`mailto:support@karagozstudios.com?subject=${encodeURIComponent(GAME_NAME)}`).catch(() => act.toast("support@karagozstudios.com", 3000)); }} />
+          <Btn small variant="plain" label="Gizlilik" style={{ flex: 1 }} onPress={() => { Linking.openURL("https://karagozstudios.com/").catch(() => {}); }} />
+        </View>
+      </Card>
       <Card tone="danger" right={confirming
         ? <View style={{ gap: u * 0.6 }}><Btn small variant="lack" label="Evet, sıfırla" onPress={() => { dirty.current = false; setConfirming(false); onReset(); }} /><Btn small variant="alt" label="Vazgeç" onPress={() => setConfirming(false)} /></View>
         : <Btn variant="lack" label="Sıfırla…" onPress={() => setConfirming(true)} />}>

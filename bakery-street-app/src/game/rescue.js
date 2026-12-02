@@ -122,6 +122,8 @@ export class Rescue {
     this.game.emit('tour', { beat: this.beat() }); this.game.emit('change', { type: 'tour' });
     return true;
   }
+  /** Ayarlar › Rehberi baştan izle: the reading beats again (the doing beats the player is past walk straight through). */
+  replayTour() { this.tour = 0; this.onBeat(); this.advance(); this.game.emit('tour', { beat: this.beat() }); this.game.emit('change', { type: 'tour' }); }
   skipTour() { this.tour = TOUR_DONE; this.game.emit('tour', { beat: null }); this.game.emit('change', { type: 'tour' }); }
 
   get done() { return !!this.game.town?.isOpen('market'); }

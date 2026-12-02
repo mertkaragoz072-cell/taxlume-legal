@@ -125,3 +125,15 @@ test("Nine's walk-through: the café waits, the first guest orders a coffee and 
   const b = make(); b.rescue.skipTour(); assert.equal(b.rescue.touring, false); assert.equal(b.rescue.guestGate(), null);
   const c = make(); c.town.opened.add('market'); c.rescue.importState({ read: true, gave: true, shown: true }); assert.equal(c.rescue.touring, false);
 });
+
+test('replaying the walk-through: the reading beats come again, the café is not held back, a player who already did everything walks through the doing beats', () => {
+  const { game, town, rescue } = make();
+  town.opened.add('market'); game.stats.soldTotal = 50; game.stats.served = 50; rescue.read = true; rescue.gave = true; rescue.skipTour();
+  rescue.replayTour();
+  assert.equal(rescue.beat().id, 'welcome');
+  rescue.next();
+  assert.equal(rescue.guestGate(), null, 'guests keep coming in a replay');
+  let guard = 0; while (rescue.touring && guard++ < 40) rescue.next(true);
+  assert.equal(rescue.touring, false);
+  assert.equal(town.isOpen('market'), true);
+});

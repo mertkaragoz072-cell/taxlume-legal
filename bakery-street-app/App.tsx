@@ -135,10 +135,10 @@ function App() {
   if (recovery) return (
     <View style={styles.center}>
       <Image source={LOGO} style={{ width: 120, height: 120, resizeMode: "contain" }} />
-      <Text allowFontScaling={false} style={[styles.msg, { marginTop: 16, paddingHorizontal: 24 }]}>{"Oyun geçen açılışta kapandı."}</Text>
-      <Text allowFontScaling={false} selectable style={[styles.msg, { fontSize: 15, marginTop: 10, paddingHorizontal: 24, opacity: 0.85 }]}>{`Kaldığı adım:\n${recovery}`}</Text>
-      <Text allowFontScaling={false} style={[styles.msg, { fontSize: 13, marginTop: 10, paddingHorizontal: 28, opacity: 0.7 }]}>{"Bu ekranın görüntüsünü geliştiriciye gönder. Sonra aşağıdan birini seç."}</Text>
-      {([["careful", "Tekrar dene (ayrıntılı)"], ["noart", "Resimsiz aç (deneme)"]] as const).map(([m, label]) => (
+      <Text allowFontScaling={false} style={[styles.msg, { marginTop: 16, paddingHorizontal: 24 }]}>{"Oyun geçen sefer beklenmedik şekilde kapandı."}</Text>
+      <Text allowFontScaling={false} selectable style={[styles.msg, { fontSize: 15, marginTop: 10, paddingHorizontal: 24, opacity: 0.85 }]}>{`(${recovery})`}</Text>
+      <Text allowFontScaling={false} style={[styles.msg, { fontSize: 13, marginTop: 10, paddingHorizontal: 28, opacity: 0.7 }]}>{"Kaydın güvende. Aşağıdan tekrar başlatabilirsin. Sorun sürerse bu ekranın görüntüsünü support@karagozstudios.com adresine gönder."}</Text>
+      {([["careful", "Tekrar dene"], ["noart", "Basit görünümle aç"]] as const).map(([m, label]) => (
         <Pressable key={m} onPress={() => start(m)} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ marginTop: 14, minWidth: 240, paddingVertical: 14, paddingHorizontal: 20, borderRadius: 14, backgroundColor: pressed ? "#B4874F" : "#C99A61", alignItems: "center" })}>
           <Text allowFontScaling={false} style={{ color: "#2E1D10", fontSize: 16, fontWeight: "700" }}>{label}</Text>
         </Pressable>

@@ -48,15 +48,15 @@ export function Btn({ label, sub, variant = "go", onPress, disabled, small, styl
 }) {
   const u = useU();
   const off = disabled || variant === "busy";
-  const pal = off ? { top: C.vanilla, bot: C.vanillaDark, edge: C.brownSoft, shadow: C.brownSoft, text: C.brownSoft }
-    : variant === "alt" ? { top: C.honeyLight, bot: C.honey, edge: C.honeyDark, shadow: C.brown, text: C.brownDark }
-    : variant === "lack" ? { top: C.terracottaLight, bot: C.terracotta, edge: C.terracottaDark, shadow: C.terracottaDark, text: C.paper }
-    : variant === "plain" ? { top: C.creamLight, bot: C.cream, edge: C.brown, shadow: C.brownDark, text: C.brownDark }
-    : { top: C.greenLight, bot: C.green, edge: C.greenDeep, shadow: C.greenDeep, text: C.paper };
+  const pal = off ? { top: "#F1E8DC", bot: "#EADFD0", edge: "#D9C9B4", shadow: "#D9C9B4", text: "#B29A80" }
+    : variant === "alt" ? { top: "#FFE59A", bot: "#FFD066", edge: "#E0A93A", shadow: "#E0A93A", text: "#5B3A1A" }
+    : variant === "lack" ? { top: "#FFB59E", bot: "#F28A6C", edge: "#D0664A", shadow: "#D0664A", text: "#FFFFFF" }
+    : variant === "plain" ? { top: "#FFFFFF", bot: "#FBF3E6", edge: "#E2D2BC", shadow: "#E2D2BC", text: "#5B3A1A" }
+    : { top: "#7DD596", bot: "#55BD74", edge: "#3E9A5A", shadow: "#3E9A5A", text: "#FFFFFF" };
   const h = Math.max(44, u * (small ? 6.2 : 7));
   return (
     <Pressable onPress={off ? undefined : onPress} disabled={off && variant !== "lack"} accessibilityRole="button" accessibilityLabel={sub ? `${label}, ${sub.replace(/💰\s*/g, "")} altın` : label} accessibilityState={{ disabled: !!off }}
-      style={({ pressed }) => [{ minWidth: Math.max(44, u * (small ? 7.5 : 14)), height: h, borderRadius: u * 2, borderWidth: u * 0.4, borderColor: pal.edge, overflow: "hidden", opacity: pressed && !off ? 0.92 : 1, transform: [{ translateY: pressed ? u * 0.3 : 0 }, { scale: pressed && !off ? 0.96 : 1 }] }, style]}>
+      style={({ pressed }) => [{ minWidth: Math.max(44, u * (small ? 7.5 : 14)), height: h, borderRadius: 99, overflow: "hidden", opacity: pressed && !off ? 0.92 : 1, borderBottomWidth: off ? 0 : u * 0.6, borderBottomColor: pal.edge, transform: [{ translateY: pressed ? u * 0.3 : 0 }, { scale: pressed && !off ? 0.97 : 1 }] }, style]}>
       <LinearGradient colors={[pal.top, pal.bot]} style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: u * 1.6 }}>
         <Text allowFontScaling={false} style={{ color: pal.text, fontFamily: FONT.bold, fontSize: fs(u, small ? 2.9 : 3.2) }} numberOfLines={1}>{label}</Text>
         {sub ? <Rich text={sub} size={fs(u, TYPE.small)} style={{ color: pal.text, marginTop: -u * 0.2 }} /> : null}
@@ -69,9 +69,9 @@ export function Card({ left, children, right, tone, style }: { left?: React.Reac
   const u = useU();
   const { width, height } = useWindowDimensions();
   const portrait = height >= width;
-  const bg = tone === "open" ? C.greenPale : tone === "ready" ? C.creamLight : tone === "locked" ? C.cream : tone === "danger" ? C.terracottaPale : C.paper;
-  const edge = tone === "open" ? C.green : tone === "ready" ? C.green : tone === "danger" ? C.terracottaLight : C.honeyLight;
-  const frame = { padding: u * 1.3, borderRadius: u * 2, backgroundColor: bg, borderWidth: u * 0.3, borderColor: edge, opacity: tone === "locked" ? 0.8 : 1 };
+  const bg = tone === "open" ? "#ECF8EF" : tone === "ready" ? "#FFF6DC" : tone === "locked" ? "#F7F1EA" : tone === "danger" ? "#FFECE6" : "#FFFFFF";
+  const edge = tone === "ready" ? "#FFD066" : tone === "open" ? "#BFE6CA" : tone === "danger" ? "#FFC4B2" : "rgba(170,130,90,0.14)";
+  const frame = { padding: u * 1.8, borderRadius: u * 3.2, backgroundColor: bg, borderWidth: tone === "ready" ? u * 0.4 : 1, borderColor: edge, opacity: tone === "locked" ? 0.75 : 1, shadowColor: "#C08850", shadowOpacity: tone === "locked" ? 0 : 0.1, shadowRadius: u * 1.6, shadowOffset: { width: 0, height: u * 0.5 }, elevation: tone === "locked" ? 0 : 2 };
   const main = (
     <>
       {left ? <View style={{ width: u * 10, alignItems: "center" }}>{left}</View> : null}
@@ -95,23 +95,23 @@ export function Title({ name, note }: { name: string; note?: string }) {
   const u = useU();
   return (
     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: u }}>
-      <Text allowFontScaling={false} style={{ color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.heading), flexShrink: 1 }}>{name}</Text>
-      {note ? <Text allowFontScaling={false} style={{ color: C.honeyDark, fontFamily: FONT.regular, fontSize: fs(u, TYPE.body) }}>{note}</Text> : null}
+      <Text allowFontScaling={false} style={{ color: "#4B3020", fontFamily: FONT.bold, fontSize: fs(u, TYPE.heading), flexShrink: 1 }}>{name}</Text>
+      {note ? <Text allowFontScaling={false} style={{ color: "#B08A66", fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{note}</Text> : null}
     </View>
   );
 }
 
 export function Meta({ text, tone }: { text: string; tone?: "muted" | "reward" | "bad" | "ok" | "next" }) {
   const u = useU();
-  const color = tone === "muted" ? C.honeyDark : tone === "bad" ? C.terracottaDark : tone === "ok" ? C.greenDark : tone === "next" ? C.honeyDark : C.brownDark;
+  const color = tone === "muted" ? "#B08A66" : tone === "bad" ? "#D0664A" : tone === "ok" ? "#2E8A4A" : tone === "next" ? "#C08A2E" : tone === "reward" ? "#B9772A" : "#6A4A32";
   return <Rich text={text} size={fs(u, TYPE.small)} style={{ color }} />;
 }
 
 export function Chip({ text, ok }: { text: string; ok: boolean }) {
   const u = useU();
   return (
-    <View style={{ paddingHorizontal: u, paddingVertical: u * 0.3, borderRadius: 99, borderWidth: u * 0.25, backgroundColor: ok ? C.greenPale : C.terracottaPale, borderColor: ok ? C.greenLight : C.terracottaLight }}>
-      <Rich text={text} size={fs(u, TYPE.small)} style={{ color: ok ? C.brownDark : C.terracottaDark }} />
+    <View style={{ paddingHorizontal: u * 1.3, paddingVertical: u * 0.4, borderRadius: 99, backgroundColor: ok ? "#E2F6E7" : "#FFE6DE" }}>
+      <Rich text={text} size={fs(u, TYPE.small)} style={{ color: ok ? "#2E6A40" : "#C0553A" }} />
     </View>
   );
 }
@@ -119,18 +119,23 @@ export function Chip({ text, ok }: { text: string; ok: boolean }) {
 export function Bar({ value, text, color }: { value: number; text?: string; color?: string }) {
   const u = useU();
   return (
-    <View style={{ height: Math.max(u * 3.8, fs(u, TYPE.small) * 1.55), flexShrink: 0, borderRadius: 99, backgroundColor: C.brown, borderWidth: u * 0.25, borderColor: C.brownDark, overflow: "hidden", justifyContent: "center" }}>
-      <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.max(0, Math.min(1, value)) * 100}%`, backgroundColor: color ?? C.green }} />
-      {text ? <Text allowFontScaling={false} numberOfLines={1} style={{ textAlign: "center", color: C.paper, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small), lineHeight: fs(u, TYPE.small) * 1.25, textShadowColor: C.brownDark, textShadowRadius: u * 0.6, textShadowOffset: { width: 0, height: u * 0.15 } }}>{text}</Text> : null}
+    <View style={{ height: Math.max(u * 3.8, fs(u, TYPE.small) * 1.55), flexShrink: 0, borderRadius: 99, backgroundColor: "#F3E9DC", overflow: "hidden", justifyContent: "center" }}>
+      <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 99, width: `${Math.max(0, Math.min(1, value)) * 100}%`, backgroundColor: soften(color ?? C.green) }} />
+      {text ? <Text allowFontScaling={false} numberOfLines={1} style={{ textAlign: "center", color: "#4B3020", fontFamily: FONT.bold, fontSize: fs(u, TYPE.small), lineHeight: fs(u, TYPE.small) * 1.25 }}>{text}</Text> : null}
     </View>
   );
+}
+
+/** The old saturated bar colours, mapped to the light palette (text stays dark and readable on them). */
+function soften(c: string): string {
+  return c === C.green ? "#9EDDB0" : c === C.honey ? "#FFD98A" : c === C.terracotta ? "#FFB59E" : c === C.honeyDark ? "#F5C46A" : c;
 }
 
 export function Pips({ level, max }: { level: number; max: number }) {
   const u = useU();
   return (
     <View style={{ flexDirection: "row", gap: u * 0.5 }}>
-      {Array.from({ length: max }, (_, i) => <View key={i} style={{ flex: 1, height: u * 1.1, borderRadius: 99, backgroundColor: i < level ? C.green : C.vanillaDark, maxWidth: u * 6 }} />)}
+      {Array.from({ length: max }, (_, i) => <View key={i} style={{ flex: 1, height: u * 1.1, borderRadius: 99, backgroundColor: i < level ? "#7DD596" : "#EDE2D3", maxWidth: u * 6 }} />)}
     </View>
   );
 }
@@ -164,8 +169,8 @@ export function Sheet({ title, hint, onClose, side = "right", lowered, header, t
   const inner = (
     <>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: u * 2.2, paddingTop: portrait ? 0 : u * 1.6, paddingBottom: u * 0.6 }}>
-        <View style={{ flexShrink: 1, paddingHorizontal: u * 2, paddingVertical: u * 0.5, borderRadius: u * 2, backgroundColor: "#8A5A36", borderWidth: u * 0.45, borderColor: "#5E3A20", shadowColor: "#3B2412", shadowOffset: { width: 0, height: u * 0.4 }, shadowOpacity: 0.6, shadowRadius: 0, elevation: 2 }}>
-          <Rich text={title} size={fs(u, TYPE.heading)} style={{ color: "#FFF4DE", fontFamily: FONT.bold }} />
+        <View style={{ flexShrink: 1 }}>
+          <Rich text={title} size={fs(u, TYPE.title)} style={{ color: "#4B3020", fontFamily: FONT.bold }} />
         </View>
         {onClose ? (
           <Pressable onPress={onClose} accessibilityLabel="Kapat" style={{ width: Math.max(44, u * 6), height: Math.max(44, u * 6), alignItems: "center", justifyContent: "center", marginRight: -u * 0.8 }}>
@@ -173,19 +178,20 @@ export function Sheet({ title, hint, onClose, side = "right", lowered, header, t
           </Pressable>
         ) : null}
       </View>
-      {hint ? <View style={{ paddingHorizontal: u * 2.2, paddingBottom: u }}><Rich text={hint} size={fs(u, TYPE.body)} style={{ color: C.brown, flexShrink: 1 }} /></View> : null}
+      {hint ? <View style={{ paddingHorizontal: u * 2.2, paddingBottom: u * 1.2 }}><Rich text={hint} size={fs(u, TYPE.small)} style={{ color: "#A07E60", flexShrink: 1 }} /></View> : null}
       {header}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: u * 1.6, paddingBottom: u * 1.6, gap: u * 1.2 }}>{children}</ScrollView>
     </>
   );
-  const shadow = { shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: u * 2, shadowOffset: { width: 0, height: u }, elevation: 8 };
+  const shadow = { shadowColor: "#7A4A20", shadowOpacity: 0.22, shadowRadius: u * 3, shadowOffset: { width: 0, height: u }, elevation: 8 };
   const appear = useAppear(MOTION.panelEnter, MOTION.panelLeave);
   const motion = { opacity: appear, transform: portrait ? [{ translateY: appear.interpolate({ inputRange: [0, 1], outputRange: [u * 7, 0] }) }, { scale: appear.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) }] : [{ translateX: appear.interpolate({ inputRange: [0, 1], outputRange: [(side === "left" ? -1 : 1) * u * 8, 0] }) }] };
   if (portrait) {
     return (
       <Animated.View style={[{ position: "absolute", zIndex: 20 }, place, shadow, motion]}>
-        <Image source={ASSET_MODULES["assets/icons/ui-card.webp"]} resizeMode="stretch" style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, width: "100%", height: "100%" }} />
-        <View style={{ flex: 1, paddingTop: Math.round(full ? Math.max(u * 8.6, Math.min(panelH * 0.13, u * 11)) : Math.max(u * 8.6, panelH * 0.13)), paddingBottom: Math.round(u * 3.6), paddingHorizontal: Math.round(u * 4.2) }}>{inner}</View>
+        <View style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, borderRadius: u * 4.6, backgroundColor: "#FFF8EE", borderWidth: 1, borderColor: "rgba(170,130,90,0.18)" }} />
+        <View style={{ alignSelf: "center", marginTop: u * 1.2, width: u * 10, height: u * 1, borderRadius: 99, backgroundColor: "#EADBC6" }} />
+        <View style={{ flex: 1, paddingTop: u * 1.6, paddingBottom: Math.round(u * 2), paddingHorizontal: Math.round(u * 1.2) }}>{inner}</View>
       </Animated.View>
     );
   }
