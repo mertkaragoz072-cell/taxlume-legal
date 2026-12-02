@@ -351,7 +351,7 @@ describe('replays', () => {
     for (let i = 0; i < 40; i++) g.update(1 / 60);
     g.revive();
     for (let i = 0; i < 60 * 6; i++) g.update(1 / 60);
-    const log = JSON.parse(JSON.stringify({ v: 1, sim: 1, seed: g.seed, upgrades: g.opts.upgrades, companion: g.opts.companion, steps: g.steps, cmds: g.log }));
+    const log = JSON.parse(JSON.stringify({ v: 1, sim: SIM_VERSION, seed: g.seed, upgrades: g.opts.upgrades, companion: g.opts.companion, steps: g.steps, cmds: g.log }));
     const r = runReplay(log);
     expect(r.score).toBe(g.score);
     expect(r.state).toBe(g.state);

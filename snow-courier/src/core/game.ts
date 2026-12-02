@@ -12,8 +12,9 @@ export type GameState = 'ready' | 'playing' | 'dead';
 export interface PlayerState {
   /** Lane the rider is heading for (0..2). */
   lane: number;
-  /** Lateral position (m). */
+  /** Lateral position (m) and speed (m/s): the rider glides between lanes. */
   x: number;
+  vx: number;
   /** Height above the road under the rider (m). */
   y: number;
   vy: number;
@@ -132,6 +133,7 @@ export class Game {
     p.onRamp = false;
     p.duckT = 0;
     p.x = laneX(p.lane);
+    p.vx = 0;
     this.speed = Math.max(this.speed, targetSpeed(this.time) * 0.8);
     this.invuln = 2.5;
     this.combo = 0;
@@ -173,7 +175,7 @@ export class Game {
   }
 
   private static freshPlayer(): PlayerState {
-    return { lane: 1, x: 0, y: 0, vy: 0, s: 0, grounded: true, duckT: 0, onRamp: false };
+    return { lane: 1, x: 0, vx: 0, y: 0, vy: 0, s: 0, grounded: true, duckT: 0, onRamp: false };
   }
 
   /** Metres travelled (frozen at the moment of a crash, the dead slide does not count). */
@@ -383,10 +385,21 @@ export class Game {
     p.s += this.speed * dt;
     this.ensureTrack();
 
-    // Lateral movement: exponential approach to the lane centre.
-    const dx = laneX(p.lane) - p.x;
-    const rate = CFG.player.laneRate * (this.onIce ? CFG.ice.laneMul : 1);
-    p.x = Math.abs(dx) < 0.004 ? laneX(p.lane) : p.x + dx * (1 - Math.exp(-rate * dt));
+    // Lateral movement: a critically damped glide to the lane centre. It eases out of one lane and into the next
+    // (no sudden start, no overshoot), and a new swipe in mid-glide carries the speed over. Plain arithmetic, so a
+    // replay plays out the same on every engine.
+    const laneTo = laneX(p.lane);
+    const omega = CFG.player.laneRate * (this.onIce ? CFG.ice.laneMul : 1);
+    const k = omega * dt;
+    const decay = 1 / (1 + k + 0.48 * k * k + 0.235 * k * k * k);
+    const change = p.x - laneTo;
+    const carry = (p.vx + omega * change) * dt;
+    p.vx = (p.vx - omega * carry) * decay;
+    p.x = laneTo + (change + carry) * decay;
+    if (Math.abs(p.x - laneTo) < 0.004 && Math.abs(p.vx) < 0.05) {
+      p.x = laneTo;
+      p.vx = 0;
+    }
 
     this.stepVertical(dt);
 

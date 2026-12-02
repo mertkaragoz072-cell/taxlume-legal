@@ -7,6 +7,7 @@ import { activeEvent, daysLeft, daysToTarget, eventGoldBonus } from '../src/even
 import { SKINS } from '../src/skins';
 import { ACHIEVEMENTS, MISSIONS, applyRun, emptyState, emptyStats, fixTotals } from '../src/missions';
 import { RemoteBoard } from '../src/platform/remote';
+import { SIM_VERSION } from '../src/core/replay';
 import { LANGS, LOCALES, achName, fill, missionText, t, type StrKey } from '../src/i18n';
 import { EN } from '../src/i18n/en';
 
@@ -155,7 +156,7 @@ describe('new missions and achievements', () => {
 });
 
 describe('the online board client', () => {
-  const log = { v: 1 as const, sim: 1, seed: 5, upgrades: { magnet: 0, turbo: 0, shield: 0, purse: 0 }, companion: null, steps: 10, cmds: [] as [number, number][] };
+  const log = { v: 1 as const, sim: SIM_VERSION, seed: 5, upgrades: { magnet: 0, turbo: 0, shield: 0, purse: 0 }, companion: null, steps: 10, cmds: [] as [number, number][] };
 
   it('posts a score to the edge function and reads the public view', async () => {
     const calls: { url: string; init?: RequestInit }[] = [];

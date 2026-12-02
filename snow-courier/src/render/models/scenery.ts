@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { GeoBuilder } from '../geom';
 import { PAL } from '../palette';
 import { LAYOUT } from '../layout';
@@ -234,6 +235,49 @@ const TILE = 0xaab7cc;
 const TILE_DARK = 0x56719e;
 const CONCRETE = 0x8e99ad;
 
+/** The mountain the tunnel goes through: a smooth bell, 9.5 m high and 48 m wide. */
+const MOUNT_H = 9.5;
+const MOUNT_W = 24;
+const mountY = (x: number): number => MOUNT_H * Math.pow(Math.cos((Math.PI * Math.min(Math.abs(x), MOUNT_W)) / (2 * MOUNT_W)), 2);
+
+/**
+ * The mountain over a stretch of tunnel, from z0 down to z1 (z0 > z1). It is a solid with the tunnel's own shape cut out
+ * of it, so it never reaches into the road: seen from outside it is a rock face with the portal in it, seen from the
+ * road it is not there at all. (A plain ellipsoid pushed its front face into the road, a flat blue wall in the way of
+ * the rider every 40 m.)
+ */
+function mountain(b: GeoBuilder, z0: number, z1: number, half: number, roof: number): void {
+  const rock = new THREE.Shape();
+  rock.moveTo(-MOUNT_W, 0);
+  const N = 16;
+  for (let k = 1; k <= N; k++) {
+    const x = -MOUNT_W + (2 * MOUNT_W * k) / N;
+    rock.lineTo(x, mountY(x));
+  }
+  // back along the ground, around the opening for the road, and out to the start
+  rock.lineTo(half, 0);
+  rock.lineTo(half, roof);
+  rock.lineTo(-half, roof);
+  rock.lineTo(-half, 0);
+  rock.closePath();
+  const depth = z0 - z1;
+  b.add(new THREE.ExtrudeGeometry(rock, { depth, bevelEnabled: false, curveSegments: 1 }), 0x8a9bb8, 0, 0, z1, { ao: 0.12, noGround: true });
+
+  // A blanket of snow on the crest and down the slopes; never inside the opening.
+  const snow = new THREE.Shape();
+  const xs: number[] = [];
+  for (let x = -20; x <= 20.001; x += 2.5) xs.push(x);
+  snow.moveTo(xs[0], mountY(xs[0]) + 0.14);
+  for (const x of xs) snow.lineTo(x, mountY(x) + 0.14);
+  for (let i = xs.length - 1; i >= 0; i--) {
+    const x = xs[i];
+    const low = Math.abs(x) < half ? Math.max(mountY(x) - 0.9, roof + 0.05) : Math.max(mountY(x) - 0.9, 0);
+    snow.lineTo(x, low);
+  }
+  snow.closePath();
+  b.add(new THREE.ExtrudeGeometry(snow, { depth, bevelEnabled: false, curveSegments: 1 }), SNOW, 0, 0, z1, { ao: 0.05, noGround: true });
+}
+
 /** A whole cross-section (both walls and the ceiling) of the tunnel for one chunk: not mirrored. */
 export function buildTunnel(piece: TunnelPiece, seed: number): SideGeo {
   const rng = new Rng(seed * 104729 + 17);
@@ -265,14 +309,14 @@ export function buildTunnel(piece: TunnelPiece, seed: number): SideGeo {
   for (const s of [-1, 1]) {
     for (let z = -1; z > -L; z -= 2) g.gem(0.08, s * (wallX - 0.3), H - 0.5, z, PAL.lights[Math.floor(rng.next() * 5)]);
   }
-  // The mountain on top of it all (seen from outside, on the approach): rock with a cap of snow and a few pines.
-  // It stays clear of the portals (z within the chunk) and above the ceiling.
-  b.sphere(24, 0, 7.5, -L / 2, 0x8a9bb8, { sy: 0.42, sz: 0.74, seg: 10, ao: 0.12, noGround: true });
-  b.sphere(23.2, 0, 8.7, -L / 2, SNOW, { sy: 0.4, sz: 0.72, seg: 10, ao: 0.05, noGround: true });
+  // The mountain on top of it all (seen from outside, on the approach): rock with a cap of snow and a few pines. It is
+  // cut away where the road runs, and starts behind the portal frame at the mouth and ends before it at the exit.
+  mountain(b, piece === 'in' ? -1.0 : 0, piece === 'out' ? -L + 1.0 : -L, wallX + 2.3, H + 0.9);
   if (piece !== 'mid') {
     for (let i = 0; i < 4; i++) {
       const sx = i % 2 ? 1 : -1;
-      b.place(sx * rng.range(9, 17), 4.2, -rng.range(piece === 'in' ? 6 : 20, piece === 'in' ? 20 : 34), 0, rng.range(0.9, 1.3), () => pineTree(b, g, 1, i === 0, rng.next()));
+      const px = sx * rng.range(9, 17);
+      b.place(px, mountY(px) - 0.15, -rng.range(piece === 'in' ? 6 : 20, piece === 'in' ? 20 : 34), 0, rng.range(0.9, 1.3), () => pineTree(b, g, 1, i === 0, rng.next()));
     }
   }
   // Portals: a heavy frame with a wreath and a lit sign

@@ -23,8 +23,8 @@ export const CFG = {
     halfL: 0.85,
     heightStand: 1.95,
     heightDuck: 1.0,
-    /** Lateral smoothing rate (1/s): higher = snappier lane change. */
-    laneRate: 15,
+    /** Lane-change glide stiffness (rad/s): higher = snappier. 14: half way in 0.12 s, settled in about a third of a second. */
+    laneRate: 14,
     jumpV: 14,
     gravity: 40,
     /** Downward speed applied when ducking mid-air. */

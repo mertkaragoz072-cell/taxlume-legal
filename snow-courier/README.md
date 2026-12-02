@@ -35,6 +35,12 @@ URL switches (handy for QA): `?play` starts a run immediately · `?autoplay` let
 A swipe fires the instant the finger has travelled ~7 % of the screen, not on release, and a jump or duck
 pressed up to 0.16 s before landing is buffered.
 
+Changing lanes is a glide, not a snap: the rider eases out of one lane and into the next (a critically damped
+spring, `CFG.player.laneRate`: half way in 0.13 s, settled in about a third of a second, no overshoot), a second
+swipe in mid-glide carries the speed over, and the bike leans in proportion to its sideways speed. The glide is
+part of the simulation (the hitbox moves with the picture), so changing it means bumping `SIM_VERSION` in
+`core/replay.ts`: replays made by older rules are refused rather than played out wrongly.
+
 ## The game
 
 * **The goal — deliveries.** Colourful market stalls stand along the road (a light pillar and a glowing pad mark

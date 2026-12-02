@@ -149,10 +149,11 @@ export class PlayerView {
     }
     r.root.position.set(p.x, p.y, 0);
 
-    // Lean into lane changes
-    const dx = laneX(p.lane) - p.x;
-    this.roll = damp(this.roll, clamp(-dx * 0.28, -0.5, 0.5), 14, dt);
-    this.yaw = damp(this.yaw, clamp(-dx * 0.16, -0.3, 0.3), 14, dt);
+    // Lean into lane changes: in proportion to the sideways speed, so the bike tilts in as the glide picks up and
+    // comes upright as it settles into the new lane.
+    const vx = p.vx;
+    this.roll = damp(this.roll, clamp(-vx * 0.026, -0.5, 0.5), 18, dt);
+    this.yaw = damp(this.yaw, clamp(-vx * 0.016, -0.3, 0.3), 18, dt);
     // Barrel rolls: spin towards the target; on the ground, settle to the nearest upright pose.
     if (p.grounded) {
       const k = Math.round(this.trickCur / TAU);
@@ -162,7 +163,7 @@ export class PlayerView {
     this.trickCur = damp(this.trickCur, this.trickTarget, p.grounded ? 24 : 11, dt);
     r.lean.rotation.z = this.roll + this.trickCur;
     r.root.rotation.y = this.yaw;
-    r.steer.rotation.y = clamp(-dx * 0.22, -0.4, 0.4);
+    r.steer.rotation.y = clamp(-vx * 0.022, -0.4, 0.4);
 
     // Pitch with vertical speed: nose up on take-off, down on descent
     const targetPitch = p.grounded ? (p.onRamp ? 0.25 : 0) : clamp(p.vy * 0.017, -0.45, 0.4);
