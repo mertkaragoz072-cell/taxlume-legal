@@ -288,17 +288,32 @@ function RecipeLevelCard({ pid, flash, onRaise }: { pid: string; flash: boolean;
 function Collections() {
   const { world } = useWorld();
   const { shop } = world, u = useU();
+  const list = shop.collectionList() as any[];
+  const done = list.filter((c) => c.ownedPaid).length;
   return (
-    <Card>
-      <Title name="Koleksiyonlar" note="her grup iki kez ödül verir" />
-      {(shop.collectionList() as any[]).map((c) => (
-        <View key={c.group} style={{ gap: u * 0.4 }}>
-          <Text allowFontScaling={false} style={{ color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{c.group}</Text>
-          <Bar value={c.owned / c.items.length} color={c.ownedPaid ? C.green : C.honey} text={`${c.ownedPaid ? "✓ " : ""}Hepsini al ${c.owned}/${c.items.length} · 💰 ${fmt(c.ownedReward.gold)}`} />
-          <Bar value={c.maxed / c.items.length} color={c.maxPaid ? C.green : C.honey} text={`${c.maxPaid ? "✓ " : ""}Hepsi Sv 5 ${c.maxed}/${c.items.length} · 💰 ${fmt(c.maxReward.gold)}`} />
-        </View>
-      ))}
-    </Card>
+    <Panel title="Koleksiyonlar" note={`${done}/${list.length} tamam · her grup 2 ödül`}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: u * 1 }}>
+        {list.map((c) => (
+          <View key={c.group} style={{ width: "48.5%", flexGrow: 1, padding: u * 1.4, gap: u * 0.7, borderRadius: u * 2.2, backgroundColor: c.maxPaid ? "#EAF4E0" : "#FBF3E6" }}>
+            <Text allowFontScaling={false} numberOfLines={1} style={{ color: INK, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{c.group}</Text>
+            <View style={{ gap: u * 0.3 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                <Text allowFontScaling={false} style={{ color: SOFT, fontFamily: FONT.regular, fontSize: fs(u, TYPE.tiny) }}>{c.ownedPaid ? "✓ Hepsi alındı" : `Al ${c.owned}/${c.items.length}`}</Text>
+                <Text allowFontScaling={false} style={{ color: SOFT, fontFamily: FONT.bold, fontSize: fs(u, TYPE.tiny) }}>{`💰 ${fmt(c.ownedReward.gold)}`}</Text>
+              </View>
+              <Slim value={c.owned / c.items.length} color={c.ownedPaid ? C.green : C.honey} h={u * 0.8} />
+            </View>
+            <View style={{ gap: u * 0.3 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                <Text allowFontScaling={false} style={{ color: SOFT, fontFamily: FONT.regular, fontSize: fs(u, TYPE.tiny) }}>{c.maxPaid ? "✓ Hepsi Sv 5" : `Sv 5 ${c.maxed}/${c.items.length}`}</Text>
+                <Text allowFontScaling={false} style={{ color: SOFT, fontFamily: FONT.bold, fontSize: fs(u, TYPE.tiny) }}>{`💰 ${fmt(c.maxReward.gold)}`}</Text>
+              </View>
+              <Slim value={c.maxed / c.items.length} color={c.maxPaid ? C.green : C.honey} h={u * 0.8} />
+            </View>
+          </View>
+        ))}
+      </View>
+    </Panel>
   );
 }
 
@@ -424,46 +439,137 @@ function ItemCard({ v, onBuy, flash }: { v: any; onBuy: (d: any) => void; flash:
   );
 }
 
+// ---- the goal tab: a calm overview (where the café is, what is next, what to collect) -----------------------------------------------
+const COND_ICON: Record<string, string> = { level: "⭐", spent: "💰", sold: "🧾", equipment: "🔧", items: "🛋️", upgrades: "⬆️", tables: "🪑", recipes: "📖", research: "📚" };
+const INK = "#3E2A1A", SOFT = "#8A6A4E", LINE = "rgba(150,110,70,0.16)", PAPER = "#FFFDF8";
+
+/** A thin rounded progress line. */
+function Slim({ value, color = C.honey, h }: { value: number; color?: string; h?: number }) {
+  const u = useU(), H = h ?? u * 1.2;
+  return (
+    <View style={{ height: H, borderRadius: 99, backgroundColor: "rgba(150,110,70,0.14)", overflow: "hidden" }}>
+      <View style={{ width: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`, height: "100%", borderRadius: 99, backgroundColor: color }} />
+    </View>
+  );
+}
+/** A light card with generous padding and a small caps header. */
+function Panel({ title, note, children, tint }: { title?: string; note?: string; children: React.ReactNode; tint?: string }) {
+  const u = useU();
+  return (
+    <View style={{ backgroundColor: tint ?? PAPER, borderRadius: u * 3, padding: u * 2.2, gap: u * 1.4, borderWidth: 1, borderColor: LINE, shadowColor: "#5A3A20", shadowOpacity: 0.08, shadowRadius: u * 1.5, shadowOffset: { width: 0, height: u * 0.5 } }}>
+      {title ? (
+        <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: u }}>
+          <Text allowFontScaling={false} style={{ color: SOFT, fontFamily: FONT.bold, fontSize: fs(u, TYPE.tiny), letterSpacing: u * 0.15 }}>{title.toLocaleUpperCase("tr-TR")}</Text>
+          {note ? <Text allowFontScaling={false} style={{ color: SOFT, fontFamily: FONT.regular, fontSize: fs(u, TYPE.tiny) }}>{note}</Text> : null}
+        </View>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
 function GoalTab({ go }: { go: (t: ShopTab) => void }) {
   const { world, act } = useWorld();
   const { game, shop } = world, u = useU();
   const stage = shop.stage(), next = shop.nextStage(), goal = shop.nextGoal();
-  const reward = (r: any) => (r ? [r.gold ? `💰 ${fmt(r.gold)}` : "", r.xp ? `✨ ${fmt(r.xp)} XP` : ""].filter(Boolean).join(" · ") : "");
   const appeal = shop.appeal(), tip = Math.round(shop.tipChance() * 100), flow = Math.round((1 - shop.arrivalFactor()) * 100), vip = shop.vip();
+  const conds = next ? (shop.stageProgress(next) as any[]) : [];
+  const done = conds.filter((p) => p.ok).length, overall = conds.length ? conds.reduce((sum, p) => sum + Math.min(1, p.have / p.need), 0) / conds.length : 1;
+  const stat = (icon: string, value: string, label: string) => (
+    <View style={{ flex: 1, alignItems: "center", gap: u * 0.3, paddingVertical: u * 1.4, borderRadius: u * 2.2, backgroundColor: "#FBF3E6" }}>
+      <Text allowFontScaling={false} style={{ fontSize: fs(u, TYPE.heading) }}>{icon}</Text>
+      <Text allowFontScaling={false} style={{ color: INK, fontFamily: FONT.bold, fontSize: fs(u, TYPE.heading) }}>{value}</Text>
+      <Text allowFontScaling={false} style={{ color: SOFT, fontFamily: FONT.regular, fontSize: fs(u, TYPE.tiny) }}>{label}</Text>
+    </View>
+  );
   return (
-    <>
-      <Card tone="open">
-        <Title name={`Aşama ${stage.id} — ${stage.name}`} />
-        <Meta text={stage.note} />
+    <View style={{ gap: u * 1.8, paddingBottom: u * 2 }}>
+      {/* where the café is, and the road to the next stage */}
+      <Panel tint="#FFF7EA">
+        <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1.8 }}>
+          <View style={{ width: u * 15, height: u * 15, borderRadius: u * 7.5, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", borderWidth: u * 0.9, borderColor: next ? C.honey : C.green }}>
+            <Text allowFontScaling={false} style={{ color: INK, fontFamily: FONT.bold, fontSize: fs(u, TYPE.heading) }}>{next ? `%${Math.round(overall * 100)}` : "✓"}</Text>
+          </View>
+          <View style={{ flex: 1, gap: u * 0.3 }}>
+            <Text allowFontScaling={false} style={{ color: SOFT, fontFamily: FONT.bold, fontSize: fs(u, TYPE.tiny), letterSpacing: u * 0.15 }}>{`AŞAMA ${stage.id}`}</Text>
+            <Text allowFontScaling={false} style={{ color: INK, fontFamily: FONT.bold, fontSize: fs(u, TYPE.title) }}>{stage.name}</Text>
+            <Text allowFontScaling={false} style={{ color: SOFT, fontFamily: FONT.regular, fontSize: fs(u, TYPE.small) }}>{next ? `Sonraki: ${next.name} · ${done}/${conds.length} şart tamam` : "En yüksek aşamadasın!"}</Text>
+          </View>
+        </View>
         {next ? (
-          <>
-            <Meta tone="next" text={`Sonraki: Aşama ${next.id} — ${next.name}`} />
-            <View style={{ gap: u * 0.5 }}>{(shop.stageProgress(next) as any[]).map((p) => <Bar key={p.key} value={p.have / p.need} color={p.ok ? C.green : C.honey} text={`${p.ok ? "✓ " : ""}${COND_LABEL[p.key]} ${fmt(p.have)}/${fmt(p.need)}`} />)}</View>
-            <Meta tone="reward" text={`Aşama ödülü: ${reward(next.reward)}`} />
-          </>
-        ) : <Meta tone="ok" text="En yüksek aşamadasın: Ünlü Kedi Kafesi!" />}
-      </Card>
-      <Card right={goal.item ? <Btn small label="Göster" variant="alt" onPress={() => go(goal.item.category as ShopTab)} /> : undefined}>
-        <Title name="Sıradaki hedef" note={goal.kind === "ready" ? "Hazır!" : goal.kind === "save" ? "Biriktir" : goal.kind === "level" ? "Kilitli" : ""} />
-        <Meta text={goal.text} />
-        {goal.item ? <Bar value={goal.progress} color={goal.kind === "ready" ? C.green : C.honey} text={goal.kind === "level" ? "Seviye / aşama gerekli" : goal.kind === "ready" ? "Altın yeterli" : `${fmt(Math.min(game.gold, goal.price))}/${fmt(goal.price)}`} /> : null}
-      </Card>
+          <View style={{ gap: u * 1.2 }}>
+            {conds.map((p) => (
+              <View key={p.key} style={{ gap: u * 0.5 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1 }}>
+                  <Text allowFontScaling={false} style={{ width: u * 4.4, textAlign: "center", fontSize: fs(u, TYPE.body) }}>{p.ok ? "✅" : COND_ICON[p.key] ?? "•"}</Text>
+                  <Text allowFontScaling={false} style={{ flex: 1, color: p.ok ? SOFT : INK, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{COND_LABEL[p.key]}</Text>
+                  <Text allowFontScaling={false} style={{ color: p.ok ? C.greenDark : SOFT, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{`${fmt(Math.min(p.have, p.need))} / ${fmt(p.need)}`}</Text>
+                </View>
+                <View style={{ marginLeft: u * 5.4 }}><Slim value={p.have / p.need} color={p.ok ? C.green : C.honey} h={u * 0.9} /></View>
+              </View>
+            ))}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: u * 0.8, marginTop: u * 0.4 }}>
+              <Text allowFontScaling={false} style={{ color: SOFT, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>Aşama ödülü</Text>
+              {next.reward?.gold ? <Chip text={`💰 ${fmt(next.reward.gold)}`} ok /> : null}
+              {next.reward?.xp ? <Chip text={`✨ ${fmt(next.reward.xp)} XP`} ok /> : null}
+            </View>
+          </View>
+        ) : null}
+      </Panel>
+
+      {/* the next thing to buy */}
+      {goal.item ? (
+        <Pressable onPress={() => { act.sfx("tap"); go(goal.item.category as ShopTab); }} accessibilityRole="button" accessibilityLabel={`Sıradaki hedef: ${goal.item.name}`}
+          style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+          <Panel title="Sıradaki hedef" note={goal.kind === "ready" ? "Alınabilir" : goal.kind === "save" ? "Biriktiriyorsun" : goal.kind === "level" ? "Kilitli" : ""}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1.8 }}>
+              <View style={{ width: u * 14, height: u * 14, borderRadius: u * 3, backgroundColor: "#FBF3E6", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+                <ItemPicture d={goal.item} game={game} size={u * 12} />
+              </View>
+              <View style={{ flex: 1, gap: u * 0.7 }}>
+                <Text allowFontScaling={false} numberOfLines={1} style={{ color: INK, fontFamily: FONT.bold, fontSize: fs(u, TYPE.heading) }}>{goal.item.name}</Text>
+                <Text allowFontScaling={false} style={{ color: goal.kind === "ready" ? C.greenDark : SOFT, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{goal.kind === "ready" ? "Altının yetiyor, hemen alabilirsin" : goal.kind === "level" ? goal.text : `${fmt(goal.missingGold)} altın kaldı`}</Text>
+                {goal.kind !== "level" ? <Slim value={goal.progress} color={goal.kind === "ready" ? C.green : C.honey} /> : null}
+              </View>
+              <Text allowFontScaling={false} style={{ color: C.honeyDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.title) }}>›</Text>
+            </View>
+          </Panel>
+        </Pressable>
+      ) : null}
+
+      {/* how inviting the café is */}
+      <Panel title="Kafe çekiciliği" note={`${appeal} puan`}>
+        <View style={{ flexDirection: "row", gap: u * 1 }}>
+          {stat("🚶", `+%${flow}`, "müşteri akışı")}
+          {stat("🪙", `%${tip}`, "bahşiş")}
+          {stat("👑", vip ? `%${Math.round(vip.chance * 100)}` : "—", "VIP misafir")}
+        </View>
+        <Text allowFontScaling={false} style={{ color: SOFT, fontFamily: FONT.regular, fontSize: fs(u, TYPE.tiny) }}>Mobilya ve dekor çekicilik puanı verir: misafirler daha sık gelir, daha çok bahşiş bırakır.</Text>
+      </Panel>
+
       <Collections />
-      <Card>
-        <Title name="Kafe çekiciliği" note={`${appeal} puan`} />
-        <Meta text={`Müşteri akışı +%${flow} · Bahşiş ihtimali %${tip}${vip ? ` · VIP misafir %${Math.round(vip.chance * 100)}` : ""}`} />
-        <Meta tone="muted" text="Mağazadan aldığın mobilya ve dekorlar çekicilik puanı verir: misafirler daha sık gelir ve bahşiş bırakır." />
-      </Card>
-      <Card>
-        <Title name="Son altın hareketleri" note={`Kazanılan toplam ${fmt(game.stats.goldEarned)}`} />
-        {((game.ledger ?? []) as any[]).slice(0, 6).map((e, i) => <Meta key={i} tone={e.delta > 0 ? "ok" : "bad"} text={`${e.delta > 0 ? "+" : "−"}${fmt(Math.abs(e.delta))} altın · ${e.label || e.source}`} />)}
-        {!(game.ledger ?? []).length ? <Meta tone="muted" text="Henüz hareket yok." /> : null}
-      </Card>
-      <Card right={<View style={{ gap: u * 0.6 }}><Btn small label="Kasaba" variant="alt" onPress={() => act.openOverlay("town")} /><Btn small label="Kitapçı" variant="alt" onPress={() => act.go("bookshop")} /></View>}>
-        <Title name="Kasaba ve araştırma" />
-        <Meta text="Yeni binalar açmak ve Kitapçı'da kalıcı araştırmalar almak da altın harcamanın yolları." />
-      </Card>
-    </>
+
+      {/* the last gold movements */}
+      <Panel title="Son altın hareketleri" note={`toplam kazanç ${fmt(game.stats.goldEarned)}`}>
+        {((game.ledger ?? []) as any[]).slice(0, 5).map((e, i) => (
+          <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: u, paddingVertical: u * 0.3, borderTopWidth: i ? 1 : 0, borderTopColor: LINE }}>
+            <Text allowFontScaling={false} numberOfLines={1} style={{ flex: 1, color: INK, fontFamily: FONT.regular, fontSize: fs(u, TYPE.small) }}>{e.label || e.source}</Text>
+            <Text allowFontScaling={false} style={{ color: e.delta > 0 ? C.greenDark : C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{`${e.delta > 0 ? "+" : "−"}${fmt(Math.abs(e.delta))}`}</Text>
+          </View>
+        ))}
+        {!(game.ledger ?? []).length ? <Text allowFontScaling={false} style={{ color: SOFT, fontFamily: FONT.regular, fontSize: fs(u, TYPE.small) }}>Henüz hareket yok.</Text> : null}
+      </Panel>
+
+      <View style={{ flexDirection: "row", gap: u * 1.2 }}>
+        {([["🏘", "Kasaba", () => act.openOverlay("town")], ["📚", "Kitapçı", () => act.go("bookshop")]] as [string, string, () => void][]).map(([icon, label, on]) => (
+          <Pressable key={label} onPress={() => { act.sfx("tap"); on(); }} accessibilityRole="button" accessibilityLabel={label}
+            style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: u, paddingVertical: u * 1.8, borderRadius: u * 2.6, backgroundColor: PAPER, borderWidth: 1, borderColor: LINE, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <Text allowFontScaling={false} style={{ fontSize: fs(u, TYPE.heading) }}>{icon}</Text>
+            <Text allowFontScaling={false} style={{ color: INK, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body) }}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
   );
 }
 
