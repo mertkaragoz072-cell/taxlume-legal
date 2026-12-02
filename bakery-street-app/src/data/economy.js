@@ -221,7 +221,7 @@ export const UPGRADES = {
   },
   kitchenHelper: {
     name: 'Mutfak yardımcısı', icon: '👩‍🍳', costs: [3500], values: [0, 1],
-    describe: (v) => (v ? 'Bir makine işini bitirince en son yaptığın ürünü, malzeme varsa kendiliğinden yeniden başlatır' : 'Yok'),
+    describe: (v) => (v ? 'Şefin yardımcısı: bir makine işini bitirince en son yapılan ürünü, malzeme varsa kendiliğinden yeniden başlatır' : 'Yok'),
   },
   headChef: {
     name: 'Usta şef', icon: '👨‍🍳', costs: [6000, 16000, 38000], values: [0, 1, 2, 3], minLevels: [7, 11, 15],
@@ -521,7 +521,7 @@ export const SHOP_ITEMS = [
   { id: 'waiter1', category: 'expansion', kind: 'upgrade', upgrade: 'waiterTraining', level: 1, name: 'Garson Eğitimi I', desc: 'Garson daha hızlı yürür; sipariş masaya çabuk ulaşır.', art: { icon: 'u-speed' } },
   { id: 'waiter2', category: 'expansion', kind: 'upgrade', upgrade: 'waiterTraining', level: 2, name: 'Garson Eğitimi II', desc: 'Daha da hızlı: servis süresi kısalır, hızlı servis bonusu kolaylaşır.', art: { icon: 'u-speed' } },
   { id: 'waiter3', category: 'expansion', kind: 'upgrade', upgrade: 'waiterTraining', level: 3, name: 'Garson Eğitimi III', desc: 'Usta garson: en hızlı servis.', art: { icon: 'u-speed' } },
-  { id: 'helper1', category: 'expansion', kind: 'upgrade', upgrade: 'kitchenHelper', level: 1, name: 'Mutfak Yardımcısı', desc: 'Makine işini bitirince en son yapılan ürünü, malzeme varsa kendiliğinden tekrar başlatır.', art: { icon: 'u-oven' } },
+  { id: 'helper1', category: 'expansion', kind: 'upgrade', upgrade: 'kitchenHelper', level: 1, name: 'Mutfak Yardımcısı', desc: 'Usta Şef\'in yardımcısı: makine işini bitirince en son yapılan ürünü, malzeme varsa kendiliğinden tekrar başlatır.', requires: [{ upgrade: 'headChef', level: 1 }], art: { icon: 'u-oven' } },
   { id: 'chef1', category: 'expansion', kind: 'upgrade', upgrade: 'headChef', level: 1, name: 'Usta Şef', desc: 'Bir usta şef işe alırsın: bekleyen siparişlerin ürünlerini makinede kendisi pişirir. Fırın panelinden açıp kapatabilirsin.', art: { icon: 'u-oven' } },
   { id: 'chef2', category: 'expansion', kind: 'upgrade', upgrade: 'headChef', level: 2, name: 'Usta Şef II', desc: 'Şef vitrini de doldurur: son siparişlerde istenen ürünlerden ve günün menüsünden 2 tane hazır tutar.', art: { icon: 'u-oven' } },
   { id: 'chef3', category: 'expansion', kind: 'upgrade', upgrade: 'headChef', level: 3, name: 'Usta Şef III', desc: 'Şef eksik malzemeyi Market\'ten kendisi alır (kasada en az 500 altın bırakır).', art: { icon: 'u-oven' } },

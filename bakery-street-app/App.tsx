@@ -406,6 +406,11 @@ function Shell({ world, storage, problems }: { world: World; storage: NativeStor
       } else {
         const area = AREAS.find((a: any) => a.id === hit);
         if (area?.id === "counter") { scene.select(area.id); setPanel(null); setOverlay("kitchen"); }      // the prep counter: the kitchen counter, where the player may prepare orders by hand
+        else if ((area as any)?.station && !panel) {                           // a machine: one tap makes what a guest is waiting for (on the coffee machine: a coffee)
+          const r = world.game.quickMake((area as any).station);
+          if (r?.ok) { const d = (world.game.productsDef as any)[r.product]; feedback.sfx("tap"); feedback.buzz(15); showToast(`${d.icon} ${d.name} ${r.queued ? `sıraya eklendi (${r.position}. sırada)` : "hazırlanıyor"}`, 1300); }
+          else { if (r && !r.ok) showToast(r.message, 2200); scene.select((area as any).id); setOverlay(null); setPanel({ id: (area as any).panel, side: "right" }); }   // nothing obvious to make, or it cannot: the recipes open
+        }
         else if (area?.panel) { scene.select(area.id); setOverlay(null); setPanel({ id: area.panel, side: "right" }); }
         else { act.closePanel(); showToast("Müşteri masaları yakında!"); }
       }

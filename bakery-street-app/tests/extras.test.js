@@ -191,6 +191,10 @@ test('kitchen helper: repeats the last product when a machine finishes, only whe
   assert.equal((game.jobs.oven ?? []).length, 0);
   assert.ok(game.buyUpgrade('kitchenHelper').ok);
   assert.ok(game.startProduction('bread').ok);
+  clock.now += 21_000; game.tick();
+  assert.equal((game.jobs.oven ?? []).length, 0);                       // no head chef yet: the player makes everything by hand
+  game.upgrades.headChef = 1; game.setChef(false);                      // the helper works for the chef (chef on a break: only the helper repeats)
+  assert.ok(game.startProduction('bread').ok);
   const flourBefore = game.ingredients.flour;
   clock.now += 21_000; game.tick();
   assert.equal((game.jobs.oven ?? []).length, 1);                       // restarted by itself
@@ -310,4 +314,23 @@ test('first-steps hints: one at a time, in order, each gone once done; nothing l
   game.stats.shopBought = 1;
   assert.equal(currentTip(game), null);
   assert.ok(TIPS.every((t) => t.text.length < 140));
+});
+
+test('one tap on a machine: makes what a waiting guest ordered from it, else coffee on the coffee machine, nothing obvious on the oven', async () => {
+  const { Cafe } = await import('../src/game/customers.js');
+  const { CAFE } = await import('../src/data/economy.js');
+  const clock = { now: 1_700_000_000_000 };
+  const game = new Game({ gold: 1e6 }, {}, () => clock.now);
+  new Shop(game);
+  const cafe = new Cafe(game, { rng: () => 0.99, config: { ...CAFE, firstSpawnSec: 999, spawnEverySec: [999, 999] } });
+  cafe.setActive(true); game.tick();
+  assert.equal(game.quickMake('oven'), null);
+  const r = game.quickMake('coffee');
+  assert.equal(r.ok, true); assert.equal(r.product, 'coffee');
+  assert.equal(game.quickPick('coffee'), null, 'the machine is busy and nobody waits: the recipes open instead');
+  game.products.bread = 0; game.jobs = {}; game.queue = {};
+  const c = cafe.arrive(); cafe.seatQueued(); const o = cafe.orderOf(c); o.product = 'bread'; delete o.extra;
+  const b = game.quickMake('oven');
+  assert.equal(b.ok, true); assert.equal(b.product, 'bread');
+  assert.equal(game.quickPick('oven'), null, 'already under way: nothing more to make for it');
 });

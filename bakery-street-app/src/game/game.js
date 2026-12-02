@@ -391,9 +391,27 @@ export class Game {
   }
   setChef(on) { this.chefOn = !!on; this.emit('change', { type: 'chef', on: this.chefOn }); return this.chefOn; }
 
-  /** Kitchen helper (upgrade): when a machine finishes work, the last product made there is started again if its ingredients and room are there. Never buys anything. */
+  /**
+   * One tap on a machine: makes what a waiting guest ordered from it (and is not in stock or under way), else the machine's own drink
+   * (coffee on the coffee machine). Returns null when there is nothing obvious to make (the oven with no order): the panel opens then.
+   */
+  quickPick(station) {
+    for (const o of this.cafe?.openOrders() ?? []) {
+      if (o.id === this.cafe.handOrder) continue;
+      for (const id of this.cafe.orderItems(o)) if (this.productsDef[id]?.station === station && this.isUnlocked(id) && this.committed(id) < 1) return id;
+    }
+    return station === 'coffee' && this.productsDef.coffee && this.jobsOf('coffee').length < this.capacity('coffee') ? 'coffee' : null;   // busy with nobody waiting: the recipes open (latte, mocha, the line)
+  }
+  quickMake(station) {
+    const id = this.quickPick(station);
+    if (!id) return null;
+    return { ...this.produceOrQueue(id), product: id };
+  }
+
+  /** Kitchen helper (upgrade): when a machine finishes work, the last product made there is started again if its ingredients and room are there.
+   *  Never buys anything. It works for the head chef: until a chef is hired, the player makes everything by hand. */
   repeatLast(station) {
-    if (!(this.upgrades.kitchenHelper > 0)) return;
+    if (!(this.upgrades.kitchenHelper > 0) || !this.chefLevel()) return;
     const id = this.lastMade?.[station];
     if (id && this.isUnlocked(id)) this.startProduction(id);
   }
