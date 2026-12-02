@@ -16,4 +16,5 @@ console.log('requests:', reqs.length, reqs);
 console.log('errors:', errs);
 console.log('distance after 2s:', Math.round(dist));
 await browser.close();
-process.exit(errs.length || reqs.some((u) => !u.startsWith('file:') && !u.startsWith('data:')) ? 1 : 0);
+// blob: URLs are in-memory (GLTFLoader decoding the texture inside a model), not network requests.
+process.exit(errs.length || reqs.some((u) => !u.startsWith('file:') && !u.startsWith('data:') && !u.startsWith('blob:')) ? 1 : 0);

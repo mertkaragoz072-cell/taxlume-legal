@@ -4,6 +4,7 @@ import { buildRoadParts, buildSide } from '../src/render/models/street';
 import { buildTunnel } from '../src/render/models/scenery';
 import { companionParts, droneParts } from '../src/render/models/creatures';
 import { createRider } from '../src/render/models/rider';
+import { GLB_DATA } from '../src/render/models/glb-data';
 import { vehicleGeometry } from '../src/render/models/vehicles';
 import { obstacleGeo } from '../src/render/models/props';
 import { stallGeometry, itemGeometry, customerGeometry, padGeometry } from '../src/render/models/shop';
@@ -85,6 +86,28 @@ describe('geometry budgets (triangles)', () => {
     console.info(`rider: ${n}`);
     expect(n).toBeLessThan(9000);
     // the wardrobe is built lazily and only one is ever drawn
+  });
+
+  it('the Tripo models stay within their triangle and size budgets', () => {
+    // [file, max triangles, max bytes] — the game is one inlined HTML file, so every model counts twice (base64)
+    const limits: [string, number, number][] = [['scooter', 6000, 600_000], ['moto', 6000, 600_000], ['snowmobile', 6000, 600_000], ['rider', 5000, 600_000]];
+    for (const [name, maxTris, maxBytes] of limits) {
+      // the embedded copy (npm run models writes it from public/models), so this also checks that it is there
+      const bin = Uint8Array.from(atob(GLB_DATA[name]), (c) => c.charCodeAt(0));
+      const jsonLen = new DataView(bin.buffer).getUint32(12, true);
+      const json = JSON.parse(new TextDecoder().decode(bin.subarray(20, 20 + jsonLen)));
+      let n = 0;
+      for (const m of json.meshes) for (const p of m.primitives) n += json.accessors[p.indices].count / 3;
+      console.info(`${name}.glb: ${n} triangles, ${bin.length} bytes`);
+      expect(n, `${name} triangles`).toBeLessThanOrEqual(maxTris);
+      expect(bin.length, `${name} bytes`).toBeLessThan(maxBytes);
+      // the wheels are separate nodes so they can spin (the snowmobile has skis and a track instead: one body);
+      // the courier is body + jacket + helmet (tinted per outfit) + an empty "head" marker for the hats
+      const names = json.nodes.map((x: { name: string }) => x.name);
+      expect(names, name).toContain('body');
+      if (name === 'rider') expect(names, name).toEqual(expect.arrayContaining(['jacket', 'helmet', 'head']));
+      else if (name !== 'snowmobile') expect(names, name).toEqual(expect.arrayContaining(['wheel_front', 'wheel_rear']));
+    }
   });
 
   it('an empty builder does not crash', () => {

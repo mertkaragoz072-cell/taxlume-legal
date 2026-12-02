@@ -3,6 +3,7 @@ import { GeoBuilder, mergePair } from '../geom';
 import { mats } from '../materials';
 import { loft, orientOutward, type V3 } from './carloft';
 import { fender, shell, stations, tyre, type Paint } from './bikeloft';
+import { glbModel, type GlbModel } from './glb';
 
 const BASE = {
   teal: 0x2fb7a8,
@@ -200,6 +201,44 @@ function jacketRing(cx: number, y: number, cz: number, hx: number, hz: number): 
   return pts;
 }
 
+/** The hat on the helmet. `at` turns the coordinates below (hip-relative, helmet centre at y+1.06) into the builder's space. */
+function hatShapes(b: GeoBuilder, C: Pal, hat: Hat, at: (x: number, y: number, z: number) => THREE.Vector3, H: THREE.Vector3): void {
+  const rim = at(0, H.y + 0.99, H.z - 0.04);
+  if (hat === 'pompom' || hat === 'santa') b.torus(0.31, 0.07, rim.x, rim.y, rim.z, C.fur, { rx: Math.PI / 2 + 0.12, ao: 0 });
+  if (hat === 'pompom') {
+    const pom = at(0, H.y + 1.4, H.z + 0.14);
+    b.sphere(0.11, pom.x, pom.y, pom.z, C.fur, { ao: 0, seg: 10 });
+  } else if (hat === 'santa') {
+    // A long floppy tip that drapes backwards, ending in a white bobble.
+    const base = at(0, H.y + 1.28, H.z + 0.08);
+    b.cone(0.3, 0.95, base.x, base.y + 0.1, base.z + 0.2, C.helmet, { rx: 1.15, seg: 10, ao: 0 });
+    const tip = at(0, H.y + 1.15, H.z + 0.78);
+    b.sphere(0.12, tip.x, tip.y, tip.z, C.fur, { ao: 0, seg: 10 });
+  } else if (hat === 'antlers') {
+    for (const sx of [-1, 1]) {
+      const root = at(sx * 0.17, H.y + 1.34, H.z + 0.02);
+      const tip = at(sx * 0.46, H.y + 1.86, H.z - 0.04);
+      const mid = at(sx * 0.3, H.y + 1.62, H.z - 0.01);
+      b.limb(0.045, root, tip, 0x8a5a3a, { ao: 0 });
+      b.limb(0.035, mid, at(sx * 0.12, H.y + 1.78, H.z - 0.06), 0x8a5a3a, { ao: 0 });
+      b.limb(0.035, mid, at(sx * 0.56, H.y + 1.6, H.z - 0.02), 0x8a5a3a, { ao: 0 });
+      b.sphere(0.06, tip.x, tip.y, tip.z, 0xc9a07a, { ao: 0, seg: 6 });
+    }
+  } else {
+    // Golden crown: a ring, five spikes and a ruby.
+    const c = at(0, H.y + 1.3, H.z + 0.02);
+    b.cyl(0.27, 0.3, 0.16, c.x, c.y, c.z, 0xffc93c, { seg: 14, ao: 0 });
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const sp = at(Math.cos(a) * 0.24, H.y + 1.5, H.z + 0.02 + Math.sin(a) * 0.24);
+      b.cone(0.07, 0.22, sp.x, sp.y, sp.z, 0xffd95a, { seg: 6, ao: 0 });
+      b.sphere(0.04, sp.x, sp.y + 0.13, sp.z, 0xe0302a, { seg: 5, ao: 0 });
+    }
+    const gem = at(0, H.y + 1.3, H.z - 0.27);
+    b.sphere(0.06, gem.x, gem.y, gem.z, 0xe0302a, { seg: 6, ao: 0 });
+  }
+}
+
 function riderGeometry(C: Pal, seat: Seat, hat: Hat): THREE.BufferGeometry {
   const b = new GeoBuilder();
   b.groundAO = 0;
@@ -265,40 +304,7 @@ function riderGeometry(C: Pal, seat: Seat, hat: Hat): THREE.BufferGeometry {
     b.sphere(0.075, ear.x, ear.y, ear.z, 0x2e3340, { sx: 0.55, seg: 8, ao: 0 });
     b.limb(0.014, at(sx * 0.27, H.y + 0.86, H.z - 0.1), at(sx * 0.1, H.y + 0.7, H.z - 0.24), 0x2e3340, { ao: 0 });
   }
-  const rim = at(0, H.y + 0.99, H.z - 0.04);
-  if (hat === 'pompom' || hat === 'santa') b.torus(0.31, 0.07, rim.x, rim.y, rim.z, C.fur, { rx: Math.PI / 2 + 0.12, ao: 0 });
-  if (hat === 'pompom') {
-    const pom = at(0, H.y + 1.4, H.z + 0.14);
-    b.sphere(0.11, pom.x, pom.y, pom.z, C.fur, { ao: 0, seg: 10 });
-  } else if (hat === 'santa') {
-    // A long floppy tip that drapes backwards, ending in a white bobble.
-    const base = at(0, H.y + 1.28, H.z + 0.08);
-    b.cone(0.3, 0.95, base.x, base.y + 0.1, base.z + 0.2, C.helmet, { rx: 1.15, seg: 10, ao: 0 });
-    const tip = at(0, H.y + 1.15, H.z + 0.78);
-    b.sphere(0.12, tip.x, tip.y, tip.z, C.fur, { ao: 0, seg: 10 });
-  } else if (hat === 'antlers') {
-    for (const sx of [-1, 1]) {
-      const root = at(sx * 0.17, H.y + 1.34, H.z + 0.02);
-      const tip = at(sx * 0.46, H.y + 1.86, H.z - 0.04);
-      const mid = at(sx * 0.3, H.y + 1.62, H.z - 0.01);
-      b.limb(0.045, root, tip, 0x8a5a3a, { ao: 0 });
-      b.limb(0.035, mid, at(sx * 0.12, H.y + 1.78, H.z - 0.06), 0x8a5a3a, { ao: 0 });
-      b.limb(0.035, mid, at(sx * 0.56, H.y + 1.6, H.z - 0.02), 0x8a5a3a, { ao: 0 });
-      b.sphere(0.06, tip.x, tip.y, tip.z, 0xc9a07a, { ao: 0, seg: 6 });
-    }
-  } else {
-    // Golden crown: a ring, five spikes and a ruby.
-    const c = at(0, H.y + 1.3, H.z + 0.02);
-    b.cyl(0.27, 0.3, 0.16, c.x, c.y, c.z, 0xffc93c, { seg: 14, ao: 0 });
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      const sp = at(Math.cos(a) * 0.24, H.y + 1.5, H.z + 0.02 + Math.sin(a) * 0.24);
-      b.cone(0.07, 0.22, sp.x, sp.y, sp.z, 0xffd95a, { seg: 6, ao: 0 });
-      b.sphere(0.04, sp.x, sp.y + 0.13, sp.z, 0xe0302a, { seg: 5, ao: 0 });
-    }
-    const gem = at(0, H.y + 1.3, H.z - 0.27);
-    b.sphere(0.06, gem.x, gem.y, gem.z, 0xe0302a, { seg: 6, ao: 0 });
-  }
+  hatShapes(b, C, hat, at, H);
   // Arms to the grips: padded sleeves with fur cuffs, and mittens with a thumb
   for (const sx of [-1, 1]) {
     const shoulder = at(sx * 0.34, H.y + 0.5, H.z - 0.1);
@@ -331,6 +337,20 @@ function riderGeometry(C: Pal, seat: Seat, hat: Hat): THREE.BufferGeometry {
   return b.build();
 }
 
+/** The hats for the Tripo courier: the same shapes, moved onto the model's helmet. */
+function modelHat(C: Pal, hat: Hat, model: GlbModel): THREE.BufferGeometry {
+  const b = new GeoBuilder();
+  b.groundAO = 0;
+  hatShapes(b, C, hat, (x, y, z) => new THREE.Vector3(x, y, z), new THREE.Vector3());
+  const g = b.build();
+  // the hats were made for a helmet centred at (0, 1.06, 0.04) with a radius of 0.36
+  const head = model.headPos ?? new THREE.Vector3(0, 1.06, 0.04);
+  g.translate(0, -1.06, -0.04);
+  g.scale(model.headScale, model.headScale, model.headScale);
+  g.translate(head.x, head.y, head.z);
+  return g;
+}
+
 interface Machine {
   wheelR: number;
   frontZ: number;
@@ -343,9 +363,67 @@ interface Machine {
   steer: { std: THREE.BufferGeometry; glow: THREE.BufferGeometry };
   front: THREE.BufferGeometry;
   rear: THREE.BufferGeometry;
+  /** A model made by Tripo. When there is one, `body` only holds the parts added in code (the delivery crate) and the rest of the machine is the model. */
+  model?: GlbModel;
+}
+
+/** Where a Tripo model sits the rider, the delivery crate and the tail light (bike-local, metres). */
+interface ModelFit {
+  seat: Seat;
+  /** Only for a model without wheel nodes (skis and a track): where the "wheels" are for the effects, and the wheel radius. */
+  fixed?: { wheelR: number; frontZ: number; rearZ: number };
+  crate: { z: number; y: number };
+  tail: { y: number; z: number };
+}
+
+const FITS: Record<Vehicle, ModelFit> = {
+  scooter: {
+    seat: { hip: new THREE.Vector3(0, 0.9, 0.3), grip: new THREE.Vector3(0.38, 1.36, -0.5), footY: 0.4, footZ: -0.15 },
+    crate: { z: 0.86, y: 0.9 },
+    tail: { y: 0.62, z: 0.93 },
+  },
+  snowmobile: {
+    seat: { hip: new THREE.Vector3(0, 0.93, 0.55), grip: new THREE.Vector3(0.42, 1.18, -0.3), footY: 0.52, footZ: 0.15 },
+    fixed: { wheelR: 0.34, frontZ: -0.95, rearZ: 0.85 },
+    crate: { z: 1.1, y: 0.93 },
+    tail: { y: 0.85, z: 1.38 },
+  },
+  moto: {
+    seat: { hip: new THREE.Vector3(0, 1.1, 0.25), grip: new THREE.Vector3(0.45, 1.42, -0.45), footY: 0.5, footZ: 0.1 },
+    crate: { z: 0.78, y: 1.18 },
+    tail: { y: 1.12, z: 0.97 },
+  },
+};
+
+/**
+ * A machine made by Tripo (public/models/<name>.glb). The crate and the tail light stay procedural; the wheels are
+ * separate pieces and spin.
+ */
+function machineFromModel(C: Pal, model: GlbModel, fit: ModelFit): Machine {
+  const b = new GeoBuilder();
+  const g = b.g;
+  b.groundAO = 0.1;
+  crate(b, C, fit.crate.z, fit.crate.y);
+  g.rbox(0.2, 0.09, 0.05, 0.02, 0, fit.tail.y, fit.tail.z, C.tail);
+  const none = (): THREE.BufferGeometry => new THREE.BufferGeometry();
+  return {
+    wheelR: fit.fixed ? fit.fixed.wheelR : model.frontPos.y,
+    frontZ: fit.fixed ? fit.fixed.frontZ : model.frontPos.z,
+    rearZ: fit.fixed ? fit.fixed.rearZ : model.rearPos.z,
+    steerPivot: new THREE.Vector3(0, fit.seat.grip.y - 0.3, fit.seat.grip.z),
+    seat: fit.seat,
+    spins: !fit.fixed,
+    body: { std: b.build(), glow: g.build() },
+    steer: { std: none(), glow: none() },
+    front: none(),
+    rear: none(),
+    model,
+  };
 }
 
 function scooter(C: Pal): Machine {
+  const model = glbModel('scooter');
+  if (model) return machineFromModel(C, model, FITS.scooter);
   return {
     wheelR: WHEEL_R,
     frontZ: FRONT_Z,
@@ -362,6 +440,8 @@ function scooter(C: Pal): Machine {
 
 /** A knobbly off-road bike, like the one in the reference shots: taller, narrower, wider bars. */
 function moto(C: Pal): Machine {
+  const model = glbModel('moto');
+  if (model) return machineFromModel(C, model, FITS.moto);
   const R = 0.43;
   const frontZ = -0.98;
   const rearZ = 0.74;
@@ -434,6 +514,8 @@ function moto(C: Pal): Machine {
 
 /** A snowmobile: a smooth hull, a curved windscreen, skis in front and a chunky track behind. */
 function snowmobile(C: Pal): Machine {
+  const model = glbModel('snowmobile');
+  if (model) return machineFromModel(C, model, FITS.snowmobile);
   const paint = paintOf(C);
   const b = new GeoBuilder();
   const g = b.g;
@@ -564,20 +646,41 @@ export function createRider(look: RiderLook = {}): Rider {
 
   const frontWheel = new THREE.Group();
   frontWheel.position.set(0, m.spins ? m.wheelR : 0.1, m.frontZ);
-  frontWheel.add(mesh(m.front));
   const rearWheel = new THREE.Group();
   rearWheel.position.set(0, m.spins ? m.wheelR : 0.3, m.rearZ);
-  rearWheel.add(mesh(m.rear));
-  lean.add(frontWheel, rearWheel);
-
   const steer = new THREE.Group();
   steer.position.copy(m.steerPivot);
-  steer.add(mesh(mergePair(m.steer.std, m.steer.glow), mats.car));
-  lean.add(steer);
+  if (m.model) {
+    // The model's own texture carries the colours; the outfit tints it (cream paint × colour), black rubber and seat stay dark.
+    const tint = new THREE.Color(C.teal);
+    const mat = new THREE.MeshStandardMaterial({ map: m.model.map, color: tint, roughness: 0.5, metalness: 0.05, envMapIntensity: 1.1 });
+    lean.add(mesh(m.model.body, mat));
+    if (m.model.front) {
+      frontWheel.position.copy(m.model.frontPos);
+      frontWheel.add(mesh(m.model.front, mat));
+    }
+    if (m.model.rear) {
+      rearWheel.position.copy(m.model.rearPos);
+      rearWheel.add(mesh(m.model.rear, mat));
+    }
+  } else {
+    frontWheel.add(mesh(m.front));
+    rearWheel.add(mesh(m.rear));
+    steer.add(mesh(mergePair(m.steer.std, m.steer.glow), mats.car));
+  }
+  lean.add(frontWheel, rearWheel, steer);
 
   const body = new THREE.Group();
   body.position.copy(m.seat.hip);
-  body.add(mesh(riderGeometry(C, m.seat, hat)));
+  const courier = glbModel('rider');
+  if (courier && courier.jacket && courier.helmet) {
+    // The Tripo courier: the jacket and the helmet are grey in the texture, so the outfit's colour tints them.
+    const part = (geo: THREE.BufferGeometry, color: number): THREE.Mesh =>
+      mesh(geo, new THREE.MeshStandardMaterial({ map: courier.map, color, roughness: 0.8, metalness: 0 }));
+    body.add(part(courier.body, 0xffffff), part(courier.jacket, C.jacket), part(courier.helmet, C.helmet), mesh(modelHat(C, hat, courier)));
+  } else {
+    body.add(mesh(riderGeometry(C, m.seat, hat)));
+  }
   lean.add(body);
 
   // Two scarf tails (a long and a short one) from the knot at the back of the neck: chains of short pieces that the

@@ -8,6 +8,8 @@ export default defineConfig({
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 2000,
+    // public/models holds the source .glb files; they are embedded in the bundle (?inline), so dist must stay ONE file.
+    copyPublicDir: false,
   },
   server: { host: true },
   test: {
