@@ -206,6 +206,12 @@ Key decisions:
   under a canopy, a shovelled path, louvred shutters, sash windows (frame, glazing bars, sill, stone lintel, curtains in
   the lit ones); downtown: pilasters, a belt course at every floor, balconies, shopfronts with glazing bars and a lit
   sign, a cornice with dentils, rooftop units. `node e2e/buildings.mjs` takes close-ups.
+* **Obstacles (`render/models/props.ts`).** Built like the real things: the arch you duck under is a **height-limit
+  gantry** (steel posts on concrete footings with hazard bands and "maximum height" signs, a girder with snow on it,
+  a yellow-and-black bar hanging on chains, amber lamps); the barrier is a road-works **barricade** (white boards with
+  diagonal reflective stripes clipped to the board, A-frame legs, sandbags, amber lamps); the ramp is a steel frame
+  under a deck plate with edge rails and anti-slip ridges; the snowman is hand-packed (lumpy balls, coal, twig
+  arms, a knitted scarf, a felt hat). `node e2e/obstacles.mjs` takes close-ups.
 * **The machines and the rider (`render/models/rider.ts`, `bikeloft.ts`).** Like the cars, the scooter, the dirt bike
   and the snowmobile are smooth lofted shells (leg shield and engine cover in one piece, tank and seat, a hull with a
   curved windscreen, skis with curled noses) with real mudguards, profiled tyres on rims with spokes, glossy paint
@@ -260,6 +266,7 @@ node e2e/clip.mjs     # records a highlight clip of a run in the browser, shares
 node e2e/zones.mjs, e2e/creatures.mjs, e2e/ui3.mjs   # screenshots of the new zones, creatures and screens
 node e2e/handover.mjs # the shopkeeper's hand-over and the throw to the customer, frame by frame, on both sides
 node e2e/buildings.mjs # close-ups of the village houses and the downtown buildings, by day
+node e2e/obstacles.mjs # close-ups of the gantry, the barricade, the ramp and the snowman
 node e2e/riders.mjs   # close-ups of the three machines and their riders from the quarter, side and behind
 node e2e/fx.mjs       # the post-processing camera on every rung of the ladder: WebGL errors, budgets, side-by-side PNGs
 node e2e/scenes.mjs   # hand-built situations → PNGs in e2e/out/scenes for visual review

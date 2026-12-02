@@ -210,34 +210,83 @@ const shadeHex = (c: number, f: number): THREE.Color => new THREE.Color(c).multi
 // Gameplay obstacles. Each geometry is built once and shared by every instance.
 // ---------------------------------------------------------------------------
 
+type P2 = [number, number];
+
+/** Keeps the part of a polygon with x between x0 and x1 (Sutherland–Hodgman against two vertical lines). */
+function clipX(poly: P2[], x0: number, x1: number): P2[] {
+  const cut = (pts: P2[], keep: (p: P2) => boolean, X: number): P2[] => {
+    const out: P2[] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const q = pts[(i + 1) % pts.length];
+      const kp = keep(p);
+      const kq = keep(q);
+      if (kp) out.push(p);
+      if (kp !== kq) out.push([X, p[1] + ((X - p[0]) / (q[0] - p[0])) * (q[1] - p[1])]);
+    }
+    return out;
+  };
+  return cut(cut(poly, (p) => p[0] >= x0, x0), (p) => p[0] <= x1, x1);
+}
+
+/**
+ * Diagonal stripes painted on a board (the way reflective sheeting is on a real barricade): parallelograms clipped to
+ * the board's outline, on both faces. The board is w wide, h high, d thick, centred at (x, y, z), facing ±Z.
+ */
+function diagonalStripes(b: GeoBuilder, x: number, y: number, z: number, w: number, h: number, d: number, period: number, color: number, lean = 1): void {
+  const slant = h * lean;
+  const sw = period / 2;
+  for (let x0 = -w / 2 - Math.abs(slant); x0 < w / 2; x0 += period) {
+    const poly: P2[] = lean >= 0
+      ? [[x0, -h / 2], [x0 + sw, -h / 2], [x0 + sw + slant, h / 2], [x0 + slant, h / 2]]
+      : [[x0 - slant, -h / 2], [x0 + sw - slant, -h / 2], [x0 + sw, h / 2], [x0, h / 2]];
+    const c = clipX(poly, -w / 2, w / 2);
+    if (c.length < 3) continue;
+    const geo = new THREE.ShapeGeometry(new THREE.Shape(c.map(([px, py]) => new THREE.Vector2(px, py))));
+    b.add(geo, color, x, y, z + d / 2 + 0.004, { ao: 0, noGround: true });
+    // the back face: the same stripes seen from behind (mirrored by turning the piece round)
+    b.add(geo.clone(), color, x, y, z - d / 2 - 0.004, { ry: Math.PI, ao: 0, noGround: true });
+  }
+}
+
+/** A road-works barricade: two white boards with red reflective stripes on A-frame legs, sandbags, amber lamps. */
 function barrierGeo(variant: number): GeoPair {
   const b = new GeoBuilder();
   const g = b.g;
   const sp = SPECS.barrier;
-  // A-frame legs
+  const legX = sp.w / 2 - 0.2;
+  const boardW = sp.w - 0.18;
+  const lean = variant % 2 === 0 ? 1 : -1;
+  // A-frame legs: two raked steel tubes meeting at the top rail, a rubber foot at the bottom
   for (const sx of [-1, 1]) {
-    b.limb(0.07, { x: sx * 1.12, y: 0.04, z: -0.3 }, { x: sx * 1.12, y: 0.78, z: 0 }, 0xe8ebf2);
-    b.limb(0.07, { x: sx * 1.12, y: 0.04, z: 0.3 }, { x: sx * 1.12, y: 0.78, z: 0 }, 0xe8ebf2);
-    b.rbox(0.2, 0.06, 0.78, 0.02, sx * 1.12, 0.03, 0, DARK, { ao: 0 });
-  }
-  // Striped planks
-  const segs = 7;
-  const w = (sp.w - 0.24) / segs;
-  for (const [y, h] of [
-    [0.66, 0.24],
-    [0.34, 0.22],
-  ] as const) {
-    for (let i = 0; i < segs; i++) {
-      const red = (i + (variant % 2)) % 2 === 0;
-      b.rbox(w + 0.005, h, 0.12, 0.03, -sp.w / 2 + 0.12 + w * (i + 0.5), y, 0, red ? 0xe0443c : 0xfbfdff, { ao: 0.12 });
+    for (const sz of [-1, 1]) {
+      b.limb(0.032, { x: sx * legX, y: 0.05, z: sz * 0.4 }, { x: sx * legX, y: 0.86, z: sz * 0.03 }, 0xdfe4ec);
+      b.box(0.1, 0.05, 0.22, sx * legX, 0.025, sz * 0.4, 0x2a2e38, { ao: 0, noGround: true });
     }
+    b.box(0.09, 0.09, 0.14, sx * legX, 0.86, 0, 0xdfe4ec, { ao: 0.1 });
+    // sandbags holding the frame down
+    b.rbox(0.5, 0.15, 0.3, 0.05, sx * (legX - 0.02), 0.1, 0.33, 0xb7a57c, { ao: 0.15, noGround: true });
+    b.rbox(0.44, 0.13, 0.28, 0.05, sx * (legX + 0.03), 0.09, -0.34, 0xaa9a72, { ao: 0.15, noGround: true });
+    b.sphere(0.2, sx * (legX - 0.02), 0.2, 0.33, SNOW, { sy: 0.35, sx: 1.4, ao: 0, seg: 6, noGround: true });
   }
-  b.rbox(sp.w - 0.1, 0.07, 0.2, 0.03, 0, 0.82, 0, SNOW, { ao: 0, noGround: true });
-  b.sphere(0.16, 0.9, 0.84, 0, SNOW, { sy: 0.5, ao: 0, seg: 6, noGround: true });
-  // Flashing lamps (orange)
-  for (const sx of [-1, 1]) g.sphere(0.1, sx * 1.12, 0.93, 0, 0xffa31a, { seg: 8 });
-  // Snow drifts at the feet
-  for (const sx of [-1, 1]) b.sphere(0.34, sx * 1.1, 0.02, 0.1, SNOW, { sy: 0.45, ao: 0.1, seg: 7, noGround: true });
+  // The boards: white, with red diagonal reflective bands, a rubber edge below
+  for (const [y, h] of [
+    [0.7, 0.22],
+    [0.38, 0.22],
+  ] as const) {
+    b.box(boardW, h, 0.05, 0, y, 0, 0xf6f8fb, { ao: 0.1 });
+    diagonalStripes(b, 0, y, 0, boardW, h, 0.05, 0.46, 0xd9352c, lean);
+    b.box(boardW, 0.025, 0.06, 0, y - h / 2 - 0.012, 0, 0x2a2e38, { ao: 0, noGround: true });
+  }
+  // snow on the top board and in a drift against it
+  b.box(boardW - 0.1, 0.05, 0.14, 0, 0.83, 0, SNOW, { ao: 0, noGround: true });
+  b.sphere(0.14, 0.7, 0.84, 0, SNOW, { sy: 0.5, ao: 0, seg: 6, noGround: true });
+  // Flashing lamps (amber) in their housings
+  for (const sx of [-1, 1]) {
+    b.box(0.18, 0.08, 0.18, sx * legX, 0.95, 0, 0x2a2e38, { ao: 0 });
+    g.sphere(0.09, sx * legX, 1.03, 0, 0xffa31a, { seg: 8 });
+    b.cyl(0.06, 0.09, 0.03, sx * legX, 1.1, 0, 0x2a2e38, { seg: 8, ao: 0, noGround: true });
+  }
   return { std: b.build(), glow: g.build() };
 }
 
@@ -245,68 +294,135 @@ function snowmanGeo(variant: number): GeoPair {
   const b = new GeoBuilder();
   const g = b.g;
   b.groundAO = 0.12;
-  b.sphere(0.5, 0, 0.45, 0, SNOW, { seg: 14, ao: 0.18 });
-  b.sphere(0.36, 0, 1.0, 0, SNOW, { seg: 14, ao: 0.1 });
-  b.sphere(0.27, 0, 1.4, 0, SNOW, { seg: 14, ao: 0.1 });
-  // Face towards +Z (the player)
-  b.cone(0.05, 0.3, 0, 1.38, 0.34, 0xff8a1f, { rx: Math.PI / 2, seg: 6, ao: 0 });
+  const COAL = 0x23232e;
+  // Three packed snowballs: each a lumpy cluster (hand-rolled snow is never a perfect sphere)
+  const ball = (r: number, y: number, seed: number): void => {
+    b.sphere(r, 0, y, 0, SNOW, { seg: 12, ao: 0.18 });
+    for (let i = 0; i < 3; i++) {
+      const a = seed + i * 2.1;
+      b.sphere(r * 0.42, Math.cos(a) * r * 0.66, y + Math.sin(a * 1.3) * r * 0.4, Math.sin(a) * r * 0.66, SNOW, { seg: 5, ao: 0.1, noGround: true });
+    }
+  };
+  ball(0.52, 0.46, 0.3);
+  ball(0.37, 1.02, 1.4);
+  ball(0.28, 1.43, 2.6);
+  // Face towards +Z (the player): coal eyes and mouth, a carrot nose
+  b.cone(0.055, 0.34, 0, 1.4, 0.4, 0xf27a1a, { rx: Math.PI / 2, seg: 7, ao: 0 });
   for (const sx of [-1, 1]) {
-    b.sphere(0.04, sx * 0.1, 1.48, 0.24, 0x23232e, { seg: 6, ao: 0 });
-    b.sphere(0.035, sx * 0.07, 1.3, 0.25, 0x23232e, { seg: 6, ao: 0 });
+    b.sphere(0.045, sx * 0.1, 1.5, 0.25, COAL, { sy: 1.2, sz: 0.6, seg: 6, ao: 0 });
+    b.sphere(0.03, sx * 0.1 + 0.012, 1.512, 0.28, 0xd8dde6, { seg: 4, ao: 0, noGround: true });
   }
-  for (const dy of [0.9, 1.05, 0.75]) b.sphere(0.04, 0, dy, 0.35, 0x23232e, { seg: 6, ao: 0 });
-  // Scarf
-  b.torus(0.28, 0.07, 0, 1.15, 0, 0xe0443c, { rx: Math.PI / 2, ao: 0 });
-  b.rbox(0.12, 0.34, 0.06, 0.02, 0.18, 0.95, 0.27, 0xe0443c, { ao: 0, rz: -0.2 });
-  // Stick arms
+  for (let i = 0; i < 5; i++) {
+    const a = -0.9 + i * 0.45;
+    b.sphere(0.028, Math.sin(a) * 0.14, 1.27 + (1 - Math.cos(a * 1.6)) * 0.05, 0.26 + Math.cos(a) * 0.04, COAL, { seg: 5, ao: 0 });
+  }
+  for (const dy of [0.92, 1.08, 0.76]) b.sphere(0.04, 0, dy, 0.37, COAL, { seg: 6, ao: 0 });
+  // A knitted scarf with stripes and tassels
+  b.torus(0.3, 0.075, 0, 1.17, 0, 0xe0443c, { rx: Math.PI / 2, ao: 0 });
+  b.torus(0.3, 0.03, 0, 1.19, 0, 0xfbfdff, { rx: Math.PI / 2, ao: 0 });
+  b.rbox(0.13, 0.4, 0.06, 0.02, 0.2, 0.95, 0.28, 0xe0443c, { ao: 0, rz: -0.2 });
+  b.rbox(0.135, 0.06, 0.065, 0.02, 0.22, 0.93, 0.285, 0xfbfdff, { ao: 0, rz: -0.2 });
+  for (let i = 0; i < 3; i++) b.box(0.025, 0.1, 0.03, 0.12 + i * 0.045 + 0.05, 0.74, 0.28, 0xe0443c, { ao: 0, noGround: true });
+  // Twig arms with forks
   for (const sx of [-1, 1]) {
-    b.limb(0.025, { x: sx * 0.3, y: 1.0, z: 0 }, { x: sx * 0.82, y: 1.3, z: 0.05 }, PAL.woodDark, { ao: 0 });
-    b.limb(0.018, { x: sx * 0.66, y: 1.22, z: 0.03 }, { x: sx * 0.86, y: 1.1, z: 0.05 }, PAL.woodDark, { ao: 0 });
+    b.limb(0.026, { x: sx * 0.3, y: 1.0, z: 0 }, { x: sx * 0.86, y: 1.32, z: 0.05 }, PAL.woodDark, { ao: 0 });
+    b.limb(0.018, { x: sx * 0.66, y: 1.22, z: 0.03 }, { x: sx * 0.9, y: 1.4, z: 0.05 }, PAL.woodDark, { ao: 0 });
+    b.limb(0.016, { x: sx * 0.72, y: 1.26, z: 0.03 }, { x: sx * 0.9, y: 1.12, z: 0.06 }, PAL.woodDark, { ao: 0 });
+    b.limb(0.014, { x: sx * 0.5, y: 1.12, z: 0.02 }, { x: sx * 0.62, y: 0.98, z: 0.04 }, PAL.woodDark, { ao: 0 });
   }
-  // Hat: top hat or bobble beanie
+  // Hat: a felt top hat with a ribbon and buckle, or a bobble beanie
   if (variant % 2 === 0) {
-    b.cyl(0.33, 0.33, 0.04, 0, 1.64, 0, 0x23232e, { seg: 12, ao: 0 });
-    b.cyl(0.2, 0.2, 0.3, 0, 1.8, 0, 0x23232e, { seg: 12, ao: 0 });
-    b.cyl(0.205, 0.205, 0.06, 0, 1.72, 0, 0xe0443c, { seg: 12, ao: 0 });
+    b.cyl(0.36, 0.36, 0.035, 0, 1.64, 0, COAL, { seg: 14, ao: 0 });
+    b.cyl(0.21, 0.23, 0.34, 0, 1.82, 0, COAL, { seg: 14, ao: 0.05 });
+    b.cyl(0.215, 0.215, 0.07, 0, 1.7, 0, 0xb02a25, { seg: 14, ao: 0 });
+    b.box(0.07, 0.08, 0.02, 0, 1.7, 0.22, 0xe6c64a, { ao: 0, noGround: true });
+    b.cyl(0.18, 0.18, 0.025, 0, 1.995, 0, SNOW, { seg: 10, ao: 0, noGround: true });
   } else {
-    b.sphere(0.27, 0, 1.55, 0, 0x2f9a58, { sy: 0.8, seg: 12, ao: 0 });
-    b.torus(0.25, 0.06, 0, 1.52, 0, SNOW, { rx: Math.PI / 2, ao: 0 });
-    b.sphere(0.08, 0, 1.78, 0, SNOW, { seg: 7, ao: 0 });
+    b.sphere(0.28, 0, 1.56, 0, 0x2f9a58, { sy: 0.8, seg: 12, ao: 0 });
+    b.torus(0.26, 0.065, 0, 1.52, 0, SNOW, { rx: Math.PI / 2, ao: 0 });
+    b.sphere(0.09, 0, 1.8, 0, SNOW, { seg: 7, ao: 0 });
   }
   return { std: b.build(), glow: g.build() };
 }
 
+/**
+ * A height-limit gantry across the whole road: two steel posts on concrete footings, a girder over the top and a low
+ * hazard-striped bar hanging from it on chains, so you have to duck. Signs on the posts, amber lamps, a string of lights.
+ */
 function archGeo(): GeoPair {
   const b = new GeoBuilder();
   const g = b.g;
-  const half = ROAD_HALF_WIDTH + 0.45;
-  const top = 3.0;
-  // Candy-cane posts
+  const half = ROAD_HALF_WIDTH + 0.6;
+  const topY = 3.6;
+  const steel = 0x9aa3b2;
+  const steelDark = 0x5a6373;
+  const clr = SPECS.arch.clearance;
+  const barH = 0.56;
+  const barY = clr + barH / 2;
+  const flat = { ao: 0, noGround: true } as const;
+
   for (const sx of [-1, 1]) {
-    const n = 10;
-    for (let i = 0; i < n; i++) {
-      b.cyl(0.2, 0.2, top / n + 0.005, sx * half, (i + 0.5) * (top / n), 0, i % 2 ? 0xfbfdff : 0xe0443c, { seg: 8, ao: 0.05 });
+    const x = sx * half;
+    // footing, base plate with bolts, the post, a cap with snow
+    b.box(1.1, 0.3, 1.1, x, 0.15, 0, 0xb6bbc6, { ao: 0.15 });
+    b.box(0.74, 0.07, 0.74, x, 0.335, 0, steelDark, { ao: 0.1 });
+    for (const dx of [-0.28, 0.28]) for (const dz of [-0.28, 0.28]) b.cyl(0.04, 0.04, 0.07, x + dx, 0.4, dz, steelDark, { seg: 6, ao: 0, noGround: true });
+    b.box(0.4, topY, 0.4, x, 0.37 + topY / 2, 0, steel, { ao: 0.22 });
+    for (const dz of [-1, 1]) b.box(0.07, 0.55, 0.12, x, 0.65, dz * 0.25, steelDark, { ao: 0.1, noGround: true }); // gusset ribs
+    b.box(0.5, 0.08, 0.5, x, topY + 0.41, 0, steelDark, { ao: 0.1, noGround: true });
+    b.box(0.46, 0.1, 0.46, x, topY + 0.5, 0, SNOW, flat);
+    b.sphere(0.18, x + sx * 0.05, topY + 0.55, 0.05, SNOW, { sy: 0.5, seg: 6, ao: 0, noGround: true });
+    // yellow-black hazard band on the lower post, and reflectors
+    b.box(0.41, 1.0, 0.41, x, 0.95, 0, 0xf2c200, { ao: 0.1, noGround: true });
+    diagonalStripes(b, x, 0.95, 0, 0.41, 1.0, 0.41, 0.34, 0x1b1e25, 1);
+    // round "maximum height" sign on the post, facing the rider
+    const sy = 2.6;
+    b.cyl(0.36, 0.36, 0.04, x, sy, 0.22, 0xf6f8fb, { rx: Math.PI / 2, seg: 18, ao: 0, noGround: true });
+    b.torus(0.31, 0.045, x, sy, 0.245, 0xd9352c, { ao: 0, noGround: true });
+    b.box(0.06, 0.34, 0.012, x, sy, 0.255, 0x1b1e25, flat);
+    for (const dy of [1, -1]) {
+      const tri = new THREE.Shape([new THREE.Vector2(-0.1, 0), new THREE.Vector2(0.1, 0), new THREE.Vector2(0, 0.1 * dy)]);
+      b.add(new THREE.ShapeGeometry(tri), 0x1b1e25, x, sy + dy * 0.17, 0.26, { ao: 0, noGround: true });
     }
-    b.rbox(0.6, 0.18, 0.6, 0.05, sx * half, 0.09, 0, DARK);
-    b.sphere(0.3, sx * half, top + 0.02, 0, SNOW, { sy: 0.7, seg: 8, ao: 0, noGround: true });
+    b.box(0.3, 0.05, 0.012, x, sy + 0.4, 0.255, 0xd9352c, flat);
+    // a post lamp
+    b.box(0.16, 0.08, 0.16, x, topY + 0.63, 0, 0x2a2e38, { ao: 0, noGround: true });
+    g.sphere(0.1, x, topY + 0.72, 0, 0xffa31a, { seg: 8 });
   }
-  // Cross beam (underside at the clearance height) with stripes
-  const y = SPECS.arch.clearance + 0.32;
-  const n = 16;
-  const w = (half * 2) / n;
-  for (let i = 0; i < n; i++) {
-    b.box(w + 0.005, 0.62, 0.5, -half + w * (i + 0.5), y, 0, i % 2 ? 0xfbfdff : 0xe0443c, { ao: 0.12, noGround: true });
-  }
-  b.rbox(half * 2 + 0.2, 0.16, 0.62, 0.06, 0, y + 0.4, 0, SNOW, { ao: 0, noGround: true });
-  // Garland + lights hanging in front of the beam
-  garland(b, g, { x: -half, y: y + 0.55, z: 0.32 }, { x: half, y: y + 0.55, z: 0.32 }, 0.4);
-  lightString(g, b, { x: -half, y: y - 0.2, z: 0.34 }, { x: half, y: y - 0.2, z: 0.34 }, 0.15, 1);
-  // Big bows on the posts
+  // The girder across the top (a box section with a bottom flange) and its snow
+  const span = half * 2;
+  b.box(span, 0.42, 0.32, 0, topY - 0.05 + 0.37, 0, steel, { ao: 0.2, noGround: true });
+  b.box(span, 0.06, 0.4, 0, topY - 0.28 + 0.37, 0, steelDark, { ao: 0.1, noGround: true });
+  b.box(span - 0.1, 0.12, 0.38, 0, topY + 0.2 + 0.37, 0, SNOW, flat);
+  for (let x = -half + 0.7; x < half - 0.3; x += 1.4) b.box(0.05, 0.38, 0.34, x, topY - 0.05 + 0.37, 0, steelDark, { ao: 0, noGround: true });
+  // The hanging bar: yellow with black diagonal stripes front and back, a rubber strip underneath, reflectors at the ends
+  const barW = span - 0.9;
+  b.box(barW, barH, 0.34, 0, barY, 0, 0xf2c200, { ao: 0.12 });
+  diagonalStripes(b, 0, barY, 0, barW, barH, 0.34, 0.62, 0x1b1e25, 1);
+  b.box(barW, 0.06, 0.36, 0, clr - 0.03, 0, 0x2a2e38, { ao: 0, noGround: true });
   for (const sx of [-1, 1]) {
-    b.sphere(0.22, sx * half - 0.2, 2.15, 0.28, PAL.red, { sx: 1.2, sy: 0.8, seg: 8, ao: 0 });
-    b.sphere(0.22, sx * half + 0.2, 2.15, 0.28, PAL.red, { sx: 1.2, sy: 0.8, seg: 8, ao: 0 });
-    b.sphere(0.1, sx * half, 2.15, 0.3, 0xc0302a, { seg: 6, ao: 0 });
+    b.box(0.22, 0.2, 0.01, sx * (barW / 2 - 0.2), barY, 0.176, 0xf6f8fb, flat);
+    b.box(0.18, 0.16, 0.012, sx * (barW / 2 - 0.2), barY, 0.178, 0xd9352c, flat);
   }
+  b.box(barW - 0.12, 0.05, 0.3, 0, barY + barH / 2 + 0.03, 0, SNOW, flat);
+  for (let i = 0; i < 4; i++) b.sphere(0.2, -barW / 2 + 0.7 + i * (barW / 4), barY + barH / 2 + 0.05, 0, SNOW, { sy: 0.4, seg: 6, ao: 0, noGround: true });
+  // Chains from the girder: links as short dark cylinders alternating in direction
+  for (const x of [-barW / 2 + 0.5, -barW / 6, barW / 6, barW / 2 - 0.5]) {
+    const y0 = topY - 0.3 + 0.37;
+    const y1 = barY + barH / 2;
+    const n = Math.max(3, Math.round((y0 - y1) / 0.16));
+    for (let i = 0; i < n; i++) {
+      const y = y0 - ((i + 0.5) * (y0 - y1)) / n;
+      b.cyl(0.028, 0.028, (y0 - y1) / n - 0.01, x, y, i % 2 ? 0.02 : -0.02, steelDark, { seg: 5, ao: 0, noGround: true });
+    }
+    b.sphere(0.06, x, y0 + 0.02, 0, steelDark, { seg: 6, ao: 0, noGround: true });
+  }
+  // Warning lamps on the bar and a string of festive lights under the girder
+  for (const sx of [-1, 1]) {
+    g.sphere(0.08, sx * (barW / 2 - 0.55), barY + barH / 2 + 0.14, 0.12, 0xffa31a, { seg: 8 });
+    b.box(0.12, 0.06, 0.12, sx * (barW / 2 - 0.55), barY + barH / 2 + 0.06, 0.12, 0x2a2e38, flat);
+  }
+  lightString(g, b, { x: -half + 0.3, y: topY - 0.35 + 0.37, z: 0.22 }, { x: half - 0.3, y: topY - 0.35 + 0.37, z: 0.22 }, 0.25, 1);
   return { std: b.build(), glow: g.build() };
 }
 
@@ -327,9 +443,22 @@ function rampGeo(mega = false): GeoPair {
   wedge.translate(0, 0, -W / 2);
   wedge.rotateY(Math.PI / 2); // forward -> -Z, depth -> X
   b.groundAO = 0.05;
-  b.add(wedge, mega ? 0x3f86dc : 0xffc61a, 0, 0, 0, { ao: 0.18 });
-  // Rear lip + hazard stripes along the high edge
   const slope = Math.atan2(H, L);
+  const slopeLen = Math.hypot(L, H);
+  const deckCol = mega ? 0x3f86dc : 0xffc61a;
+  // A steel frame (the wedge, painted dark) under a deck plate in the ramp's own colour that overhangs the sides a little
+  b.add(wedge, 0x4b5362, 0, 0, 0, { ao: 0.2 });
+  b.box(W + 0.06, 0.07, slopeLen, 0, H / 2 + 0.045 * (L / slopeLen), 0.045 * (H / slopeLen), deckCol, { rx: slope, ao: 0.16, noGround: true });
+  // Edge rails along both sides, and the frame's ribs showing under the deck
+  for (const sx of [-1, 1]) {
+    b.limb(0.055, { x: sx * (W / 2 + 0.03), y: 0.06, z: L / 2 }, { x: sx * (W / 2 + 0.03), y: H + 0.04, z: -L / 2 }, 0x2f3542, { ao: 0, noGround: true });
+    for (const f of [0.25, 0.5, 0.75]) b.box(0.05, Math.max(0.1, H * f - 0.08), 0.09, sx * (W / 2 + 0.03), Math.max(0.1, H * f - 0.08) / 2 + 0.04, L / 2 - L * f, 0x3a4150, { ao: 0, noGround: true });
+  }
+  // Anti-slip ridges across the deck
+  for (const f of [0.12, 0.22, 0.34, 0.46, 0.58, 0.7, 0.82]) {
+    b.box(W - 0.3, 0.03, 0.06, 0, H * f + 0.13, L / 2 - L * f - 0.0, new THREE.Color(deckCol).multiplyScalar(0.8), { rx: slope, ao: 0, noGround: true });
+  }
+  // Rear lip + hazard stripes along the high edge
   b.rbox(W + 0.08, 0.22, 0.34, 0.08, 0, H - 0.05, -L / 2 + 0.05, 0x2b2f3a, { ao: 0 });
   // Chevrons on the slope surface
   const chev = new THREE.Shape();
@@ -348,7 +477,7 @@ function rampGeo(mega = false): GeoPair {
     const g2 = chevGeo.clone();
     // The chevron lies in XY; stand it on the slope facing up and forward (-Z).
     g2.rotateX(-Math.PI / 2 + slope);
-    b.add(g2, mega ? 0xf4f8ff : 0x1c1f28, 0, y + 0.05, -along, { ao: 0, noGround: true });
+    b.add(g2, mega ? 0xf4f8ff : 0x1c1f28, 0, y + 0.13, -along, { ao: 0, noGround: true });
   }
   if (mega) {
     // Flag poles and a string of lights along the lip, so the launch point reads from afar.
