@@ -18,6 +18,7 @@ import { MAX_GIFTS, rollGift, type GiftRoll } from './gifts';
 import { activeEvent, daysLeft, daysToTarget, eventGoldBonus } from './events';
 import { DroneView, CompanionView } from './render/creatures';
 import { HazardSigns } from './render/hazards';
+import { TrailView, type TrailKind } from './render/trail';
 import { CameraRig } from './render/camera';
 import { Environment } from './render/environment';
 import { Particles, Snowfall } from './render/particles';
@@ -69,6 +70,8 @@ export class App {
   readonly drone = new DroneView();
   readonly companion = new CompanionView();
   readonly hazards = new HazardSigns();
+  /** The marks the vehicle leaves in the snow. */
+  readonly trail = new TrailView();
   /** The online boards, when a backend is configured at build time (see platform/remote.ts). */
   readonly remote: RemoteBoard | null = RemoteBoard.fromEnv();
   readonly fx = new Particles();
@@ -101,7 +104,7 @@ export class App {
     this.stage = new Stage(canvas);
     this.cam = new CameraRig(this.stage.camera);
     this.atmosphere = new Atmosphere(this.stage, this.snow);
-    this.stage.scene.add(this.env.group, this.traffic.group, this.stops.group, this.powerups.group, this.coins.mesh, this.player.root, this.companion.root, this.drone.root, this.hazards.group, this.fx.points, this.snow.points);
+    this.stage.scene.add(this.env.group, this.traffic.group, this.stops.group, this.powerups.group, this.coins.mesh, this.trail.mesh, this.player.root, this.companion.root, this.drone.root, this.hazards.group, this.fx.points, this.snow.points);
 
     this.audio.setMuted(this.profile.muted);
     const lang: Lang = this.profile.lang ?? detectLang();
@@ -566,6 +569,7 @@ export class App {
     this.companion.setCompanion(daily ? null : this.profile.companion);
     g.reset(daily ? dailySeed(this.runDay) : Math.floor(Math.random() * 1e9), opts);
     this.player.reset();
+    this.trail.reset();
     this.fx.clear();
     this.cam.setMode('follow');
     this.phase = 'playing';
@@ -623,6 +627,7 @@ export class App {
     this.audio.unlock();
     this.game.reset();
     this.player.reset();
+    this.trail.reset();
     this.fx.clear();
     this.cam.reset();
     this.phase = 'menu';
@@ -703,6 +708,7 @@ export class App {
     this.revived = true;
     this.game.revive();
     this.player.reset();
+    this.trail.reset();
     this.fx.clear();
     this.phase = 'playing';
     this.input.enabled = true;
@@ -894,6 +900,7 @@ export class App {
     this.phase = 'replay';
     this.input.enabled = false;
     this.player.reset();
+    this.trail.reset();
     this.fx.clear();
     this.cam.reset();
     this.cam.setMode('follow');
@@ -972,6 +979,7 @@ export class App {
     this.game = r.saved;
     this.phase = 'dead';
     this.player.reset();
+    this.trail.reset();
     this.fx.clear();
     this.player.crash(this.game);
     this.companion.setCompanion(this.mode === 'daily' ? null : this.profile.companion);
@@ -1108,6 +1116,7 @@ export class App {
     this.companion.update(g, this.phase === 'paused' ? 0 : dt, this.time, this.phase === 'playing' || this.phase === 'replay');
     this.hazards.sync(g, this.time);
     this.player.update(g, this.phase === 'paused' ? 0 : dt, this.time, this.fx);
+    this.updateTrail(g);
     this.cam.update(g, this.phase === 'paused' ? 0 : dt, this.stage.baseFov, this.player.anchor.position);
     this.atmosphere.update(g.p.s);
     this.stage.followSun(g.p.x * 0.5, -6);
@@ -1144,6 +1153,14 @@ export class App {
 
     if (render) this.stage.render();
     this.measure(dt);
+  }
+
+  /** The marks in the snow: what the road is made of decides how they look, the scene's light how bright. */
+  private updateTrail(g: Game): void {
+    const theme = this.env.themeAt(Math.floor(g.p.s / CFG.track.chunkLength));
+    const kind: TrailKind = this.atmosphere.tunnel > 0.5 ? 'dry' : g.onIce ? 'ice' : theme === 'village' || theme === 'lake' ? 'snow' : 'slush';
+    this.trail.setVehicle(SKINS[this.profile.skin]?.vehicle ?? 'scooter');
+    this.trail.update(g, kind, 1 - 0.5 * this.atmosphere.night - 0.35 * this.atmosphere.tunnel);
   }
 
   /** Names a new scenery zone (frozen lake, harbour) and the mountain tunnel as the rider reaches them. */
@@ -1276,6 +1293,7 @@ export class App {
         case 'revive':
           if (this.phase === 'replay') {
             this.player.reset();
+    this.trail.reset();
             this.fx.clear();
             this.audio.power();
           }

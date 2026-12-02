@@ -98,6 +98,10 @@ pressed up to 0.16 s before landing is buffered.
   player name and the language (see below).
 * **Languages**: English, Türkçe, Deutsch, Español, Français, Português, Русский, Italiano — picked from the device
   language, changeable in the settings.
+* **Marks in the snow** (`render/trail.ts`): the vehicle presses a groove into the snow with pushed-up edges that
+  follows every lane change; a snowmobile leaves its two ski lines and a wide track. The line breaks while you are
+  in the air, shows as dark wet lines on a plain road, white scratches on ice, and fades at night and in the
+  tunnel. One mesh, one draw call.
 * **Best runs**: a local top-ten board.
 * **Guided first run**: the very first run is a harmless tutorial (lane, jump, duck, take an order, deliver);
   missed lessons are offered again and it can be skipped.
@@ -180,7 +184,7 @@ Key decisions:
 ## Testing
 
 ```bash
-npm test         # 139 unit tests: control feel, collisions, ramps, the order loop (pick-up, carry, deliver,
+npm test         # 145 unit tests: control feel, collisions, ramps, the order loop (pick-up, carry, deliver,
                  # rewards, tips), power-ups, combo, near misses, tricks, the day/night/ice cycle, moving
                  # obstacles, missions and the tutorial, special orders, the drone, upgrades and companions, the mountain ramp,
                  # exact replays (second chances included) and hostile ones, seasons, saves, translations, determinism,

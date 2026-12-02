@@ -118,6 +118,25 @@ async function open({ date = '2026-12-10T10:00:00', profile = {}, locale = 'en-U
   await context.close();
 }
 
+// =============================== marks in the snow ================================================================================
+{
+  const { page, tap, adv, context } = await open();
+  await tap('#btnPlay');
+  await adv(0.3);
+  await page.evaluate(() => { const g = window.app.game; g.freezeTrack = true; g.obstacles = []; g.pickups = []; g.stops = []; g.droneDueS = 1e9; });
+  await adv(2.5);
+  const riding = await page.evaluate(() => { const t = window.app.trail; return { on: t.buffer.points.filter((p) => p.on).length, drawn: t.mesh.geometry.drawRange.count, kind: t.buffer.points[0]?.kind }; });
+  check('riding leaves marks in the snow, drawn as one mesh', riding.on >= 20 && riding.drawn > 0 && riding.kind === 'snow', JSON.stringify(riding));
+  await page.evaluate(() => window.app.game.command('jump'));
+  await adv(0.35);
+  const air = await page.evaluate(() => window.app.trail.buffer.points.filter((p) => !p.on).length);
+  await adv(1.2);
+  check('the line is cut while the bike is in the air', air === 1 && (await page.evaluate(() => window.app.trail.buffer.points.some((p) => !p.on))));
+  await page.evaluate(() => { const g = window.app.game; window.app.trail.reset(); window.app.startRun(); });
+  check('a new run starts with a clean road', (await page.evaluate(() => window.app.trail.buffer.points.length)) === 0);
+  await context.close();
+}
+
 // =============================== special orders ====================================================================
 {
   const { page, tap, adv, context } = await open();
