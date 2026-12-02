@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
+import * as Sharing from 'expo-sharing';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Platform, StyleSheet, View } from 'react-native';
@@ -58,12 +60,25 @@ type GameMessage =
   | { type: 'haptic'; kind: 'light' | 'medium' | 'heavy' | 'success' | 'error' }
   | { type: 'ad'; placement: string; id: number }
   | { type: 'save'; key: string; value: unknown }
+  | { type: 'shareFile'; name: string; mime: string; data: string; text: string }
   | { type: 'pause' | 'resume' | 'runStart' | 'crash' };
 
 /** Sends a command into the page. The game listens for `message` events on window and document. */
 const toPage = (cmd: object): string =>
   `(function(){var m=${JSON.stringify(JSON.stringify(cmd))};` +
   `try{window.dispatchEvent(new MessageEvent('message',{data:m}));}catch(e){}true;})();`;
+
+/** The game hands over a recorded clip or a picture (base64): save it to the cache and open the system share sheet. */
+async function shareFile(msg: { name: string; mime: string; data: string; text: string }): Promise<void> {
+  try {
+    const name = msg.name.replace(/[^\w.-]/g, '').slice(0, 60) || 'snow-courier';
+    const uri = `${FileSystem.cacheDirectory}${name}`;
+    await FileSystem.writeAsStringAsync(uri, msg.data, { encoding: FileSystem.EncodingType.Base64 });
+    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: msg.mime, dialogTitle: msg.text });
+  } catch {
+    /* the player closed the sheet or storage is full: nothing to do */
+  }
+}
 
 function playHaptic(kind: 'light' | 'medium' | 'heavy' | 'success' | 'error'): void {
   switch (kind) {
@@ -143,6 +158,7 @@ export default function App() {
       const id = msg.id;
       void showRewarded().then((result) => web.current?.injectJavaScript(toPage({ type: 'adResult', id, result })));
     }
+    else if (msg.type === 'shareFile' && typeof msg.data === 'string' && msg.data.length < 40_000_000) void shareFile(msg);
     else if (msg.type === 'save' && KEYS.includes(msg.key)) {
       void AsyncStorage.setItem(STORAGE_PREFIX + msg.key, JSON.stringify(msg.value));
     }

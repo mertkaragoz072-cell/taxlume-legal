@@ -34,7 +34,14 @@ const VIBRATION: Record<HapticKind, number | number[]> = {
   error: [40, 40, 90],
 };
 
+let hapticsOn = true;
+/** The settings switch for vibration (off = nothing is sent to the phone). */
+export const setHapticsEnabled = (on: boolean): void => {
+  hapticsOn = on;
+};
+
 export function haptic(kind: HapticKind): void {
+  if (!hapticsOn) return;
   if (isNative()) {
     post('haptic', { kind });
     return;

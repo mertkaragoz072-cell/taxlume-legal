@@ -1,13 +1,23 @@
 import { Autopilot } from './core/bot';
 import { Game } from './core/game';
+import { logOf, startReplay, stepReplay, type ReplayLog } from './core/replay';
+import { COMPANIONS, UPGRADES, upgradeCost, maxLevel, type CompanionId, type GameOptions, type UpgradeId } from './core/progression';
 import type { GameEvent } from './core/types';
 import { AudioFx } from './audio/audio';
 import { SwipeInput } from './input/swipe';
-import { achName, missionText, t, type Lang, type StrKey } from './i18n';
-import { haptic, isNative, onNativeCommand, post } from './platform/bridge';
+import { achName, detectLang, fill, missionText, t, type Lang, type StrKey } from './i18n';
+import { haptic, isNative, onNativeCommand, post, setHapticsEnabled } from './platform/bridge';
 import { NativeAds, SimulatedAds, type Ads } from './platform/ads';
 import { insertScore } from './leaderboard';
 import { loadProfile, saveProfile, type Profile } from './platform/storage';
+import { RemoteBoard, type RemoteEntry } from './platform/remote';
+import { cleanName, cleanSettings, type Settings } from './settings';
+import { applyDailyRun, dailySeed, DAILY_TIERS, rollDaily } from './daily';
+import { claimStreak, STREAK_REWARDS, streakStatus } from './streak';
+import { MAX_GIFTS, rollGift, type GiftRoll } from './gifts';
+import { activeEvent, daysLeft, daysToTarget, eventGoldBonus } from './events';
+import { DroneView, CompanionView } from './render/creatures';
+import { HazardSigns } from './render/hazards';
 import { CameraRig } from './render/camera';
 import { Environment } from './render/environment';
 import { Particles, Snowfall } from './render/particles';
@@ -17,15 +27,15 @@ import { CoinView, prewarmTraffic, TrafficView } from './render/traffic';
 import { StopsView } from './render/stops';
 import { Atmosphere } from './render/atmosphere';
 import { Tutorial, type TutorialStep } from './tutorial';
-import { Ui, type HudState, type MissionsView } from './ui/ui';
+import { Ui, type GameOverData, type HudState, type MissionsView, type UiHandlers } from './ui/ui';
 import { PAL } from './render/palette';
 import { CFG, laneX } from './core/config';
 import { PowerupView } from './render/powerups';
 import { POWER_COLORS } from './render/models/powerups';
 import { SKINS } from './skins';
-import { ACHIEVEMENTS, applyRun, dayKey, emptyState, missionById, missionValue, rollDay, type MissionState } from './missions';
+import { ACHIEVEMENTS, applyRun, dayKey, emptyState, fixTotals, missionById, missionValue, rollDay, type MissionState } from './missions';
 
-export type Phase = 'loading' | 'menu' | 'playing' | 'paused' | 'dead';
+export type Phase = 'loading' | 'menu' | 'playing' | 'paused' | 'dead' | 'replay';
 
 export interface Stats {
   fps: number;
@@ -33,6 +43,9 @@ export interface Stats {
   triangles: number;
   quality: number;
 }
+
+/** Simulation steps of the crash slide shown at the end of a clip. */
+const CRASH_TAIL = 80;
 
 /** Render quality ladder: the loop steps down (never back up) when frames take too long. */
 const QUALITY = [
@@ -45,13 +58,19 @@ const QUALITY = [
 /** Wires the simulation to the 3D scene, UI, audio and input, and runs the frame loop. */
 export class App {
   readonly stage: Stage;
-  readonly game = new Game(Math.floor(Math.random() * 1e9));
+  /** The simulation being shown: the live run, or the replay while a clip plays. */
+  game = new Game(Math.floor(Math.random() * 1e9));
   readonly env = new Environment();
   readonly traffic = new TrafficView();
   readonly stops = new StopsView();
   readonly powerups = new PowerupView();
   readonly coins = new CoinView();
   readonly player = new PlayerView();
+  readonly drone = new DroneView();
+  readonly companion = new CompanionView();
+  readonly hazards = new HazardSigns();
+  /** The online boards, when a backend is configured at build time (see platform/remote.ts). */
+  readonly remote: RemoteBoard | null = RemoteBoard.fromEnv();
   readonly fx = new Particles();
   readonly snow = new Snowfall();
   readonly cam: CameraRig;
@@ -70,6 +89,8 @@ export class App {
 
   private quality = 0;
   private lockQuality = false;
+  /** Settings: battery saver draws 30 frames per second. */
+  private capFps = false;
   private slowFor = 0;
   private fpsAcc = 0;
   private fpsFrames = 0;
@@ -80,16 +101,17 @@ export class App {
     this.stage = new Stage(canvas);
     this.cam = new CameraRig(this.stage.camera);
     this.atmosphere = new Atmosphere(this.stage, this.snow);
-    this.stage.scene.add(this.env.group, this.traffic.group, this.stops.group, this.powerups.group, this.coins.mesh, this.player.root, this.fx.points, this.snow.points);
+    this.stage.scene.add(this.env.group, this.traffic.group, this.stops.group, this.powerups.group, this.coins.mesh, this.player.root, this.companion.root, this.drone.root, this.hazards.group, this.fx.points, this.snow.points);
 
     this.audio.setMuted(this.profile.muted);
+    const lang: Lang = this.profile.lang ?? detectLang();
     this.ui = new Ui(
       uiRoot,
       {
         onPlay: () => this.startRun(),
         onPause: () => this.pause(),
         onResume: () => this.resume(),
-        onRestart: () => this.startRun(),
+        onRestart: () => this.startRun(this.mode === 'daily'),
         onHome: () => this.toMenu(),
         onToggleSound: () => {
           this.audio.unlock();
@@ -99,27 +121,36 @@ export class App {
           this.audio.click();
           return !this.profile.muted;
         },
-        onToggleLang: () => {
-          const next: Lang = this.ui.lang === 'tr' ? 'en' : 'tr';
-          this.profile.lang = next;
+        settings: () => this.profile.settings,
+        setSettings: (patch) => this.setSettings(patch),
+        onLang: (l) => {
+          this.profile.lang = l;
           saveProfile(this.profile);
-          return next;
+          this.refreshMenu();
         },
-        garage: () => ({
-          wallet: this.wallet,
-          owned: this.profile.owned,
-          skin: this.profile.skin,
-          skins: SKINS.map((k) => ({ price: k.price, colors: [k.bike, k.jacket, k.helmet] as [number, number, number] })),
-        }),
+        garage: () => this.garageView(),
         pickSkin: (i) => this.pickSkin(i),
+        pickCompanion: (id) => this.pickCompanion(id),
+        buyUpgrade: (id) => this.buyUpgrade(id),
+        daily: () => this.dailyView(),
+        onDailyPlay: () => this.startRun(true),
+        worldBoard: (mode) => this.worldBoard(mode),
+        streak: () => this.streakView(),
+        claimStreak: () => this.claimDaily(),
+        giftCount: () => this.profile.gifts,
+        openGift: () => this.openGift(),
+        onShare: () => this.share(),
+        onClipShare: () => void this.shareClip(),
+        onClipClose: () => this.closeClip(),
         missions: () => this.missionsView(),
         onGarage: (open) => this.cam.setGarage(open),
         onSkipTutorial: () => this.endTutorial(),
         onDouble: () => this.doubleGold(),
         board: () => this.profile.board,
       },
-      this.profile.lang ?? undefined,
+      lang,
     );
+    this.applySettings();
     const adMs = Number(new URLSearchParams(location.search).get('adms')) || 4000;
     this.ads = isNative() ? new NativeAds() : new SimulatedAds((ms) => this.ui.playTestAd(ms), adMs);
     this.ui.setSoundIcon(!this.profile.muted);
@@ -155,7 +186,7 @@ export class App {
         if (this.phase === 'playing') this.pause();
         else if (this.phase === 'paused') this.resume();
       } else if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'menu' && !onButton) this.startRun();
-      else if (e.key === 'Enter' && this.phase === 'dead' && this.overTimer <= 0 && !onButton) this.startRun();
+      else if (e.key === 'Enter' && this.phase === 'dead' && this.overTimer <= 0 && !this.deadBusy && !onButton) this.startRun(this.mode === 'daily');
     });
   }
 
@@ -178,14 +209,14 @@ export class App {
   private missionState(): MissionState {
     const today = dayKey();
     const p = this.profile;
-    p.missions = rollDay(p.missions ?? emptyState(today), today);
+    p.missions = fixTotals(rollDay(p.missions ?? emptyState(today), today));
     return p.missions;
   }
 
   private missionsView(): MissionsView {
     const st = this.missionState();
     const lang = this.ui.lang;
-    const ctx = { ownedSkins: this.profile.owned.length, totalSkins: SKINS.length };
+    const ctx = this.achievementCtx();
     return {
       daily: st.ids.flatMap((id) => {
         const m = missionById(id);
@@ -229,7 +260,37 @@ export class App {
     return Math.max(0, this.profile.totalCoins - this.profile.spent);
   }
 
-  private pickSkin(i: number): 'equipped' | 'bought' | 'poor' {
+  /** Wardrobe progress counts the outfits that are always on sale, not the seasonal ones. */
+  private achievementCtx(): { ownedSkins: number; totalSkins: number } {
+    const regular = SKINS.map((k, i) => ({ k, i })).filter((x) => !x.k.event);
+    return { ownedSkins: regular.filter((x) => this.profile.owned.includes(x.i)).length, totalSkins: regular.length };
+  }
+
+  /** Is this outfit on sale right now? Regular ones always; seasonal ones while their event is on. */
+  private skinOnSale(i: number): boolean {
+    const e = SKINS[i]?.event;
+    return !e || activeEvent()?.id === e;
+  }
+
+  private garageView(): ReturnType<UiHandlers['garage']> {
+    const p = this.profile;
+    const ev = activeEvent();
+    return {
+      wallet: this.wallet,
+      owned: p.owned,
+      skin: p.skin,
+      skins: SKINS.map((k) => ({
+        price: k.price,
+        colors: [k.bike, k.jacket, k.helmet] as [number, number, number],
+        season: k.event ? { open: ev?.id === k.event, daysLeft: ev?.id === k.event ? daysLeft(ev) : 0 } : undefined,
+      })),
+      companions: COMPANIONS.map((c, index) => ({ id: c.id, index, price: c.price, owned: p.companions.includes(c.id) })),
+      companion: p.companion,
+      upgrades: UPGRADES.map((u) => ({ id: u.id, level: p.upgrades[u.id], max: maxLevel(u.id), cost: upgradeCost(u.id, p.upgrades[u.id]) })),
+    };
+  }
+
+  private pickSkin(i: number): 'equipped' | 'bought' | 'poor' | 'season' {
     const p = this.profile;
     const skin = SKINS[i];
     if (!skin) return 'poor';
@@ -240,6 +301,10 @@ export class App {
       this.audio.click();
       saveProfile(p);
       return 'equipped';
+    }
+    if (!this.skinOnSale(i)) {
+      this.audio.bump();
+      return 'season';
     }
     if (this.wallet < skin.price) {
       this.audio.bump();
@@ -254,6 +319,163 @@ export class App {
     saveProfile(p);
     this.ui.setWallet(this.wallet);
     return 'bought';
+  }
+
+  private pickCompanion(id: CompanionId | null): 'equipped' | 'bought' | 'poor' {
+    const p = this.profile;
+    this.audio.unlock();
+    if (id === null || p.companions.includes(id)) {
+      p.companion = id;
+      this.companion.setCompanion(id);
+      this.audio.click();
+      saveProfile(p);
+      return 'equipped';
+    }
+    const def = COMPANIONS.find((c) => c.id === id);
+    if (!def || this.wallet < def.price) {
+      this.audio.bump();
+      return 'poor';
+    }
+    p.spent += def.price;
+    p.companions.push(id);
+    p.companion = id;
+    this.companion.setCompanion(id);
+    this.audio.buy();
+    haptic('success');
+    saveProfile(p);
+    this.ui.setWallet(this.wallet);
+    return 'bought';
+  }
+
+  private buyUpgrade(id: UpgradeId): 'bought' | 'poor' | 'max' {
+    const p = this.profile;
+    this.audio.unlock();
+    const cost = upgradeCost(id, p.upgrades[id]);
+    if (cost === null) return 'max';
+    if (this.wallet < cost) {
+      this.audio.bump();
+      return 'poor';
+    }
+    p.spent += cost;
+    p.upgrades = { ...p.upgrades, [id]: p.upgrades[id] + 1 };
+    this.audio.buy();
+    haptic('success');
+    saveProfile(p);
+    this.ui.setWallet(this.wallet);
+    return 'bought';
+  }
+
+  // --- settings --------------------------------------------------------------------------
+
+  private setSettings(patch: Partial<Settings>): Settings {
+    const next = cleanSettings({ ...this.profile.settings, ...patch });
+    this.profile.settings = next;
+    saveProfile(this.profile);
+    this.applySettings();
+    return next;
+  }
+
+  /** Pushes the settings into audio, haptics, the camera, the HUD layout and the quality ladder. */
+  private applySettings(): void {
+    const s = this.profile.settings;
+    this.audio.setMusicEnabled(s.music);
+    this.audio.setSfxEnabled(s.sfx);
+    setHapticsEnabled(s.haptics);
+    this.cam.reduceMotion = s.reduceMotion;
+    this.atmosphere.calm = s.reduceMotion;
+    this.hazards.enabled = s.colorAssist;
+    this.ui.setLayout(s);
+    this.capFps = s.quality === 'saver';
+    if (s.quality === 'auto') this.setQualityLock(null);
+    else this.setQualityLock(s.quality === 'high' ? 0 : 2);
+  }
+
+  // --- the daily challenge, daily bonus, gifts, events --------------------------------------------
+
+  private dailyView(): ReturnType<UiHandlers['daily']> {
+    const d = (this.profile.daily = rollDaily(this.profile.daily));
+    return {
+      date: d.day,
+      tiers: DAILY_TIERS.map((t2, i) => ({ id: t2.id, distance: t2.distance, reward: t2.reward, reached: i < d.tiers })),
+      best: d.best,
+      bestDistance: d.bestDistance,
+      tries: d.tries,
+    };
+  }
+
+  /** A readable name for the online boards: the chosen one, or "Courier" plus four digits from this install's id. */
+  private boardName(): string {
+    const n = cleanName(this.profile.settings.name);
+    if (n) return n;
+    let h = 0;
+    for (const ch of this.profile.player) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return `${t(this.ui.lang, 'namePlaceholder')}${String(h % 10000).padStart(4, '0')}`.slice(0, 14);
+  }
+
+  private async worldBoard(mode: 'daily' | 'endless'): Promise<RemoteEntry[] | null | 'off'> {
+    if (!this.remote) return 'off';
+    return this.remote.top(mode, mode === 'daily' ? dayKey() : 'all');
+  }
+
+  private streakView(): ReturnType<UiHandlers['streak']> {
+    const st = streakStatus(this.profile.streak);
+    return {
+      canClaim: st.canClaim,
+      days: STREAK_REWARDS.map((reward, i) => ({
+        reward,
+        gift: i === STREAK_REWARDS.length - 1,
+        state: i + 1 < st.day ? 'done' : i + 1 === st.day ? 'today' : 'later',
+      })),
+    };
+  }
+
+  private claimDaily(): { gold: number; gift: boolean } | null {
+    const c = claimStreak(this.profile.streak);
+    if (!c) return null;
+    const p = this.profile;
+    p.streak = c.streak;
+    p.totalCoins += c.gold;
+    if (c.gift) this.addGift();
+    saveProfile(p);
+    this.audio.unlock();
+    this.audio.buy();
+    haptic('success');
+    this.ui.setWallet(this.wallet);
+    this.refreshMenu();
+    return { gold: c.gold, gift: c.gift };
+  }
+
+  private addGift(): void {
+    this.profile.gifts = Math.min(MAX_GIFTS, this.profile.gifts + 1);
+  }
+
+  private openGift(): GiftRoll | null {
+    const p = this.profile;
+    if (p.gifts <= 0) return null;
+    const prize = rollGift();
+    p.gifts -= 1;
+    p.totalCoins += prize.gold;
+    saveProfile(p);
+    this.audio.unlock();
+    this.audio.gift(prize.jackpot);
+    haptic('success');
+    this.ui.setWallet(this.wallet);
+    this.refreshMenu();
+    return prize;
+  }
+
+  /** The menu's live bits: the seasonal banner, the gift box, the daily-challenge dot. */
+  private refreshMenu(): void {
+    const lang = this.ui.lang;
+    const ev = activeEvent();
+    if (ev) {
+      const n = daysToTarget(ev);
+      const key: StrKey =
+        ev.id === 'christmas' ? (n > 1 ? 'eventChristmas' : n === 1 ? 'eventChristmasEve' : 'eventChristmasDay') : n >= 1 ? 'eventNewyear' : 'eventNewyearDay';
+      this.ui.setEvent(fill(t(lang, key), { n }), fill(t(lang, 'eventBonus'), { n: Math.round(ev.goldBonus * 100) }));
+    } else this.ui.setEvent(null);
+    this.ui.setGifts(this.profile.gifts);
+    this.ui.setDots({ daily: rollDaily(this.profile.daily).tries === 0 });
   }
 
   // --- lifecycle ---------------------------------------------------------------
@@ -271,6 +493,10 @@ export class App {
     this.stage.render();
     this.ui.hideLoader();
     this.toMenu();
+    this.companion.setCompanion(this.profile.companion);
+    // The daily-bonus calendar pops up once per visit, when there is something to claim.
+    if (!this.profile.tutorial && this.profile.runs === 0) return;
+    if (streakStatus(this.profile.streak).canClaim) this.ui.openStreak();
   }
 
   setQualityLock(level: number | null): void {
@@ -298,6 +524,8 @@ export class App {
     const frame = (now: number): void => {
       // The first rAF timestamp can precede performance.now(): never run backwards.
       requestAnimationFrame(frame); // re-arm first: an exception in one frame must not freeze the game
+      // Battery saver: draw every other frame on a 60 Hz screen (the time between them is simulated all the same).
+      if (this.capFps && last >= 0 && now - last < 1000 / 30 - 3) return;
       const dt = last < 0 ? 0 : Math.max(0, Math.min(0.1, (now - last) / 1000));
       last = now;
       if (this.manual) return;
@@ -322,13 +550,21 @@ export class App {
 
   // --- state transitions -------------------------------------------------------------
 
-  startRun(): void {
+  /** What this run is: the endless road (upgrades and companion on) or today's fixed daily challenge (everything off). */
+  mode: 'endless' | 'daily' = 'endless';
+
+  startRun(daily = false): void {
     this.audio.unlock();
     this.audio.setPaused(false);
     this.audio.click();
     this.audio.startMusic();
     const g = this.game;
-    g.reset(Math.floor(Math.random() * 1e9));
+    this.mode = daily ? 'daily' : 'endless';
+    this.runDay = dayKey();
+    this.deadBusy = false;
+    const opts: GameOptions = daily ? {} : { upgrades: this.profile.upgrades, companion: this.profile.companion };
+    this.companion.setCompanion(daily ? null : this.profile.companion);
+    g.reset(daily ? dailySeed(this.runDay) : Math.floor(Math.random() * 1e9), opts);
     this.player.reset();
     this.fx.clear();
     this.cam.setMode('follow');
@@ -338,22 +574,28 @@ export class App {
     this.revived = false;
     this.doubled = false;
     this.popped.clear();
+    this.samples = [];
+    this.lastTheme = '';
+    this.wasTunnel = false;
     g.start();
     this.ui.showHud();
     this.ui.hideHint();
     this.ui.clearToast();
+    this.ui.setDailyTag(daily);
     this.tutorial = null;
     this.tutShown = null;
     this.ui.setTutorial(null);
-    if (!this.profile.tutorial && this.profile.runs === 0) {
-      // First ever run: a guided one.
+    this.replayable = true;
+    if (!daily && !this.profile.tutorial && this.profile.runs === 0) {
+      // First ever run: a guided one (hand-built, so it cannot be replayed).
       this.tutorial = new Tutorial(g);
       this.tutorial.start();
+      this.replayable = false;
     } else if (this.profile.runs < 3) {
       this.ui.showHint();
     }
     this.ui.updateHud(this.hudState());
-    post('runStart');
+    post('runStart', { daily });
   }
 
   pause(): void {
@@ -386,6 +628,9 @@ export class App {
     this.phase = 'menu';
     this.input.enabled = false;
     this.ui.showMenu(this.profile.best, this.wallet);
+    this.ui.setDailyTag(false);
+    this.companion.setCompanion(this.profile.companion);
+    this.refreshMenu();
     this.ui.setSpeedFx(0);
     this.audio.setPaused(false);
     this.audio.setEngine(0, false);
@@ -396,10 +641,18 @@ export class App {
     this.phase = 'dead';
     this.input.enabled = false;
     this.overTimer = CFG.death.panelDelay;
+    this.crashFx();
+    this.audio.setEngine(0, false);
+    this.ui.setSpeedFx(0);
+    post('crash', { score: g.score, distance: Math.floor(g.distance), coins: g.coins });
+  }
+
+  /** The crash itself (tumbling bike, snow puff, thud): also played in a replay. */
+  private crashFx(): void {
+    const g = this.game;
     this.player.crash(g);
     this.cam.addShake(1);
     this.audio.crash();
-    this.audio.setEngine(0, false);
     haptic('heavy');
     // Big puff of snow where the bike went down
     const x = g.p.x;
@@ -419,26 +672,32 @@ export class App {
         color: i % 13 === 0 ? 0xffd54d : 0xf4faff,
       });
     }
-    this.ui.setSpeedFx(0);
-    post('crash', { score: g.score, distance: Math.floor(g.distance), coins: g.coins });
   }
 
   /** After a crash: offer a second chance for a rewarded ad (once per run), otherwise show the result. */
   private async afterCrash(): Promise<void> {
     const g = this.game;
-    if (!this.revived && !this.tutorial && g.distance > 80 && this.ads.available()) {
-      const accept = await this.ui.reviveOffer(5);
-      if (accept) {
-        post('adRequest', { placement: 'revive' });
-        const res = await this.ads.show('revive');
-        if (res === 'rewarded') {
-          this.doRevive();
-          return;
+    this.deadBusy = true; // the offer and the ad are up: Enter must not start a new run underneath them
+    try {
+      if (!this.revived && !this.tutorial && g.distance > 80 && this.ads.available()) {
+        const accept = await this.ui.reviveOffer(5);
+        if (accept) {
+          post('adRequest', { placement: 'revive' });
+          const res = await this.ads.show('revive');
+          if (res === 'rewarded') {
+            this.doRevive();
+            return;
+          }
         }
       }
+      this.finishRun();
+    } finally {
+      this.deadBusy = false;
     }
-    this.finishRun();
   }
+  private deadBusy = false;
+  /** The day a run began (the daily seed and the board day follow it, even if the run ends after midnight). */
+  private runDay = dayKey();
 
   private doRevive(): void {
     this.revived = true;
@@ -457,12 +716,12 @@ export class App {
 
   /** "Double the gold" for a rewarded ad: pays the run's gold a second time. */
   private async doubleGold(): Promise<number> {
-    if (this.doubled || this.game.coins <= 0) return 0;
+    if (this.doubled || this.payout <= 0) return 0;
     post('adRequest', { placement: 'double' });
     const res = await this.ads.show('double');
     if (res !== 'rewarded') return 0;
     this.doubled = true;
-    const extra = this.game.coins;
+    const extra = this.payout;
     this.profile.totalCoins += extra;
     saveProfile(this.profile);
     this.ui.setWallet(this.wallet);
@@ -471,50 +730,338 @@ export class App {
     return extra;
   }
 
+  /** Gold actually paid for this run's coins (after the purse upgrade and the event bonus). */
+  private payout = 0;
+  /** What the game-over card showed, a replay of the run, and the stretch of it worth sharing. */
+  private lastOver: GameOverData | null = null;
+  private lastLog: ReplayLog | null = null;
+  private lastClip: [number, number] | null = null;
+  private replayable = true;
+  /** [step, score] every half second: finds the best moment of the run for the clip. */
+  private samples: [number, number][] = [];
+  private lastTheme = '';
+  private wasTunnel = false;
+
   private finishRun(): void {
     const g = this.game;
-    const record = g.score > this.profile.best;
+    const daily = this.mode === 'daily';
     const p = this.profile;
     const lang = this.ui.lang;
-    const judged = applyRun(
-      this.missionState(),
-      g.runStats(),
-      { ownedSkins: p.owned.length, totalSkins: SKINS.length },
-      dayKey(),
-    );
+    const record = !daily && g.score > p.best;
+    const before = this.missionState();
+    const judged = applyRun(before, g.runStats(), this.achievementCtx(), dayKey(), daily);
     p.missions = judged.state;
-    const entry = { score: g.score, distance: Math.floor(g.distance), deliveries: g.deliveries, day: dayKey() };
-    const placed = insertScore(p.board, entry);
-    p.board = placed.board;
-    post('leaderboard', entry);
     const lines = [
       ...judged.result.missions.map((m) => `✓ ${missionText(lang, m.metric, m.scope, m.target)}  +${m.reward}`),
       ...judged.result.achievements.map((a) => `★ ${achName(lang, a.id)}  +${a.reward}`),
     ];
-    p.totalCoins += judged.result.gold;
-    p.best = Math.max(p.best, g.score);
+    // Finishing all three daily missions earns a gift box.
+    if (before.done.length < before.ids.length && judged.state.done.length >= judged.state.ids.length) {
+      this.addGift();
+      lines.push(`🎁 ${t(lang, 'giftEarned')}`);
+    }
+    let gold = judged.result.gold;
+    // Gold from the run: purse upgrade and season bonus (the daily challenge is the same for everyone: no purse).
+    const mul = (daily ? 1 : g.tune.goldMul) * (1 + eventGoldBonus());
+    this.payout = Math.round(g.coins * mul);
+    if (mul > 1.001) lines.push(`★ ${fill(t(lang, 'eventBonus'), { n: Math.round((mul - 1) * 100) })}`);
+    let rank: number | null = null;
+    if (daily) {
+      const out = applyDailyRun(rollDaily(p.daily, this.runDay), { score: g.score, distance: g.distance });
+      p.daily = out.state;
+      gold += out.gold;
+      p.gifts = Math.min(MAX_GIFTS, p.gifts + (out.newTiers.some((x) => x.id === 'gold') ? 1 : 0));
+      for (const tier of out.newTiers) lines.push(`🏅 ${t(lang, tier.id === 'bronze' ? 'tierBronze' : tier.id === 'silver' ? 'tierSilver' : 'tierGold')}  +${tier.reward}`);
+    } else {
+      const entry = { score: g.score, distance: Math.floor(g.distance), deliveries: g.deliveries, day: dayKey() };
+      const placed = insertScore(p.board, entry);
+      p.board = placed.board;
+      rank = placed.rank;
+      post('leaderboard', entry);
+      p.best = Math.max(p.best, g.score);
+    }
+    p.totalCoins += gold + this.payout;
     p.bestDistance = Math.max(p.bestDistance, Math.floor(g.distance));
-    p.totalCoins += g.coins;
     p.bestDeliveries = Math.max(p.bestDeliveries, g.deliveries);
     p.totalDeliveries += g.deliveries;
     p.runs += 1;
     p.tutorial = true;
     saveProfile(p);
-    this.ui.showGameOver({
+
+    // The replay: kept for the highlight clip and sent to the online board (the server re-plays it to check the score).
+    this.lastLog = this.replayable ? logOf(g) : null;
+    this.lastClip = this.lastLog ? this.pickClip(g.steps) : null;
+    if (this.lastLog && this.remote && (daily || g.score >= 300)) void this.submitRemote(this.lastLog, g.score, daily);
+
+    const share: GameOverData['share'] = this.lastClip && this.clipSupported() ? 'clip' : 'card';
+    this.lastOver = {
       distance: g.distance,
-      coins: g.coins,
+      coins: this.payout,
       deliveries: g.deliveries,
       score: g.score,
       best: p.best,
       record,
-      rank: placed.rank,
-      canDouble: this.ads.available() && g.coins > 0,
-      rewards: { lines, gold: judged.result.gold },
-    });
+      rank,
+      canDouble: this.ads.available() && this.payout > 0,
+      share,
+      rewards: { lines, gold },
+    };
+    this.ui.showGameOver(this.lastOver);
     if (record) {
       this.audio.record();
       haptic('success');
     }
+  }
+
+  private async submitRemote(log: ReplayLog, score: number, daily: boolean): Promise<void> {
+    if (!this.remote) return;
+    const res = await this.remote.submit({
+      player: this.profile.player,
+      name: this.boardName(),
+      mode: daily ? 'daily' : 'endless',
+      day: daily ? this.runDay : 'all',
+      score,
+      log,
+    });
+    if (res.ok && res.rank && this.phase === 'dead') this.ui.setOnlineRank(res.rank);
+  }
+
+  // --- sharing: a highlight clip of the run, or a picture card ----------------------------------------------
+
+  private clipSupported(): boolean {
+    try {
+      return typeof MediaRecorder !== 'undefined' && typeof HTMLCanvasElement !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Picks the stretch (in simulation steps) to share: the end of the run if it was lively, otherwise the best 9 seconds. */
+  private pickClip(total: number): [number, number] | null {
+    const win = 120 * 9;
+    if (total < 120 * 3) return null;
+    const at = (step: number): number => {
+      let score = 0;
+      for (const [st, sc] of this.samples) {
+        if (st > step) break;
+        score = sc;
+      }
+      return score;
+    };
+    let best = { gain: -1, end: total };
+    for (const [st] of this.samples) {
+      if (st < 120 * 3) continue;
+      const gain = at(st) - at(st - win);
+      if (gain > best.gain) best = { gain, end: st };
+    }
+    const finalGain = this.game.score - at(total - win);
+    const end = finalGain >= best.gain * 0.7 ? total : Math.min(total, best.end + 90);
+    return [Math.max(0, end - win), end];
+  }
+
+  private replay: {
+    log: ReplayLog;
+    game: Game;
+    saved: Game;
+    cursor: { i: number };
+    from: number;
+    to: number;
+    acc: number;
+    finished: boolean;
+    /** Steps of the crash slide already shown after the log ended. */
+    tail: number;
+    recorder: MediaRecorder | null;
+    chunks: Blob[];
+    blob: Blob | null;
+    mime: string;
+  } | null = null;
+
+  /** The game-over "share" button: a clip where the browser can record one, otherwise a picture. */
+  private share(): void {
+    if (this.lastOver?.share === 'clip' && this.lastLog && this.lastClip) this.startClip(this.lastLog, this.lastClip);
+    else void this.shareCard();
+  }
+
+  private startClip(log: ReplayLog, range: [number, number]): void {
+    this.audio.unlock();
+    const saved = this.game;
+    const g = startReplay(log);
+    const cursor = { i: 0 };
+    while (g.steps < range[0] && stepReplay(g, log, cursor)) g.drainEvents();
+    g.drainEvents();
+    this.replay = { log, game: g, saved, cursor, from: g.steps, to: range[1], acc: 0, finished: false, tail: 0, recorder: null, chunks: [], blob: null, mime: '' };
+    this.game = g;
+    this.phase = 'replay';
+    this.input.enabled = false;
+    this.player.reset();
+    this.fx.clear();
+    this.cam.reset();
+    this.cam.setMode('follow');
+    this.companion.setCompanion(log.companion);
+    this.ui.showReplay(true);
+    this.startRecording();
+  }
+
+  private startRecording(): void {
+    const r = this.replay;
+    if (!r) return;
+    try {
+      const canvas = this.stage.renderer.domElement;
+      const stream = canvas.captureStream(30);
+      const sound = this.audio.captureStream();
+      if (sound) for (const track of sound.getAudioTracks()) stream.addTrack(track);
+      const mime = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+      if (!mime) return;
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 3_000_000 });
+      rec.ondataavailable = (e) => {
+        if (e.data.size > 0) r.chunks.push(e.data);
+      };
+      rec.onstop = () => {
+        r.blob = r.chunks.length ? new Blob(r.chunks, { type: mime.split(';')[0] }) : null;
+        r.mime = mime.split(';')[0];
+        if (this.replay === r) this.ui.replayDone(r.blob !== null);
+      };
+      rec.start(250);
+      r.recorder = rec;
+    } catch {
+      r.recorder = null;
+    }
+  }
+
+  /** One frame of the replay: runs the simulation at real-time speed (the slide after a crash in slow motion). */
+  private stepClip(dt: number): void {
+    const r = this.replay;
+    if (!r) return;
+    const g = this.game;
+    r.acc += dt * (g.state === 'dead' ? 54 : 120);
+    let n = Math.min(30, Math.floor(r.acc));
+    r.acc -= Math.floor(r.acc);
+    while (n-- > 0) {
+      if (g.steps < r.to && stepReplay(g, r.log, r.cursor)) continue;
+      // The log ends at the crash: play the slide that follows it (in slow motion), so the clip does not cut off there.
+      if (g.state === 'dead' && r.tail < CRASH_TAIL) {
+        g.update(1 / 120);
+        r.tail++;
+        continue;
+      }
+      break;
+    }
+    this.handleEvents();
+    this.ui.setReplayProgress((g.steps - r.from) / Math.max(1, r.to - r.from));
+    this.audio.setEngine(g.speed, g.state === 'playing');
+    const over = g.state === 'dead' ? r.tail >= CRASH_TAIL : g.steps >= r.to;
+    if (over && !r.finished) {
+      r.finished = true;
+      if (r.recorder && r.recorder.state !== 'inactive') r.recorder.stop();
+      else this.ui.replayDone(false);
+    }
+  }
+
+  private closeClip(): void {
+    const r = this.replay;
+    if (!r) return;
+    try {
+      if (r.recorder && r.recorder.state !== 'inactive') {
+        r.recorder.onstop = null;
+        r.recorder.stop();
+      }
+    } catch {
+      /* already stopped */
+    }
+    this.replay = null;
+    this.game = r.saved;
+    this.phase = 'dead';
+    this.player.reset();
+    this.fx.clear();
+    this.player.crash(this.game);
+    this.companion.setCompanion(this.mode === 'daily' ? null : this.profile.companion);
+    this.audio.setEngine(0, false);
+    this.ui.showReplay(false);
+    this.ui.reshowGameOver();
+  }
+
+  private shareText(): string {
+    return fill(t(this.ui.lang, 'shareText'), { score: this.lastOver ? Math.floor(this.lastOver.score).toLocaleString('en-US').replace(/,/g, ' ') : '' });
+  }
+
+  /** Hands a file to the system share sheet (or the app shell), or downloads it where there is none. */
+  private async deliver(blob: Blob, name: string): Promise<void> {
+    const text = this.shareText();
+    if (isNative()) {
+      const data = await new Promise<string>((resolve) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result).split(',')[1] ?? '');
+        fr.onerror = () => resolve('');
+        fr.readAsDataURL(blob);
+      });
+      if (data) post('shareFile', { name, mime: blob.type, data, text });
+      return;
+    }
+    const file = new File([blob], name, { type: blob.type });
+    try {
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], text });
+        return;
+      }
+    } catch (err) {
+      if ((err as DOMException)?.name === 'AbortError') return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+
+  private async shareClip(): Promise<void> {
+    const r = this.replay;
+    if (!r?.blob) return;
+    await this.deliver(r.blob, `snow-courier.${r.mime.includes('mp4') ? 'mp4' : 'webm'}`);
+  }
+
+  /** A picture to share: the last frame of the run with the numbers on top. */
+  private async shareCard(): Promise<void> {
+    const o = this.lastOver;
+    if (!o) return;
+    this.stage.render();
+    const src = this.stage.renderer.domElement;
+    // A 9:16 "story" picture: the last frame fills it, the numbers sit on soft shadows at the top and bottom.
+    const W = 1080;
+    const H = 1920;
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d');
+    if (!g) return;
+    const scale = Math.max(W / src.width, H / src.height);
+    g.drawImage(src, (W - src.width * scale) / 2, (H - src.height * scale) / 2, src.width * scale, src.height * scale);
+    const shade = (y0: number, y1: number, a0: number, a1: number): void => {
+      const grad = g.createLinearGradient(0, y0, 0, y1);
+      grad.addColorStop(0, `rgba(10, 30, 80, ${a0})`);
+      grad.addColorStop(1, `rgba(10, 30, 80, ${a1})`);
+      g.fillStyle = grad;
+      g.fillRect(0, Math.min(y0, y1), W, Math.abs(y1 - y0));
+    };
+    shade(0, 420, 0.55, 0);
+    shade(H - 760, H, 0, 0.7);
+    g.textAlign = 'center';
+    g.lineJoin = 'round';
+    const text = (str: string, x: number, y: number, size: number, fillStyle: string): void => {
+      g.font = `900 ${size}px "Baloo 2", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif`;
+      g.lineWidth = size * 0.16;
+      g.strokeStyle = '#17407f';
+      g.strokeText(str, x, y);
+      g.fillStyle = fillStyle;
+      g.fillText(str, x, y);
+    };
+    text(`${t(this.ui.lang, 'title1')} ${t(this.ui.lang, 'title2')}`, W / 2, 190, 120, '#ffffff');
+    text(Math.floor(o.score).toLocaleString('en-US').replace(/,/g, ' '), W / 2, H - 430, 210, '#ffd54d');
+    text(`${Math.floor(o.distance)} ${t(this.ui.lang, 'meters')}  ·  ${o.deliveries} ${t(this.ui.lang, 'deliveries')}`, W / 2, H - 300, 64, '#ffffff');
+    text(t(this.ui.lang, 'studio'), W / 2, H - 130, 48, '#ffffff');
+    const blob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, 'image/png'));
+    if (blob) await this.deliver(blob, 'snow-courier.png');
   }
 
   // --- frame ---------------------------------------------------------------------------
@@ -529,6 +1076,10 @@ export class App {
       if (this.autopilot && g.state === 'playing') for (const c of this.autopilot.think(g)) g.command(c);
       g.update(dt);
       this.handleEvents();
+      // a score sample every half second finds the best moment of the run for a clip
+      if (g.steps - (this.samples[this.samples.length - 1]?.[0] ?? 0) >= 60) this.samples.push([g.steps, g.score]);
+    } else if (this.phase === 'replay') {
+      this.stepClip(dt);
     } else if (this.phase === 'dead') {
       g.update(dt * 0.45); // slow-motion crash
       this.handleEvents();
@@ -553,6 +1104,9 @@ export class App {
     this.stops.sync(g, this.time);
     this.powerups.sync(g, this.time);
     this.coins.sync(g.pickups, g.p.s, this.time);
+    this.drone.update(g, this.phase === 'paused' ? 0 : dt, this.time);
+    this.companion.update(g, this.phase === 'paused' ? 0 : dt, this.time, this.phase === 'playing' || this.phase === 'replay');
+    this.hazards.sync(g, this.time);
     this.player.update(g, this.phase === 'paused' ? 0 : dt, this.time, this.fx);
     this.cam.update(g, this.phase === 'paused' ? 0 : dt, this.stage.baseFov, this.player.anchor.position);
     this.atmosphere.update(g.p.s);
@@ -562,6 +1116,7 @@ export class App {
     this.sceneTimer -= dt;
     if (this.sceneTimer <= 0) {
       this.sceneTimer = 0.25;
+      this.announceZone(g.p.s);
       this.audio.setScene({
         night: this.atmosphere.night,
         downtown: this.env.themeAt(Math.floor(g.p.s / CFG.track.chunkLength)) === 'downtown',
@@ -589,6 +1144,19 @@ export class App {
 
     if (render) this.stage.render();
     this.measure(dt);
+  }
+
+  /** Names a new scenery zone (frozen lake, harbour) and the mountain tunnel as the rider reaches them. */
+  private announceZone(s: number): void {
+    if (this.phase !== 'playing') return;
+    const theme = this.env.themeAt(Math.floor(s / CFG.track.chunkLength));
+    if (theme !== this.lastTheme) {
+      if (this.lastTheme !== '' && (theme === 'lake' || theme === 'harbor')) this.ui.pop(theme === 'lake' ? 'zoneLake' : 'zoneHarbor', '', 'blue');
+      this.lastTheme = theme;
+    }
+    const inTunnel = this.atmosphere.tunnel > 0.5;
+    if (inTunnel && !this.wasTunnel) this.ui.pop('zoneTunnel', '', 'orange');
+    this.wasTunnel = inTunnel;
   }
 
   private handleEvents(): void {
@@ -627,20 +1195,21 @@ export class App {
           break;
         case 'launch':
           this.audio.launch();
-          this.cam.addShake(0.4);
-          this.puff(g.p.x, 22);
-          haptic('medium');
+          this.cam.addShake(e.big ? 0.8 : 0.4);
+          this.puff(g.p.x, e.big ? 40 : 22);
+          haptic(e.big ? 'heavy' : 'medium');
+          if (e.big) this.ui.pop('popMega', '', 'gold');
           break;
         case 'pickup':
           this.audio.pickup();
-          this.ui.toast('orderTaken', t(this.ui.lang, `item${e.order.item}` as StrKey));
+          this.ui.toast('orderTaken', e.order.kind === 'normal' ? t(this.ui.lang, `item${e.order.item}` as StrKey) : t(this.ui.lang, e.order.kind === 'fragile' ? 'hintFragile' : e.order.kind === 'hot' ? 'hintHot' : 'hintBundle'));
           haptic('medium');
           this.cam.addShake(0.15);
           this.burst(laneX(e.stop.lane), 0.9, -(e.stop.s - g.p.s), 0xffd54d, 20, 5);
           break;
         case 'deliver':
           this.audio.deliver();
-          this.ui.toast('delivered', e.tip > 0 ? `+${e.reward}  ·  +${e.tip} ${t(this.ui.lang, 'tip')}` : `+${e.reward}`);
+          this.ui.toast(e.kind === 'hot' && e.late ? 'popCold' : 'delivered', [`+${e.reward}`, e.tip > 0 ? `+${e.tip} ${t(this.ui.lang, 'tip')}` : '', e.extra > 0 ? `+${e.extra} ${t(this.ui.lang, 'careful')}` : ''].filter(Boolean).join('  ·  '));
           haptic('success');
           this.confetti(e.stop.side * 8.9, 2.2, -(e.stop.s - g.p.s));
           break;
@@ -668,7 +1237,7 @@ export class App {
         case 'shieldBreak':
           this.audio.shieldBreak();
           haptic('heavy');
-          this.ui.pop('popShield', '', 'blue');
+          this.ui.pop(e.left > 0 ? 'popShieldHit' : 'popShield', e.left > 0 ? `×${e.left}` : '', 'blue');
           this.burst(g.p.x, 1.1, 0.3, 0x74c0ff, 40, 7);
           this.cam.addShake(0.6);
           break;
@@ -701,7 +1270,51 @@ export class App {
           this.ui.pop('popCombo', `×${e.mult}`, 'orange');
           break;
         case 'crash':
-          this.onCrash();
+          if (this.phase === 'replay') this.crashFx();
+          else this.onCrash();
+          break;
+        case 'revive':
+          if (this.phase === 'replay') {
+            this.player.reset();
+            this.fx.clear();
+            this.audio.power();
+          }
+          break;
+        case 'jostle':
+          this.audio.jostle();
+          haptic('light');
+          this.ui.pop('popJostle', '♥'.repeat(Math.max(0, e.hearts)), 'blue');
+          break;
+        case 'droneIn':
+          this.audio.droneIn();
+          this.ui.pop('popDrone', '', 'orange');
+          break;
+        case 'droneWarn':
+          this.audio.droneWarn();
+          haptic('light');
+          break;
+        case 'droneStrike': {
+          const x = laneX(e.lane);
+          this.audio.droneBomb(e.hit);
+          this.burst(x, 0.5, -2.4, e.hit ? 0xff5a3a : 0xffd54d, e.hit ? 36 : 22, e.hit ? 8 : 6);
+          if (e.hit) {
+            this.cam.addShake(0.7);
+            haptic('heavy');
+            this.ui.pop('popDroneHit', '', 'orange');
+          } else if (!e.absorbed) this.ui.pop('popDroneDodge', '', 'green');
+          break;
+        }
+        case 'droneEnd':
+          this.audio.droneEnd(e.escaped);
+          if (e.escaped) {
+            this.ui.pop('popDroneWin', `+${e.points}  +${e.coins}`, 'green');
+            haptic('success');
+            if (this.phase === 'playing') {
+              this.addGift();
+              saveProfile(this.profile);
+              this.ui.pop('giftEarned', '', 'gold');
+            }
+          }
           break;
       }
     }
@@ -715,14 +1328,16 @@ export class App {
       distance: g.distance,
       coins: g.coins,
       progress: g.legProgress,
-      order: g.order ? { item: g.order.item } : null,
+      order: g.order ? { item: g.order.item, kind: g.order.kind, hearts: g.order.hearts, left: g.order.left } : null,
+      shieldCharges: g.power.shield > 0 ? g.shieldCharges : 0,
+      droneWarn: g.drone?.phase === 'warn',
       goalDist: g.goalDistance,
       shopSide: !g.order && shop ? shop.side : 0,
       orderTime: g.orderTimeLeft,
       power: {
-        magnet: g.power.magnet / CFG.power.magnetTime,
+        magnet: g.power.magnet / g.tune.magnetTime,
         shield: g.power.shield / CFG.power.shieldMax,
-        turbo: g.power.turbo / CFG.power.turboTime,
+        turbo: g.power.turbo / g.tune.turboTime,
       },
       combo: {
         count: Math.floor(g.combo),

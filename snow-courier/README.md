@@ -1,7 +1,7 @@
 # Snow Courier
 
 A portrait, one-thumb **3D endless runner** by Karagöz Studios (working title — rename in one place:
-`index.html`, `src/i18n.ts`, `app/app.json`). You deliver Christmas presents by scooter through a snowy,
+`index.html`, `src/i18n/en.ts`, `app/app.json`). You deliver Christmas presents by scooter through a snowy,
 decorated town: three lanes, swipe to dodge, jump over barriers, duck under festive arches, launch off
 ramps, grab gold.
 
@@ -67,6 +67,37 @@ pressed up to 0.16 s before landing is buffered.
   kind), sixteen lifetime achievements, gold paid when the run ends and listed on the game-over card.
 * **Second chance and double gold**: after a crash you may watch a rewarded ad to ride on (once per run); after
   a run you may watch one to double its gold. See *Ads* below.
+* **Special orders**: after a few hundred metres shops start handing out **fragile** orders (every jump or ramp
+  launch costs one of three hearts; delivered with hearts left they pay a bonus), **hot** orders (60 % of the time,
+  +50 % pay, only 60 % of it if they go cold) and **double** orders (one pick-up, two customers). The shop's light
+  pillar changes colour and the chip under the score says which kind you carry.
+* **The drone**: now and then a grumpy Santa-hat drone chases you, marks your lane with a shrinking red target and
+  drops a bomb a second later. Step aside (or jump) in time; a hit only slows you down and breaks your combo, it
+  never ends the run. Beating a whole chase pays points, gold and a gift box.
+* **Mountain ramps**: a big blue ramp (from 900 m) launches you 9 m up with a long, empty flight and landing,
+  room for every trick and a ring of coins on the way.
+* **Four zones and a tunnel**: the scenery cycles village → downtown → **frozen lake** (ice huts, skaters, a lit rink)
+  → **harbour** (container stacks, a crane, a ship) and every 2 400 m the road dives into a lit **mountain
+  tunnel**; zone names pop up as you arrive.
+* **Garage, three tabs**: outfits (now ten, two of them seasonal), **companions** (polar dog collects nearby coins,
+  reindeer pays bigger tips and gives more time, penguin on a sled starts every run with a shield) and permanent
+  **upgrades** (magnet, turbo, shield with up to three hits, gold purse) — five levels each.
+* **Daily challenge**: everybody gets the same road for the day (seed from the date), with upgrades and companions
+  switched off so it is fair. Three medals (600 / 1 500 / 3 000 m) pay once a day; an online board is ready (see
+  *Online boards*).
+* **Daily bonus and gift boxes**: a seven-day calendar greets returning players (50 → 500 gold and a gift box on
+  day 7, a missed day starts again); gift boxes also come from beating a drone, finishing all three daily missions
+  and the gold medal, and pay 80–420 gold with a rare jackpot.
+* **Seasons** (`events.ts`): 1–25 December is a Christmas countdown with +15 % gold and a Santa outfit, 26 December
+  to 6 January New Year with fireworks; the outfits can only be bought in season and stay yours afterwards.
+* **Share**: the end card can replay the best nine seconds of the run from its log — the simulation is
+  deterministic — and record them (video + game sound) to share; where recording is not available it shares a
+  picture card instead.
+* **Settings**: music, effects and vibration switches, graphics (auto / high / low / saver at 30 fps), reduce
+  motion, a left-handed HUD, colour-blind help (hazard signs whose *shape* says go around, jump or duck), your
+  player name and the language (see below).
+* **Languages**: English, Türkçe, Deutsch, Español, Français, Português, Русский, Italiano — picked from the device
+  language, changeable in the settings.
 * **Best runs**: a local top-ten board.
 * **Guided first run**: the very first run is a harmless tutorial (lane, jump, duck, take an order, deliver);
   missed lessons are offered again and it can be skipped.
@@ -90,12 +121,17 @@ src/
     game.ts    Game: player physics, ramps, collisions, coins, events, state machine
     track.ts   TrackGenerator: endless obstacle "rows" built from patterns, difficulty ramp,
                and the calm shop rows of the delivery loop
-    bot.ts     Autopilot used by tests and ?autoplay
+    bot.ts     Autopilot used by tests and ?autoplay (it also dodges the drone)
+    replay.ts  ReplayLog: seed + commands per step → the exact same run again (clips, server-side score check)
+    progression.ts  upgrades and companions → the numbers the simulation reads
+    world.ts   the day / night / ice / blizzard / tunnel cycle as pure functions of the distance
   render/    three.js scene
     geom.ts      GeoBuilder: merges hundreds of primitives into ONE vertex-coloured geometry,
                  bakes fake ambient occlusion, supports a per-vertex "glow" channel (lamps, bulbs)
     models/      rider, vehicles, props, buildings, street — all procedural
-    environment.ts  endless street: ring of pre-built 40 m chunks, village ⇄ downtown zones
+    environment.ts  endless street: ring of pre-built 40 m chunks, four scenery zones + the tunnel
+    creatures.ts    the drone (marker, bomb) and the companion trotting beside the rider
+    hazards.ts      colour-blind hazard signs (instanced, off unless switched on)
     traffic.ts      pooled obstacle meshes + all coins in one InstancedMesh
     atmosphere.ts   sky, fog, sun, stars and snow strength from the distance (day/night/blizzard)
     stops.ts        stalls, pick-up pads, light pillars and customers of the delivery loop
@@ -107,6 +143,9 @@ src/
   input/     swipe + keyboard
   platform/  native bridge (haptics, saved state), rewarded ads, safe localStorage
   missions.ts, tutorial.ts, leaderboard.ts, skins.ts   meta game: missions/achievements, guided run, best runs, outfits
+  settings.ts, daily.ts, streak.ts, gifts.ts, events.ts   settings, daily challenge, bonus calendar, gift boxes, seasons
+  i18n/      one file per language, typed against the English keys: a missing translation fails the build
+server/      Supabase backend for the online boards: schema.sql + the submit-score edge function
   app.ts     wires everything, owns the frame loop, adaptive quality
 app/         Expo (React Native) shell that hosts dist/index.html in a WebView
 tests/       vitest: rules, autopilot sweep, geometry budgets
@@ -116,7 +155,7 @@ e2e/         Playwright: touch playtest, offline check, scene screenshots
 Key decisions:
 
 * **three.js + a WebView shell, not a native engine.** One codebase for iOS and Android, the whole game ships as
-  a single 680 kB file (183 kB gzipped) that needs no network, and it can be tested for real in a browser —
+  a single 900 kB file (250 kB gzipped, all eight languages included) that needs no network, and it can be tested for real in a browser —
   every frame of this project was inspected through screenshots. The studio's Expo/Codemagic pipeline from
   Golden Town applies unchanged.
 * **Floating origin.** The rider stays at z = 0 and the world scrolls past, so float precision never degrades
@@ -141,14 +180,20 @@ Key decisions:
 ## Testing
 
 ```bash
-npm test         # 91 unit tests: control feel, collisions, ramps, the order loop (pick-up, carry, deliver,
+npm test         # 139 unit tests: control feel, collisions, ramps, the order loop (pick-up, carry, deliver,
                  # rewards, tips), power-ups, combo, near misses, tricks, the day/night/ice cycle, moving
-                 # obstacles, missions and the tutorial, determinism, geometry budgets, regressions found in review, and an autopilot
+                 # obstacles, missions and the tutorial, special orders, the drone, upgrades and companions, the mountain ramp,
+                 # exact replays (second chances included) and hostile ones, seasons, saves, translations, determinism,
+                 # geometry budgets, regressions found in review, and an autopilot
                  # that must survive 24 seeds × 180 s (and 30 fps) of generated track and deliver orders
 npm run e2e      # real touch events through CDP: tap PLAY, swipe lanes/jump/duck, jump a barrier, duck an
                  # arch, ramp over a car, take and deliver an order, pick up a shield, ramp trick, buy an outfit, the guided first run, crash,
                  # second chance via a test ad, double gold, leaderboard, game-over, retry, pause/resume, 90 s autopilot,
                  # console-error and performance-budget assertions
+node e2e/features.mjs # settings, special orders, drone, daily challenge, upgrades, companions, gifts, seasons,
+                      # zones and the mountain ramp, through the real UI (the clock is faked for the seasons)
+node e2e/clip.mjs     # records a highlight clip of a run in the browser, shares it, checks the replay is exact
+node e2e/zones.mjs, e2e/creatures.mjs, e2e/ui3.mjs   # screenshots of the new zones, creatures and screens
 node e2e/scenes.mjs   # hand-built situations → PNGs in e2e/out/scenes for visual review
 node e2e/audio.mjs    # runs every sound effect and all three carols in a real audio context
 node e2e/offline.mjs  # loads dist/index.html from file:// and proves it makes no network requests
@@ -181,9 +226,21 @@ both platforms; see "Known limits" below.
 * Before real ads go live you still need: your own AdMob app and ad unit, a consent flow (UMP / App Tracking
   Transparency; the shell currently requests non-personalised ads only), and a privacy policy that mentions ads.
   None of that is decided for you here.
-* The **leaderboard is local** (top ten on the device). The game also tells the shell about every finished run
-  (`leaderboard` message), which is the hook for Game Center / Play Games or your own server; that part is not
-  built because it needs a backend decision.
+* The **on-device board** keeps the top ten. The **online boards** (daily challenge and all-time endless) need a
+  backend you set up — see below. The game also tells the shell about every finished run (`leaderboard` message),
+  which is the hook if you would rather use Game Center / Play Games.
+
+## Online boards
+
+`server/` holds a small Supabase backend: `schema.sql` (one table nobody can read or write directly, plus a
+public read-only view), and the `submit-score` edge function. Because the simulation is deterministic, the game
+sends the **replay** (seed + commands) with the score, and the function re-plays it with the game's own code
+(bundled by `npm run server:build` into `server/functions/_shared/verify.js`) and stores the score only if it
+matches — a tampered score is rejected (`tests/special.test.ts` proves it). Set it up, then build the game with
+`VITE_BOARD_URL=https://<project>.supabase.co VITE_BOARD_KEY=<anon key>`; without those the boards are simply off
+and the game says so. See `server/README.md`. Not done for you: creating the Supabase project, deploying the
+function and rate limiting; a replay can still be played by a bot (it verifies the score, not that a human played),
+and a privacy policy must mention the player name and the replay that are sent.
 
 ## Known limits (honest list)
 
@@ -192,7 +249,13 @@ both platforms; see "Known limits" below.
   budgets and the adaptive ladder are there to protect it, not proof of it.
 * Sound is synthesised and verified to run without errors, but nobody has listened to the mix yet.
 * Bundle id, icon and store texts are placeholders. The icon is a render of the game itself.
-* Not in this prototype: an online leaderboard, in-app purchases, a consent flow for ads, weekly events.
+* The online boards, the clip recording and the share sheet have been **exercised in a desktop browser only**
+  (the edge function is plain Deno/Supabase code that has not been deployed); MediaRecorder / `canvas.captureStream`
+  support varies on phones, which is why there is a picture-card fallback. The shell's `shareFile` handler is
+  type-checked and bundled, not run on a device.
+* Translations were written by the model, not by native speakers: expect to want a review, especially of the
+  shorter button labels.
+* Not in this prototype: in-app purchases, a consent flow for ads, rate limiting on the online boards.
 
 ## Credits
 

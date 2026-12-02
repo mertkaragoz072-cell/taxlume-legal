@@ -7,9 +7,10 @@ import { Rng } from '../../core/rng';
 import { CFG } from '../../core/config';
 import { cityBuilding, pineGroup, skyscraper, villageHouse, type Builders } from './buildings';
 import { stampCar } from './vehicles';
+import { buildHarborSide, buildLakeSide } from './scenery';
 import { bench, cone, giftBox, hydrant, lampPost, mailbox, newsStand, pineTree, snowPile, trafficLight, trashBin } from './props';
 
-export type Theme = 'village' | 'downtown';
+export type Theme = 'village' | 'downtown' | 'lake' | 'harbor';
 
 export interface SideGeo {
   std: THREE.BufferGeometry;
@@ -21,6 +22,8 @@ const L = LAYOUT.chunk;
 
 /** One side of the street for one 40 m chunk. Built on the +x side; the left side is mirrored at runtime. */
 export function buildSide(theme: Theme, seed: number, shadows: boolean): SideGeo {
+  if (theme === 'lake') return buildLakeSide(seed);
+  if (theme === 'harbor') return buildHarborSide(seed);
   const rng = new Rng(seed * 7919 + (theme === 'village' ? 11 : 97));
   const b = new GeoBuilder();
   const g = b.g;
@@ -127,7 +130,7 @@ export interface RoadParts {
 }
 
 /** Everything in a chunk that is not on one specific side: curbs, lane dashes and the overhead light strands. */
-export function buildRoadParts(theme: Theme, seed: number): RoadParts {
+export function buildRoadParts(theme: Theme | 'tunnel', seed: number): RoadParts {
   const rng = new Rng(seed * 104729 + 5);
   const b = new GeoBuilder();
   const g = b.g;
@@ -149,10 +152,10 @@ export function buildRoadParts(theme: Theme, seed: number): RoadParts {
   // Road edge lines
   for (const x of [-4.62, 4.62]) p.plane(0.14, L, x, 0.012, -L / 2, 0xf3f6ff, { alpha: 1 });
   // Overhead strand of lights across the street, hung between the facades
-  const strands = theme === 'downtown' ? 1 : 1;
+  const strands = theme === 'tunnel' ? 0 : 1;
   for (let i = 0; i < strands; i++) {
     const z = -rng.range(8, L - 8);
-    const y = theme === 'downtown' ? 9.2 : 6.4;
+    const y = theme === 'downtown' ? 9.2 : theme === 'harbor' ? 7.4 : 6.4;
     const a = { x: -LAYOUT.facade + 0.4, y, z };
     const c = { x: LAYOUT.facade - 0.4, y, z };
     // Reuse the garland helper style inline to avoid a circular import.

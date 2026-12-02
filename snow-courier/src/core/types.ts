@@ -9,6 +9,7 @@ export type ObstacleKind =
   | 'snowman'
   | 'arch'
   | 'ramp'
+  | 'megaramp'
   | 'sled'
   | 'snowball'
   | 'grandma'
@@ -50,6 +51,8 @@ export const SPECS: Record<ObstacleKind, ObstacleSpec> = {
   snowman: spec({ w: 1.3, len: 1.3, h: 1.65, jumpable: true }),
   arch: spec({ w: FULL, len: 1.2, h: 3.2, clearance: 1.3, duckable: true }),
   ramp: spec({ w: 2.7, len: 7.5, h: 1.9, solid: false }),
+  /** The mountain ramp: a long climb to a big launch. */
+  megaramp: spec({ w: 2.9, len: 15, h: 4.4, solid: false }),
   /** A kid on a sled sliding across the road: low, so you jump it. */
   sled: spec({ w: 2.3, len: 1.2, h: 0.62, jumpable: true }),
   /** A big snowball rolling down at you: dodge it like a car. */
@@ -59,6 +62,12 @@ export const SPECS: Record<ObstacleKind, ObstacleSpec> = {
 };
 
 export type PowerKind = 'magnet' | 'shield' | 'turbo';
+
+/** Ramps (small and mountain) share their physics. */
+export const isRamp = (kind: ObstacleKind): boolean => kind === 'ramp' || kind === 'megaramp';
+
+/** normal; fragile (jumping costs hearts); hot (short fuse, pays more); bundle (two customers on one order). */
+export type OrderKind = 'normal' | 'fragile' | 'hot' | 'bundle';
 
 /**
  * A moving obstacle always meets the rider at its nominal spot: while the rider is within `trig` metres it
@@ -116,6 +125,8 @@ export interface Stop {
   side: -1 | 1;
   /** Which goods (0..CFG.orders.items-1). */
   item: number;
+  /** Shops only: what sort of order they hand out (normal when absent). */
+  order?: OrderKind;
   /** Used up: picked up, delivered, or driven past. */
   done: boolean;
 }
@@ -129,16 +140,22 @@ export interface Order {
   /** Time budget (s) for a tip, and the game time it was picked up. Being late only loses the tip. */
   limit: number;
   t0: number;
+  kind: OrderKind;
+  /** Fragile orders: hearts left. */
+  hearts: number;
+  /** Customers still waiting for this order (2 for a bundle). */
+  left: number;
 }
 
 export type GameEvent =
   | { type: 'coin'; pickup: Pickup }
   | { type: 'pickup'; stop: Stop; order: Order }
-  | { type: 'deliver'; stop: Stop; reward: number; tip: number; count: number }
+  | { type: 'deliver'; stop: Stop; reward: number; tip: number; count: number; kind: OrderKind; extra: number; last: boolean; late: boolean }
+  | { type: 'jostle'; hearts: number }
   | { type: 'missed'; stop: Stop }
   | { type: 'power'; power: PowerKind }
   | { type: 'powerEnd'; power: PowerKind }
-  | { type: 'shieldBreak'; by: Obstacle }
+  | { type: 'shieldBreak'; by: Obstacle; left: number }
   | { type: 'smash'; by: Obstacle; points: number }
   | { type: 'nearMiss'; by: Obstacle; points: number }
   | { type: 'trick'; dir: -1 | 1; count: number }
@@ -151,7 +168,11 @@ export type GameEvent =
   | { type: 'duck' }
   | { type: 'lane'; from: number; to: number }
   | { type: 'bump'; dir: number }
-  | { type: 'launch' }
+  | { type: 'launch'; big: boolean }
+  | { type: 'droneIn' }
+  | { type: 'droneWarn'; lane: number; time: number }
+  | { type: 'droneStrike'; lane: number; hit: boolean; absorbed: boolean }
+  | { type: 'droneEnd'; escaped: boolean; points: number; coins: number }
   | { type: 'crash'; by: Obstacle };
 
 export type Command = 'left' | 'right' | 'jump' | 'duck';

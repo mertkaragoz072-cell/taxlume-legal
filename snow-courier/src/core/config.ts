@@ -43,6 +43,8 @@ export const CFG = {
     /** Launch speed off a ramp = base + speed * perSpeed. */
     launchBase: 11,
     launchPerSpeed: 0.1,
+    /** The mountain ramp launches this much harder: a long, high flight with room for every trick. */
+    megaMul: 1.5,
   },
   track: {
     /** First row of obstacles starts this far from the start line (m). */
@@ -131,6 +133,45 @@ export const CFG = {
     /** Tip: delivering before the time budget pays up to `tipMax` × the reward, `tipGain` × the fraction of time left. */
     tipMax: 0.5,
     tipGain: 2.5,
+    /** Special orders (they appear later in a run; see `kinds` in track.ts for when). */
+    fragileHearts: 3,
+    /** Fragile: extra pay (× reward) when delivered with every heart left; each jump or launch costs one. */
+    fragileBonus: 0.8,
+    /** Hot: share of the usual time budget (a rider cruising at the expected speed just makes the full budget, so
+     *  it stays 1: the risk is the pay cut when it goes cold), pay multiplier on time and when late. */
+    hotTime: 1,
+    hotPay: 1.5,
+    hotLatePay: 0.6,
+    /** Bundle: the second customer is this much further, each of the two drops pays this share of the reward. */
+    bundleDrops: 2,
+    bundleDistMul: 1.5,
+    bundleDropPay: 0.85,
+    bundleFirstAt: 0.45,
+  },
+  /** A hostile drone that dive-bombs the rider's lane now and then. Hits are annoying, never fatal. */
+  drone: {
+    /** First chase after this distance (+ jitter), then every spacingMin..spacingMax metres. */
+    first: 1150,
+    spacingMin: 1500,
+    spacingMax: 2400,
+    strikes: 4,
+    /** Warning time between the red marker appearing and the bomb landing (s); icy roads get more. */
+    warn: 1.05,
+    iceWarnMul: 1.25,
+    /** Pause between strikes (s), intro and outro (s). */
+    gap: 1.5,
+    intro: 1.4,
+    outro: 1.6,
+    /** A bomb hurts a rider on the ground within this lateral distance (m) and below this height (m). */
+    hitRadius: 1.15,
+    hitHeight: 1.1,
+    /** A hit slows the bike to this share of its speed for this long (s) and eats this share of the order's tip time. */
+    slowMul: 0.6,
+    slowTime: 1.3,
+    tipLoss: 0.18,
+    /** Reward for beating the drone without being hit. */
+    escapePoints: 250,
+    escapeCoins: 20,
   },
   death: {
     /** Seconds from crash until the game-over panel shows. */

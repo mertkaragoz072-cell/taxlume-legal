@@ -17,6 +17,10 @@ export const WORLD = {
   stormFrom: 1860,
   stormTo: 2340,
   fade: 90,
+  /** A mountain tunnel (m into the cycle): chunk-aligned, so the scenery can swap whole chunks. */
+  tunnelFrom: 400,
+  tunnelTo: 560,
+  tunnelFade: 22,
 } as const;
 
 const smooth = (a: number, b: number, x: number): number => {
@@ -50,4 +54,32 @@ export function iceAt(s: number): boolean {
 export function stormAt(s: number): number {
   const t = phase(s);
   return smooth(WORLD.stormFrom, WORLD.stormFrom + WORLD.fade, t) * (1 - smooth(WORLD.stormTo - WORLD.fade, WORLD.stormTo, t));
+}
+
+/** 0..1 how far inside the mountain tunnel the rider is (it eases in and out around the portals). */
+export function tunnelAt(s: number): number {
+  const t = phase(s);
+  const f = WORLD.tunnelFade;
+  return smooth(WORLD.tunnelFrom - f, WORLD.tunnelFrom + 6, t) * (1 - smooth(WORLD.tunnelTo - 6, WORLD.tunnelTo + f, t));
+}
+
+/** Which part of the tunnel a chunk of `length` metres (index `k`) is: its mouth, a middle piece, its exit, or none. */
+export function tunnelPiece(k: number, length: number): 'in' | 'mid' | 'out' | null {
+  const start = Math.round(phase(k * length) / length) * length;
+  const from = WORLD.tunnelFrom;
+  const to = WORLD.tunnelTo;
+  if (start < from || start >= to) return null;
+  if (start === from) return 'in';
+  return start + length >= to ? 'out' : 'mid';
+}
+
+/** Does the stretch [s0, s1] (m) touch the mountain tunnel (with a margin)? Used to keep big ramps out of it. */
+export function touchesTunnel(s0: number, s1: number): boolean {
+  const margin = 20;
+  const a = phase(s0);
+  const len = s1 - s0;
+  const from = WORLD.tunnelFrom - margin;
+  const to = WORLD.tunnelTo + margin;
+  // the stretch may wrap the end of a cycle
+  return (a < to && a + len > from) || (a + len > WORLD.cycle + from);
 }

@@ -40,6 +40,8 @@ jobs:
         run: npm test
       - name: Build (single self-contained HTML file)
         run: npm run build
+      - name: Build the score verifier for the online boards
+        run: npm run server:build
       - uses: actions/upload-artifact@v4
         with:
           name: snow-courier-web
@@ -65,13 +67,18 @@ jobs:
           npx vite preview --port 4173 &
           sleep 4
           node e2e/playtest.mjs http://localhost:4173/
+          node e2e/features.mjs http://localhost:4173/
+          node e2e/clip.mjs http://localhost:4173/
           node e2e/audio.mjs "http://localhost:4173/?q=3"
           node e2e/offline.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: snow-courier-playtest-screenshots
-          path: snow-courier/e2e/out/playtest
+          path: |
+            snow-courier/e2e/out/playtest
+            snow-courier/e2e/out/features
+            snow-courier/e2e/out/clip
 
   app:
     name: Native shell compiles (Expo, iOS + Android bundles)

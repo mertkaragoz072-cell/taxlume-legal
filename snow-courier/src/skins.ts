@@ -11,6 +11,8 @@ export interface Skin {
   jacket: number;
   jacketShade: number;
   helmet: number;
+  /** Only on sale while this seasonal event is on (see events.ts); once bought it is yours for good. */
+  event?: 'christmas' | 'newyear';
 }
 
 export const SKINS: readonly Skin[] = [
@@ -22,4 +24,6 @@ export const SKINS: readonly Skin[] = [
   { id: 'snowmobile', price: 1300, vehicle: 'snowmobile', hat: 'santa', bike: 0xe2433f, bikeDark: 0xb02a25, jacket: 0xf4f6ff, jacketShade: 0xd3dcec, helmet: 0xe2433f },
   { id: 'gold', price: 1800, vehicle: 'scooter', hat: 'crown', bike: 0xffc93c, bikeDark: 0xd9a017, jacket: 0x2a2f3c, jacketShade: 0x1b1f29, helmet: 0xe2433f },
   { id: 'frost', price: 2400, vehicle: 'snowmobile', hat: 'antlers', bike: 0x7fd0ff, bikeDark: 0x4ba3e0, jacket: 0xf4f6ff, jacketShade: 0xc9d9f0, helmet: 0x4ba3e0 },
+  { id: 'santa', price: 1500, vehicle: 'scooter', hat: 'santa', bike: 0xd9433a, bikeDark: 0xa82d27, jacket: 0xe0443c, jacketShade: 0xb02a25, helmet: 0xf4f6ff, event: 'christmas' },
+  { id: 'fireworks', price: 1500, vehicle: 'snowmobile', hat: 'crown', bike: 0x7a4cf0, bikeDark: 0x5230b8, jacket: 0xffc93c, jacketShade: 0xe0a21a, helmet: 0xff5d9a, event: 'newyear' },
 ];

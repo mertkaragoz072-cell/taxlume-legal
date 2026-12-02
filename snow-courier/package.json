@@ -2,7 +2,7 @@
   "name": "snow-courier",
   "version": "0.1.0",
   "private": true,
-  "description": "Snow Courier — a portrait 3D endless runner by Karagöz Studios",
+  "description": "Snow Courier \u2014 a portrait 3D endless runner by Karag\u00f6z Studios",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -12,7 +12,8 @@
     "test": "vitest run",
     "e2e": "node e2e/playtest.mjs",
     "embed": "node scripts/embed-for-app.mjs",
-    "verify": "npm run typecheck && npm test && npm run build"
+    "verify": "npm run typecheck && npm test && npm run build",
+    "server:build": "vite build --config vite.server.config.ts"
   },
   "dependencies": {
     "three": "0.187.0"

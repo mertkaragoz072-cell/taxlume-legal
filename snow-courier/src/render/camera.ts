@@ -27,6 +27,8 @@ export class CameraRig {
   private menuT = 0;
   private garage = 0;
   private garageOn = false;
+  /** Settings: no shake and only a gentle zoom with speed. */
+  reduceMotion = false;
   private follow = new THREE.Vector3();
   private followLook = new THREE.Vector3();
   private menuPos = new THREE.Vector3();
@@ -45,6 +47,7 @@ export class CameraRig {
   }
 
   addShake(amount: number): void {
+    if (this.reduceMotion) return;
     this.shake = Math.min(1.2, this.shake + amount);
   }
 
@@ -59,13 +62,15 @@ export class CameraRig {
     const targetX = dead ? riderPos.x * 0.7 : p.x * 0.62;
     this.x = damp(this.x, targetX, 8, dt);
     this.duckDip = damp(this.duckDip, p.duckT > 0 ? 0.35 : 0, 10, dt);
-    const targetY = 3.45 + p.y * 0.42 - this.duckDip + (dead ? 0.5 : 0);
+    // A mountain-ramp flight reaches 9 m: above 3 m the camera climbs and looks up faster so the rider stays in frame.
+    const high = Math.max(0, p.y - 3);
+    const targetY = 3.45 + p.y * 0.42 + high * 0.3 - this.duckDip + (dead ? 0.5 : 0);
     this.y = damp(this.y, targetY, 7, dt);
-    this.lookY = damp(this.lookY, 1.55 + p.y * 0.55, 6, dt);
+    this.lookY = damp(this.lookY, 1.55 + p.y * 0.55 + high * 0.1, 6, dt);
     const lateral = laneX(p.lane) - p.x;
     this.roll = damp(this.roll, clamp(lateral * 0.012, -0.03, 0.03), 6, dt);
     const speedK = clamp(game.speed / 40, 0, 1);
-    this.fovKick = damp(this.fovKick, speedK * 7 + (p.grounded ? 0 : 1.5) + (game.power.turbo > 0 ? 6 : 0), 3, dt);
+    this.fovKick = damp(this.fovKick, (speedK * 7 + (p.grounded ? 0 : 1.5) + (game.power.turbo > 0 ? 6 : 0)) * (this.reduceMotion ? 0.3 : 1), 3, dt);
 
     this.shake = Math.max(0, this.shake - dt * 2.2);
     const sx = (Math.random() - 0.5) * this.shake * 0.35;

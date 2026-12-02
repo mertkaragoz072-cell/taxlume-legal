@@ -14,6 +14,10 @@ export interface RunStats {
   maxMult: number;
   score: number;
   launches: number;
+  /** Mountain-ramp launches, drones beaten, special orders (fragile / hot / bundle) delivered. */
+  megas: number;
+  drones: number;
+  specials: number;
 }
 
 export const emptyStats = (): RunStats => ({
@@ -28,6 +32,9 @@ export const emptyStats = (): RunStats => ({
   maxMult: 1,
   score: 0,
   launches: 0,
+  megas: 0,
+  drones: 0,
+  specials: 0,
 });
 
 export type Metric = keyof RunStats;
@@ -56,6 +63,9 @@ export const MISSIONS: readonly MissionDef[] = [
   { id: 'power-day-6', metric: 'powerups', scope: 'day', target: 6, reward: 120 },
   { id: 'mult-run-4', metric: 'maxMult', scope: 'run', target: 4, reward: 200 },
   { id: 'score-run-6000', metric: 'score', scope: 'run', target: 6000, reward: 180 },
+  { id: 'drone-day-2', metric: 'drones', scope: 'day', target: 2, reward: 160 },
+  { id: 'special-day-3', metric: 'specials', scope: 'day', target: 3, reward: 150 },
+  { id: 'mega-day-3', metric: 'megas', scope: 'day', target: 3, reward: 150 },
 ];
 
 /** Cumulative numbers across all runs. */
@@ -71,6 +81,11 @@ export interface Totals {
   bestScore: number;
   bestMult: number;
   bestFlight: number;
+  megas: number;
+  drones: number;
+  specials: number;
+  /** Daily challenges finished. */
+  dailies: number;
 }
 
 export const emptyTotals = (): Totals => ({
@@ -85,7 +100,14 @@ export const emptyTotals = (): Totals => ({
   bestScore: 0,
   bestMult: 1,
   bestFlight: 0,
+  megas: 0,
+  drones: 0,
+  specials: 0,
+  dailies: 0,
 });
+
+/** Saved profiles from before a counter existed lack it: fill in zeros so nothing turns into NaN. */
+export const fixTotals = (state: MissionState): MissionState => (state.totals.dailies === undefined || state.totals.megas === undefined ? { ...state, totals: { ...emptyTotals(), ...state.totals } } : state);
 
 export interface AchievementDef {
   id: string;
@@ -116,6 +138,10 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'mult-5', reward: 300, progress: (t) => [t.bestMult, 5] },
   { id: 'flight-4', reward: 250, progress: (t) => [t.bestFlight, 4] },
   { id: 'wardrobe', reward: 400, progress: (_t, c) => [c.ownedSkins, c.totalSkins] },
+  { id: 'drone-5', reward: 250, progress: (t) => [t.drones, 5] },
+  { id: 'special-15', reward: 250, progress: (t) => [t.specials, 15] },
+  { id: 'mega-10', reward: 200, progress: (t) => [t.megas, 10] },
+  { id: 'daily-7', reward: 400, progress: (t) => [t.dailies, 7] },
 ];
 
 export interface MissionState {
@@ -183,7 +209,7 @@ export interface RunResult {
  * Folds a finished run into the state: pays out completed daily missions and newly unlocked achievements,
  * updates today's progress and the lifetime totals. Pure: returns the new state.
  */
-export function applyRun(state: MissionState, run: RunStats, ctx: AchievementCtx, today: string): { state: MissionState; result: RunResult } {
+export function applyRun(state: MissionState, run: RunStats, ctx: AchievementCtx, today: string, daily = false): { state: MissionState; result: RunResult } {
   const s = rollDay(state, today);
   const progress = { ...s.progress };
   const done = [...s.done];
@@ -198,7 +224,7 @@ export function applyRun(state: MissionState, run: RunStats, ctx: AchievementCtx
       completed.push(m);
     }
   }
-  const t = s.totals;
+  const t = { ...emptyTotals(), ...s.totals };
   const totals: Totals = {
     runs: t.runs + 1,
     deliveries: t.deliveries + run.deliveries,
@@ -211,6 +237,10 @@ export function applyRun(state: MissionState, run: RunStats, ctx: AchievementCtx
     bestScore: Math.max(t.bestScore, run.score),
     bestMult: Math.max(t.bestMult, run.maxMult),
     bestFlight: Math.max(t.bestFlight, run.bestFlight),
+    megas: t.megas + run.megas,
+    drones: t.drones + run.drones,
+    specials: t.specials + run.specials,
+    dailies: t.dailies + (daily ? 1 : 0),
   };
   const ach = [...s.ach];
   const unlocked: AchievementDef[] = [];

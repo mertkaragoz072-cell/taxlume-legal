@@ -13,8 +13,11 @@ const out = await page.evaluate(async () => {
   a.unlock();
   a.setMuted(false);
   a.startMusic();
-  const names = ['coin', 'jump', 'lane', 'duck', 'bump', 'launch', 'crash', 'click', 'record', 'power', 'powerEnd', 'shieldBreak', 'smash', 'nearMiss', 'trick', 'buy', 'pickup', 'deliver', 'mission'];
+  const names = ['coin', 'jump', 'lane', 'duck', 'bump', 'launch', 'crash', 'click', 'record', 'power', 'powerEnd', 'shieldBreak', 'smash', 'nearMiss', 'trick', 'buy', 'pickup', 'deliver', 'mission', 'droneWarn', 'droneIn', 'jostle'];
   for (const n of names) a[n]();
+  a.droneBomb(true); a.droneBomb(false); a.droneEnd(true); a.droneEnd(false); a.gift(false); a.gift(true);
+  a.setMusicEnabled(false); a.setSfxEnabled(false); a.setMusicEnabled(true); a.setSfxEnabled(true);
+  const stream = a.captureStream();
   a.land(true); a.land(false); a.trickLand(3); a.comboUp(3);
   const seen = new Set();
   for (const sc of [{ night: 0, downtown: false }, { night: 0, downtown: true }, { night: 1, downtown: false }]) {

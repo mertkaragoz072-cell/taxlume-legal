@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GeoBuilder } from '../src/render/geom';
 import { buildRoadParts, buildSide } from '../src/render/models/street';
+import { buildTunnel } from '../src/render/models/scenery';
+import { companionParts, droneParts } from '../src/render/models/creatures';
 import { createRider } from '../src/render/models/rider';
 import { vehicleGeometry } from '../src/render/models/vehicles';
 import { obstacleGeo } from '../src/render/models/props';
@@ -86,5 +88,42 @@ describe('geometry budgets (triangles)', () => {
 
   it('an empty builder does not crash', () => {
     expect(new GeoBuilder().build().attributes.position).toBeUndefined();
+  });
+});
+
+describe('the second batch of scenery and creatures stays light', () => {
+  it('lake and harbour sides', () => {
+    for (const theme of ['lake', 'harbor'] as const) {
+      let worst = 0;
+      for (const seed of [1, 2, 3, 4, 101, 102, 103, 104]) {
+        const s = buildSide(theme, seed, true);
+        worst = Math.max(worst, tris(s.std) + tris(s.glow));
+      }
+      console.info(`${theme} side, worst of 8 variants: ${worst}`);
+      expect(worst, theme).toBeLessThan(17500);
+    }
+  });
+
+  it('the tunnel pieces and their road', () => {
+    for (const piece of ['in', 'mid', 'out'] as const) {
+      const t2 = buildTunnel(piece, 1);
+      console.info(`tunnel ${piece}: ${tris(t2.std) + tris(t2.glow)}`);
+      expect(tris(t2.std) + tris(t2.glow), piece).toBeLessThan(9000);
+    }
+    const r = buildRoadParts('tunnel', 1);
+    expect(tris(r.std) + tris(r.glow) + tris(r.paint)).toBeLessThan(5000);
+  });
+
+  it('the mountain ramp, companions and drone', () => {
+    const m = obstacleGeo.megaramp();
+    expect(tris(m.std) + tris(m.glow)).toBeLessThan(3500);
+    for (const id of ['dog', 'reindeer', 'penguin'] as const) {
+      const p = companionParts(id);
+      const total = [p.body, p.legA, p.legB, p.tail, p.wingL, p.wingR].reduce((n, g) => n + (g ? tris(g) : 0), 0);
+      console.info(`${id}: ${total}`);
+      expect(total, id).toBeLessThan(3000);
+    }
+    const d = droneParts();
+    expect(tris(d.body) + tris(d.bomb) + tris(d.rotor) * 4).toBeLessThan(3000);
   });
 });

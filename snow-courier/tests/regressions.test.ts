@@ -37,7 +37,7 @@ describe('after a crash', () => {
 
   it('a customer reached in the very step that kills you does not pay out', () => {
     const g = bare([{ id: 1, kind: 'sedan', lane: 1, x: 0, s: 40, variant: 0 }]);
-    g.order = { item: 0, startS: 0, endS: 40.3, limit: 3, t0: 0 };
+    g.order = { item: 0, startS: 0, endS: 40.3, limit: 3, t0: 0, kind: 'normal', hearts: 3, left: 1 };
     g.stops = [{ id: 9, kind: 'customer', s: 40.3, lane: 1, side: 1, item: 0, done: false }];
     g.p.s = 28;
     g.speed = 30;

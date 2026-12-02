@@ -1,8 +1,8 @@
 import { CFG, laneX } from './config';
 import { Rng, clamp } from './rng';
-import { SPECS, type Obstacle, type ObstacleKind, type Pickup, type Stop } from './types';
+import { SPECS, type Obstacle, type ObstacleKind, type OrderKind, type Pickup, type Stop } from './types';
 import { flightTime, rampLaunchVy, timeAbove } from './speed';
-import { iceAt } from './world';
+import { iceAt, touchesTunnel } from './world';
 
 type NewObstacle = Omit<Obstacle, 'id'>;
 type NewPickup = Omit<Pickup, 'id' | 'taken'>;
@@ -30,6 +30,8 @@ interface Ctx {
   v: number;
   /** 0 → 1 difficulty ramp. */
   d: number;
+  /** What kind of order a shop in this row hands out. */
+  orderKind?: OrderKind;
 }
 
 type PatternId =
@@ -39,6 +41,7 @@ type PatternId =
   | 'barrierWall'
   | 'arch'
   | 'ramp'
+  | 'megaRamp'
   | 'snowmen'
   | 'crosswalk'
   | 'trucks'
@@ -239,6 +242,33 @@ function rampRow(c: Ctx): Row {
   };
 }
 
+/**
+ * The mountain ramp: a long climb and a huge launch. Nothing else is on the road for the whole flight and
+ * the landing, so the rider can try every trick; a free lane stays open for anyone who rides past instead.
+ */
+function megaRampRow(c: Ctx): Row {
+  const ramp = SPECS.megaramp;
+  const rampLane = c.rng.pick(neighbours(c.lane));
+  const free = c.rng.pick(neighbours(c.lane).filter((l) => l !== rampLane));
+  const vy = rampLaunchVy(c.v) * CFG.ramp.megaMul;
+  const rampStart = c.s + 3;
+  const rampEnd = rampStart + ramp.len;
+  const flightT = flightTime(ramp.h, vy);
+  const pickups: NewPickup[] = [];
+  const n = 9;
+  for (let i = 1; i <= n; i++) {
+    const t = (flightT * i) / (n + 1);
+    pickups.push({ x: laneX(rampLane), y: ramp.h + COIN_Y + vy * t - 0.5 * CFG.player.gravity * t * t, s: rampEnd + c.v * t });
+  }
+  pickups.push(...coinLine(free, c.s, 6));
+  return {
+    obstacles: [ob('megaramp', rampLane, rampStart + ramp.len / 2, 0)],
+    pickups,
+    len: 3 + ramp.len + flightT * c.v + 8,
+    exitLane: free,
+  };
+}
+
 function snowmenRow(c: Ctx): Row {
   const exit = pickExit(c);
   const blocked = otherLanes(exit);
@@ -312,6 +342,7 @@ function shopRow(c: Ctx): Row {
   const len = CFG.orders.shopRowLength;
   const side: -1 | 1 = lane === 0 ? -1 : lane === 2 ? 1 : c.rng.chance(0.5) ? -1 : 1;
   const stop: NewStop = { kind: 'shop', s: c.s + len / 2, lane, side, item: c.rng.int(0, CFG.orders.items - 1), done: false };
+  if (c.orderKind && c.orderKind !== 'normal') stop.order = c.orderKind;
   return {
     obstacles: [],
     pickups: coinLine(lane, c.s + 1, Math.floor((len - 2) / COIN_SPACING)),
@@ -328,6 +359,7 @@ const PATTERNS: Record<PatternId, (c: Ctx) => Row> = {
   barrierWall: barrierWallRow,
   arch: archRow,
   ramp: rampRow,
+  megaRamp: megaRampRow,
   snowmen: snowmenRow,
   crosswalk: crosswalkRow,
   trucks: trucksRow,
@@ -345,12 +377,21 @@ const UNLOCK: Record<PatternId, { from: number; weight: number }> = {
   arch: { from: 320, weight: 3 },
   mixed: { from: 420, weight: 3 },
   ramp: { from: 520, weight: 3.5 },
+  megaRamp: { from: 900, weight: 1.6 },
   snowmen: { from: 650, weight: 2.5 },
   crosswalk: { from: 780, weight: 2.5 },
   trucks: { from: 950, weight: 3 },
   sleds: { from: 700, weight: 2.4 },
   snowballs: { from: 1050, weight: 2.4 },
 };
+
+/** When each order kind starts to appear along the road (m), and how often next to the plain ones. */
+export const ORDER_KINDS: readonly { kind: OrderKind; from: number; weight: number }[] = [
+  { kind: 'normal', from: 0, weight: 5 },
+  { kind: 'fragile', from: 380, weight: 1.5 },
+  { kind: 'hot', from: 560, weight: 1.3 },
+  { kind: 'bundle', from: 760, weight: 1.3 },
+];
 
 export interface TrackRows {
   obstacles: Obstacle[];
@@ -366,6 +407,8 @@ let generation = 0;
 
 export class TrackGenerator {
   private rng: Rng;
+  /** A stream of its own for the kind of order, so the road itself never depends on it. */
+  private orderRng: Rng;
   /** Ids never repeat across runs, so views can safely key their meshes by id. */
   private nextId = ++generation * 1_000_000;
   /** End of the last generated row: the next gap starts here. */
@@ -380,6 +423,7 @@ export class TrackGenerator {
 
   constructor(seed: number) {
     this.rng = new Rng(seed);
+    this.orderRng = new Rng(seed ^ 0x6f726465);
   }
 
   /** Generates rows until the track is built up to `untilS`. */
@@ -438,22 +482,25 @@ export class TrackGenerator {
 
   private makeRow(s: number, v: number, d: number): Row {
     if (s >= this.shopDueS) {
-      const row = shopRow({ rng: this.rng, s, lane: this.lane, v, d });
+      const open = ORDER_KINDS.filter((k) => s >= k.from);
+      const orderKind = this.orderRng.weighted(open.map((k) => k.kind), open.map((k) => k.weight));
+      const row = shopRow({ rng: this.rng, s, lane: this.lane, v, d, orderKind });
       this.last = null;
       this.lastWasHeavy = false;
       const spacing = Math.max(CFG.orders.shopSpacingMin, v * CFG.orders.shopSpacingSeconds);
       this.shopDueS = s + row.len + spacing + this.rng.range(0, 70);
       return row;
     }
+    // A mountain ramp flies 10 m high and the tunnel's roof is 6 m: keep them apart.
     const ids = (Object.keys(PATTERNS) as PatternId[]).filter(
-      (id) => s >= UNLOCK[id].from && id !== this.last,
+      (id) => s >= UNLOCK[id].from && id !== this.last && (id !== 'megaRamp' || !touchesTunnel(s, s + 130)),
     );
     const id = this.rng.weighted(
       ids,
       ids.map((p) => UNLOCK[p].weight),
     );
     this.last = id;
-    this.lastWasHeavy = id === 'ramp' || id === 'barrierWall' || id === 'arch';
+    this.lastWasHeavy = id === 'ramp' || id === 'megaRamp' || id === 'barrierWall' || id === 'arch';
     return PATTERNS[id]({ rng: this.rng, s, lane: this.lane, v, d });
   }
 }

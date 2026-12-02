@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { duskAt, nightAt, stormAt } from '../core/world';
+import { duskAt, nightAt, stormAt, tunnelAt } from '../core/world';
 import { PAL } from './palette';
 import { nightUniform } from './materials';
 import type { Snowfall } from './particles';
@@ -12,6 +12,7 @@ const DUSK = { top: c(0x3d4fa6), mid: c(0xe98a6c), hor: c(0xffc9a0), sun: c(0xff
 const NIGHT = { top: c(0x070e33), mid: c(0x14246a), hor: c(0x2f4b8f), sun: c(0x93aaff), sunI: 0.5, env: 0.32, cloud: c(0x4b5f9c) };
 const STORM = { top: c(0x93a9bd), mid: c(0xbccbd8), hor: c(0xdde7ef), sun: c(0xe6eefa), sunI: 1.5, env: 0.85, cloud: c(0xdfe6ee) };
 
+const TUNNEL_FOG = new THREE.Color(0x1d2740);
 const tmpA = new THREE.Color();
 
 /**
@@ -25,6 +26,10 @@ export class Atmosphere {
   private cloud = new THREE.Color();
   night = 0;
   storm = 0;
+  /** 0..1: inside the mountain tunnel. */
+  tunnel = 0;
+  /** Settings (reduce motion): fewer flakes. */
+  calm = false;
 
   constructor(
     private stage: Stage,
@@ -35,6 +40,8 @@ export class Atmosphere {
     const n = nightAt(playerS);
     const d = duskAt(playerS);
     const st = stormAt(playerS);
+    const tn = tunnelAt(playerS);
+    this.tunnel = tn;
     this.night = n;
     this.storm = st;
     nightUniform.value = n;
@@ -49,21 +56,21 @@ export class Atmosphere {
 
     // Fog follows the horizon so the road dissolves into the sky; a blizzard closes it in.
     const fog = scene.fog as THREE.Fog;
-    fog.color.copy(this.hor);
-    fog.near = 55 - st * 30;
-    fog.far = 200 - st * 80;
-    (scene.background as THREE.Color).copy(this.hor);
-    this.stage.renderer.setClearColor(this.hor);
+    fog.color.copy(this.hor).lerp(TUNNEL_FOG, tn * 0.9);
+    fog.near = 55 - st * 30 - tn * 8;
+    fog.far = 200 - st * 80 - tn * 50;
+    (scene.background as THREE.Color).copy(fog.color);
+    this.stage.renderer.setClearColor(fog.color);
 
     // Light
     sun.color.copy(DAY.sun).lerp(NIGHT.sun, n).lerp(DUSK.sun, d * 0.8).lerp(STORM.sun, st * 0.6);
     const sunI = DAY.sunI + (NIGHT.sunI - DAY.sunI) * n + (DUSK.sunI - DAY.sunI) * d * 0.6 + (STORM.sunI - DAY.sunI) * st * 0.6;
-    sun.intensity = Math.max(0.35, sunI);
-    scene.environmentIntensity = DAY.env + (NIGHT.env - DAY.env) * n + (STORM.env - DAY.env) * st * 0.5;
+    sun.intensity = Math.max(0.35, sunI) * (1 - tn * 0.4);
+    scene.environmentIntensity = (DAY.env + (NIGHT.env - DAY.env) * n + (STORM.env - DAY.env) * st * 0.5) * (1 - tn * 0.3);
     this.stage.renderer.toneMappingExposure = 1.0 + n * 0.12;
     tmpA.set(0);
 
     // Snow: a steady fall, heavier and wind-blown in a blizzard.
-    this.snow.setCondition(0.5 + st * 0.5, 0.4 + st * 5.5, 1 + st * 0.6);
+    this.snow.setCondition((0.5 + st * 0.5) * (1 - tn) * (this.calm ? 0.45 : 1), (0.4 + st * 5.5) * (this.calm ? 0.4 : 1), 1 + st * 0.6);
   }
 }

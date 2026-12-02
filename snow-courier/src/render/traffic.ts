@@ -31,6 +31,10 @@ function geometryFor(o: Obstacle): THREE.BufferGeometry {
       const g = obstacleGeo.ramp();
       return mergeOnce(g.std, g.glow);
     }
+    case 'megaramp': {
+      const g = obstacleGeo.megaramp();
+      return mergeOnce(g.std, g.glow);
+    }
     case 'sled': {
       const g = obstacleGeo.sled(o.variant);
       return mergeOnce(g.std, g.glow);
@@ -68,7 +72,7 @@ export function prewarmTraffic(): void {
   for (let v = 0; v < 2; v++) {
     for (const g of [obstacleGeo.barrier(v), obstacleGeo.snowman(v), obstacleGeo.grandma(v)]) mergeOnce(g.std, g.glow);
   }
-  for (const g of [obstacleGeo.arch(), obstacleGeo.ramp(), obstacleGeo.crosswalk(), obstacleGeo.snowball()]) mergeOnce(g.std, g.glow);
+  for (const g of [obstacleGeo.arch(), obstacleGeo.ramp(), obstacleGeo.megaramp(), obstacleGeo.crosswalk(), obstacleGeo.snowball()]) mergeOnce(g.std, g.glow);
   for (let v = 0; v < 4; v++) mergeOnce(obstacleGeo.sled(v).std, obstacleGeo.sled(v).glow);
 }
 
@@ -100,7 +104,7 @@ export class TrafficView {
         m.userData.sig = sig;
         m.rotation.set(0, 0, 0); // pooled meshes must not inherit a snowman's / grandma's pose
         m.geometry = geometryFor(o);
-        m.castShadow = o.kind !== 'crosswalk' && o.kind !== 'ramp';
+        m.castShadow = o.kind !== 'crosswalk' && o.kind !== 'ramp' && o.kind !== 'megaramp';
         m.receiveShadow = o.kind !== 'crosswalk';
         this.live.set(o.id, m);
         this.group.add(m);

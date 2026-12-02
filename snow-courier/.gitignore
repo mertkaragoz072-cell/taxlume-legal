@@ -3,3 +3,4 @@ dist
 e2e/out
 app/node_modules
 app/.expo
+server/functions/_shared/verify.js

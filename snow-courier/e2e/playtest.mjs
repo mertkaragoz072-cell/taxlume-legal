@@ -275,12 +275,13 @@ await page.waitForTimeout(400);
 await page.screenshot({ path: `${out}/06c-gameover-double.png` });
 check('game over offers to double the gold', await page.locator('#btnDouble').isVisible());
 const walletBefore = await page.evaluate(() => window.app.wallet);
+const paid = await page.evaluate(() => window.app.payout); // the run's gold after any season bonus
 await tapSelector('#btnDouble');
 await page.waitForSelector('#btnAdClaim', { state: 'visible', timeout: 6000 });
 await tapSelector('#btnAdClaim');
 await page.waitForTimeout(200);
 const walletAfter = await page.evaluate(() => window.app.wallet);
-check('the ad pays the run’s gold a second time', walletAfter === walletBefore + 40 && (await page.locator('#btnDouble.used').count()) === 1, `${walletBefore} → ${walletAfter}`);
+check('the ad pays the run’s gold a second time', paid >= 40 && walletAfter === walletBefore + paid && (await page.locator('#btnDouble.used').count()) === 1, `${walletBefore} → ${walletAfter}`);
 await tapSelector('#btnHomeO');
 await tapSelector('#btnBoard');
 await page.waitForTimeout(250);
@@ -342,10 +343,16 @@ check('the guided run never hurt the rider, and hands over safely', (await S()).
 // 10. Garage: buy and wear an outfit with real taps -----------------------------------------------------------------
 await page.goto(`${base}?q=0`);
 await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
+// A returning player gets the daily-bonus calendar: day 1 pays 50 gold.
+check('the daily-bonus calendar greets a returning player', await page.locator('#streakModal.show').isVisible());
+const before = await page.evaluate(() => window.app.wallet);
+await tapSelector('#btnStreakClaim');
+await page.waitForTimeout(1900);
+check('claiming the daily bonus pays gold and closes the calendar', (await page.evaluate(() => window.app.wallet)) === before + 50 && !(await page.locator('#streakModal').isVisible()));
 await page.evaluate(() => { const a = window.app; a.profile.totalCoins = 800; a.profile.spent = 0; a.profile.owned = [0]; a.profile.skin = 0; a.toMenu(); });
 await tapSelector('#btnGarage');
 await page.waitForTimeout(300);
-check('the garage opens and lists the outfits', (await page.locator('#skinGrid .skin').count()) === 8 && (await page.locator('#walletAmt').textContent()) === '800');
+check('the garage opens and lists the outfits', (await page.locator('#skinGrid .skin').count()) === 10 && (await page.locator('#walletAmt').textContent()) === '800');
 await page.locator('#skinGrid .skin').nth(2).tap();
 await page.waitForTimeout(200);
 let prof = await page.evaluate(() => ({ skin: window.app.profile.skin, owned: window.app.profile.owned, wallet: window.app.wallet }));

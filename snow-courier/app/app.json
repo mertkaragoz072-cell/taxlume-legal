@@ -42,7 +42,8 @@
           "iosAppId": "ca-app-pub-3940256099942544~1458002511",
           "userTrackingPermission": "This identifier is used to deliver less intrusive, more relevant ads to you."
         }
-      ]
+      ],
+      "expo-sharing"
     ]
   }
 }

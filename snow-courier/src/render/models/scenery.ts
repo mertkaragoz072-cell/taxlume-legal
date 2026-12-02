@@ -1,0 +1,296 @@
+import { GeoBuilder } from '../geom';
+import { PAL } from '../palette';
+import { LAYOUT } from '../layout';
+import { Rng } from '../../core/rng';
+import { fence, giftBox, lampPost, lightString, pineTree, snowPile } from './props';
+import { pineGroup } from './buildings';
+import type { SideGeo } from './street';
+
+const L = LAYOUT.chunk;
+const SNOW = PAL.snow;
+const flat = { ao: 0, noGround: true } as const;
+
+/** Lamp posts and a few bits of street furniture every side of the road shares. */
+function curbSide(b: GeoBuilder, g: GeoBuilder, rng: Rng): void {
+  const curbX = LAYOUT.curbOut + 0.55;
+  const z = -rng.range(4, 12);
+  b.place(curbX, 0, z, 0, 1, () => lampPost(b, g, -1));
+  b.place(curbX, 0, z - 20, 0, 1, () => lampPost(b, g, -1));
+  for (let i = 0; i < 9; i++) {
+    b.sphere(rng.range(0.45, 0.9), LAYOUT.curbOut - 0.1 + rng.range(-0.1, 0.3), 0, -rng.range(0, L), SNOW, { sy: 0.42, sx: 0.9, seg: 7, ao: 0.1, noGround: true });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The frozen lake
+// ---------------------------------------------------------------------------
+
+function iceHut(b: GeoBuilder, g: GeoBuilder, rng: Rng): void {
+  const wall = rng.pick([0xb86a4b, 0x3f7fb5, 0xd9a441, 0x6a9a55]);
+  b.box(3.2, 2.3, 2.8, 0, 1.15, 0, wall, { ao: 0.25 });
+  b.gable(3.7, 1.3, 3.3, 0, 2.3, 0, 0x5e3b27, { ao: 0.1, noGround: true });
+  b.gable(3.95, 1.4, 3.5, 0, 2.38, 0, SNOW, { ao: 0.1, noGround: true });
+  b.box(0.12, 1.7, 0.9, -1.62, 0.9, 0.2, PAL.frame, { ao: 0.1 });
+  b.box(0.08, 0.7, 0.7, -1.62, 1.55, -0.85, PAL.glass, { ao: 0.2, noGround: true, alpha: 0.5 });
+  g.box(0.06, 0.55, 0.55, -1.66, 1.55, -0.85, 0xffe3a0);
+  b.box(0.5, 1.4, 0.5, 0.9, 3.2, 0.7, 0xa05a45, { ao: 0.2, noGround: true });
+  b.box(0.6, 0.12, 0.6, 0.9, 3.95, 0.7, SNOW, flat);
+  g.sphere(0.12, -1.75, 2.0, 0, 0xffe6a0, { seg: 6 });
+}
+
+function skater(b: GeoBuilder, rng: Rng, x: number, z: number, ry: number): void {
+  const coat = rng.pick([0xe2433f, 0x2f8fd0, 0xf0a030, 0x7d4aa8, 0x2faa6a]);
+  b.place(x, 0.18, z, ry, 1, () => {
+    b.cone(0.3, 1.0, 0, 0.75, 0, coat, { seg: 8, ao: 0.2 });
+    b.sphere(0.22, 0, 1.5, 0, 0xffd0b0, { seg: 8, ao: 0.1 });
+    b.cone(0.2, 0.34, 0, 1.78, 0, 0xe0443c, { seg: 7, ao: 0 });
+    b.sphere(0.07, 0, 1.97, 0, 0xffffff, { seg: 5, ao: 0 });
+    b.limb(0.06, { x: 0.22, y: 1.1, z: 0 }, { x: 0.7, y: 1.3, z: 0.3 }, coat, { ao: 0 });
+    b.limb(0.06, { x: -0.22, y: 1.1, z: 0 }, { x: -0.62, y: 0.95, z: -0.2 }, coat, { ao: 0 });
+    b.limb(0.07, { x: 0.1, y: 0.35, z: 0 }, { x: 0.28, y: 0.08, z: 0.4 }, 0x39414f, { ao: 0 });
+    b.limb(0.07, { x: -0.1, y: 0.35, z: 0 }, { x: -0.22, y: 0.08, z: -0.3 }, 0x39414f, { ao: 0 });
+    b.box(0.08, 0.04, 0.5, 0.28, 0.06, 0.4, 0xdfe6f2, flat);
+    b.box(0.08, 0.04, 0.5, -0.22, 0.06, -0.3, 0xdfe6f2, flat);
+  });
+}
+
+/** The right-hand side of a road across a frozen lake (mirrored for the left). */
+export function buildLakeSide(seed: number): SideGeo {
+  const rng = new Rng(seed * 7919 + 211);
+  const b = new GeoBuilder();
+  const g = b.g;
+  const d = new GeoBuilder();
+  curbSide(b, g, rng);
+  b.place(LAYOUT.sidewalkOut + 0.4, 0, -L / 2, 0, 1, () => fence(b, L));
+  // Dark fishing holes and pale cracks in the ice
+  for (let i = 0; i < 3; i++) b.cyl(0.55, 0.55, 0.02, rng.range(14, 30), 0.2, -rng.range(2, L - 2), 0x27517f, { seg: 10, ...flat });
+  for (let i = 0; i < 7; i++) {
+    b.plane(0.1, rng.range(3, 7), rng.range(13, 38), 0.2, -rng.range(2, L - 2), 0xf1f9ff, { rz: rng.range(-1.4, 1.4) });
+  }
+  // Two huts on the ice with a fishing hole in front, a pine, and sometimes a lit Christmas tree
+  for (let i = 0; i < 2; i++) {
+    const hz = -((i + 0.5) * (L / 2)) + rng.range(-4, 4);
+    const hx = rng.range(17, 27);
+    b.place(hx, 0.1, hz, rng.range(-0.2, 0.2), 1, () => iceHut(b, g, rng));
+    b.cyl(0.5, 0.5, 0.02, hx - 3, 0.2, hz + 1, 0x27517f, { seg: 10, ...flat });
+    giftBox(b, hx - 2.4, hz - 1.4, 0.5, rng.pick([PAL.red, 0x2f8fd0, 0xf0a030]), PAL.frame);
+  }
+  if (rng.chance(0.55)) b.place(rng.range(13.2, 15), 0.1, -rng.range(6, L - 6), 0, rng.range(1.5, 2.1), () => pineTree(b, g, 1, true, rng.next()));
+  // A fenced skating rink with light poles, now and then
+  if (rng.chance(0.6)) {
+    const rx = rng.range(17, 22);
+    const rz = -rng.range(10, L - 10);
+    b.plane(10, 15, rx, 0.21, rz, 0xeaf7ff);
+    b.plane(10.4, 0.25, rx, 0.22, rz - 7.6, 0xd6341f);
+    b.plane(10.4, 0.25, rx, 0.22, rz + 7.6, 0xd6341f);
+    for (const sx of [-1, 1]) {
+      b.box(0.14, 0.9, 15.2, rx + sx * 5.1, 0.5, rz, PAL.wood, { ao: 0.1 });
+      b.box(0.2, 0.08, 15.2, rx + sx * 5.1, 1.0, rz, SNOW, flat);
+      for (const sz of [-1, 1]) {
+        b.cyl(0.07, 0.09, 3.6, rx + sx * 5.1, 1.9, rz + sz * 7.4, PAL.iron, { seg: 5, ao: 0, noGround: true });
+        g.sphere(0.2, rx + sx * 5.1, 3.7, rz + sz * 7.4, 0xfff0c8, { seg: 6 });
+      }
+      lightString(g, b, { x: rx + sx * 5.1, y: 3.6, z: rz - 7.4 }, { x: rx + sx * 5.1, y: 3.6, z: rz + 7.4 }, 0.5, seed + sx);
+    }
+    for (let i = 0; i < 2; i++) skater(b, rng, rx + rng.range(-3.5, 3.5), rz + rng.range(-5, 5), rng.range(0, 6.28));
+  }
+  // Little pines along the shore road
+  for (let i = 0; i < 4; i++) b.place(rng.range(12.4, 15.5), 0.1, -rng.range(2, L - 2), 0, rng.range(0.6, 0.95), () => pineTree(b, g, 1, rng.chance(0.4), rng.next()));
+  // Skaters, a snowman, snow lumps
+  for (let i = 0; i < 3; i++) skater(b, rng, rng.range(13, 32), -rng.range(2, L - 2), rng.range(0, 6.28));
+  b.place(rng.range(12, 15), 0.1, -rng.range(3, L - 3), 0, 1, () => {
+    b.sphere(0.6, 0, 0.55, 0, SNOW, { seg: 9, ao: 0.1 });
+    b.sphere(0.44, 0, 1.4, 0, SNOW, { seg: 9, ao: 0.05 });
+    b.sphere(0.32, 0, 2.0, 0, SNOW, { seg: 8, ao: 0 });
+    b.cone(0.06, 0.4, 0, 2.0, 0.3, 0xff8a1f, { rx: Math.PI / 2, seg: 5, ao: 0 });
+  });
+  for (let i = 0; i < 4; i++) b.place(rng.range(12, 34), 0.1, -rng.range(1, L - 1), 0, 1, () => snowPile(b, rng.range(0.5, 1), 0.45));
+  // The far shore: pines and snowy hills, reflected nowhere in particular
+  pineGroup({ b, g }, rng, 42, -rng.range(6, L - 6), 5);
+  b.sphere(20, 58, -4, -rng.range(8, L - 8), SNOW, { sy: 0.5, sx: 1.1, seg: 9, ao: 0.1, noGround: true });
+  // String lights between the lamps, as if along a skating rink
+  lightString(g, b, { x: LAYOUT.curbOut + 0.55, y: 5.6, z: -3 }, { x: LAYOUT.curbOut + 0.55, y: 5.6, z: -L + 3 }, 0.9, seed);
+  return { std: b.build(), glow: g.build(), decal: d.build() };
+}
+
+// ---------------------------------------------------------------------------
+// The harbour
+// ---------------------------------------------------------------------------
+
+const CONTAINERS = [0xd9433a, 0x2f7fc0, 0xf0a030, 0x2f8f4e, 0xe9edf5, 0x7d4aa8, 0x33b5ae];
+
+function container(b: GeoBuilder, x: number, y: number, z: number, color: number, len = 6): void {
+  b.box(2.45, 2.5, len, x, y + 1.25, z, color, { ao: 0.22 });
+  const dark = new Rng(color).range(0.62, 0.72);
+  for (let k = -2; k <= 2; k++) b.box(0.07, 2.3, 0.1, x - 1.25, y + 1.25, z + k * (len / 5.4), shade(color, dark), flat);
+  b.box(2.5, 0.08, len + 0.04, x, y + 2.52, z, SNOW, flat);
+}
+
+function shade(c: number, f: number): number {
+  const r = Math.round(((c >> 16) & 255) * f);
+  const gg = Math.round(((c >> 8) & 255) * f);
+  const bb = Math.round((c & 255) * f);
+  return (r << 16) | (gg << 8) | bb;
+}
+
+function gantryCrane(b: GeoBuilder, g: GeoBuilder, x: number, z: number): void {
+  const red = 0xd9433a;
+  for (const dz of [-3.2, 3.2]) {
+    for (const dx of [-3.4, 3.4]) b.box(0.45, 13, 0.45, x + dx, 6.5, z + dz, red, { ao: 0.15 });
+  }
+  for (const dx of [-3.4, 3.4]) b.box(0.45, 0.45, 6.9, x + dx, 13, z, red, flat);
+  b.box(8.6, 0.6, 1.0, x, 13.4, z, 0xf2f4f8, { ao: 0.1 });
+  b.box(1.3, 0.8, 1.3, x + 1.2, 12.5, z, 0x39414f, flat);
+  b.box(0.08, 4, 0.08, x + 1.2, 10.3, z, 0x39414f, flat);
+  b.box(2.2, 0.4, 1.0, x + 1.2, 8.2, z, 0xffc533, flat);
+  g.sphere(0.2, x - 3.4, 13.9, z - 3.2, 0xff4d4d, { seg: 6 });
+  g.sphere(0.2, x + 3.4, 13.9, z + 3.2, 0xff4d4d, { seg: 6 });
+}
+
+function warehouse(b: GeoBuilder, g: GeoBuilder, rng: Rng, x: number, z: number, len: number): void {
+  const wall = rng.pick([0x7d8fa8, 0xb5483f, 0x51657f, 0xc9d3e0]);
+  b.box(8, 5.5, len, x, 2.75, z, wall, { ao: 0.28 });
+  b.gable(8.8, 2.2, len + 0.6, x, 5.5, z, 0x39414f, { ao: 0.1, noGround: true });
+  b.gable(9.1, 2.3, len + 0.9, x, 5.6, z, SNOW, { ao: 0.1, noGround: true });
+  b.box(0.15, 3.4, 4, x - 4.05, 1.7, z, 0xe9edf5, { ao: 0.1 });
+  b.box(0.1, 0.12, 4.2, x - 4.1, 3.5, z, 0xffc533, flat);
+  for (const dz of [-len / 2 + 2, len / 2 - 2]) {
+    b.box(0.1, 1.1, 1.6, x - 4.05, 4.3, z + dz, PAL.glass, { ao: 0.1, noGround: true, alpha: 0.5 });
+    g.box(0.05, 0.9, 1.4, x - 4.12, 4.3, z + dz, 0xffe3a0);
+  }
+  g.sphere(0.14, x - 4.3, 3.8, z + 2.6, 0xffe6a0, { seg: 6 });
+}
+
+function ship(b: GeoBuilder, g: GeoBuilder, rng: Rng, x: number, z: number): void {
+  const hull = rng.pick([0x2f4f7f, 0xb5483f, 0x2f6f4e]);
+  b.place(x, 0, z, 0, 1, () => {
+    b.box(5, 2.4, 20, 0, 0.9, 0, hull, { ao: 0.25, noGround: true });
+    b.cone(2.5, 5, 0, 0.9, -12, hull, { rx: -Math.PI / 2, seg: 4, ao: 0.2, noGround: true, sy: 1, sz: 0.5 });
+    b.box(5.1, 0.35, 20.1, 0, 2.2, 0, 0xe9edf5, flat);
+    b.box(3.4, 2.6, 5, 0, 3.4, 4.5, 0xf4f6ff, { ao: 0.2, noGround: true });
+    b.box(3.6, 0.8, 5.2, 0, 4.9, 4.5, 0x39414f, flat);
+    b.cyl(0.45, 0.55, 2.2, 0, 6.5, 6.2, 0xd9433a, { seg: 8, noGround: true });
+    b.box(4.8, 0.2, 18, 0, 2.45, -1, SNOW, flat);
+    for (let i = 0; i < 5; i++) container(b, 0, 2.3, -9 + i * 3.4, CONTAINERS[(i + 2) % CONTAINERS.length], 3);
+    for (let i = 0; i < 8; i++) g.sphere(0.12, -2.6, 2.6, -9 + i * 2.4, PAL.lights[i % PAL.lights.length], { seg: 5 });
+    g.sphere(0.2, 0, 7.8, 6.2, 0xffe6a0, { seg: 6 });
+  });
+}
+
+/** The right-hand side of a road along the docks (mirrored for the left). */
+export function buildHarborSide(seed: number): SideGeo {
+  const rng = new Rng(seed * 7919 + 397);
+  const b = new GeoBuilder();
+  const g = b.g;
+  const d = new GeoBuilder();
+  curbSide(b, g, rng);
+  // The quay: a wide slab with a snowy top, bollards and rubber bumpers along its edge
+  const x0 = LAYOUT.sidewalkOut;
+  const x1 = 25;
+  b.box(x1 - x0, 0.6, L, (x0 + x1) / 2, 0.3, -L / 2, 0x8d95a8, { ao: 0.2, noGround: true });
+  b.box(x1 - x0 - 0.3, 0.1, L, (x0 + x1) / 2, 0.64, -L / 2, SNOW, flat);
+  for (let z = -2; z > -L; z -= 8) {
+    b.cyl(0.22, 0.28, 0.6, x1 - 0.6, 0.9, z, 0x39414f, { seg: 7, ao: 0.1, noGround: true });
+    b.box(0.3, 0.4, 0.5, x1 + 0.1, 0.35, z - 2.5, 0x2a2d36, flat);
+  }
+  // Container stacks near the road, a warehouse behind them; sometimes a crane
+  const kind = rng.int(0, 2);
+  let z = -rng.range(1.5, 4);
+  while (z > -L + 7) {
+    const stack = rng.int(1, 3);
+    const len = rng.pick([6, 6, 4.5]);
+    for (let k = 0; k < stack; k++) container(b, 14 + rng.range(-0.1, 0.1), 0.7 + k * 2.55, z - len / 2, rng.pick(CONTAINERS), len);
+    z -= len + rng.range(0.5, 3);
+  }
+  if (kind === 0) warehouse(b, g, rng, 21, -rng.range(10, L - 10), rng.range(12, 18));
+  else if (kind === 1) b.place(18.5, 0.6, -L / 2 + rng.range(-6, 6), 0, 1, () => gantryCrane(b, g, 0, 0));
+  else {
+    // a Christmas tree on the quay and a pile of presents for the ships
+    b.place(18, 0.6, -rng.range(8, L - 8), 0, 1.7, () => pineTree(b, g, 1, true, rng.next()));
+    for (let i = 0; i < 3; i++) giftBox(b, 16.5 + rng.range(-1, 1), -rng.range(4, L - 4), rng.range(0.7, 1.1), rng.pick([PAL.red, 0x2f8fd0, 0xf0a030]), PAL.frame);
+  }
+  // Out on the water: a ship or a few ice floes and buoys
+  if (rng.chance(0.65)) ship(b, g, rng, rng.range(33, 38), -L / 2 + rng.range(-8, 8));
+  for (let i = 0; i < 5; i++) {
+    b.cyl(rng.range(1, 2.2), rng.range(1, 2.2), 0.14, rng.range(27, 55), 0.12, -rng.range(1, L - 1), 0xeaf6ff, { seg: 8, ...flat });
+  }
+  for (let i = 0; i < 2; i++) {
+    const bx = rng.range(27, 44);
+    const bz = -rng.range(3, L - 3);
+    b.sphere(0.45, bx, 0.3, bz, rng.pick([PAL.red, 0xffc533]), { seg: 7, sy: 1.1, ao: 0.1, noGround: true });
+    g.sphere(0.1, bx, 0.95, bz, 0xffe06a, { seg: 5 });
+  }
+  b.sphere(22, 66, -6, -rng.range(8, L - 8), SNOW, { sy: 0.5, sx: 1.1, seg: 9, ao: 0.1, noGround: true });
+  return { std: b.build(), glow: g.build(), decal: d.build() };
+}
+
+// ---------------------------------------------------------------------------
+// The mountain tunnel
+// ---------------------------------------------------------------------------
+
+export type TunnelPiece = 'in' | 'mid' | 'out';
+
+const TILE = 0xaab7cc;
+const TILE_DARK = 0x56719e;
+const CONCRETE = 0x8e99ad;
+
+/** A whole cross-section (both walls and the ceiling) of the tunnel for one chunk: not mirrored. */
+export function buildTunnel(piece: TunnelPiece, seed: number): SideGeo {
+  const rng = new Rng(seed * 104729 + 17);
+  const b = new GeoBuilder();
+  const g = b.g;
+  const d = new GeoBuilder();
+  b.groundAO = 0.12;
+  const wallX = 5.4;
+  const H = 5.7;
+  for (const s of [-1, 1]) {
+    b.box(0.9, H, L, s * (wallX + 0.45), H / 2, -L / 2, TILE, { ao: 0.25 });
+    // a dark blue band along the foot of the wall, and a pale one just above the lights
+    b.box(0.12, 1.3, L, s * (wallX - 0.05), 0.65, -L / 2, TILE_DARK, { ao: 0.1 });
+    b.box(0.1, 0.18, L, s * (wallX - 0.04), 4.3, -L / 2, 0xf4ead2, flat);
+    // dark ribs every 5 m so the speed reads, wall lamps between them
+    for (let z = -5; z >= -L; z -= 5) b.box(0.3, H, 0.55, s * (wallX - 0.12), H / 2, z, TILE_DARK, { ao: 0.1 });
+    for (let z = -2.5; z > -L; z -= 5) {
+      g.box(0.1, 0.5, 1.0, s * (wallX - 0.1), 3.4, z, 0xffd27a);
+      b.box(0.16, 0.7, 0.14, s * (wallX - 0.08), 1.4, z - 1.2, 0xffc533, flat);
+    }
+  }
+  // Ceiling slab with rows of long ceiling lights
+  b.box(2 * wallX + 2.6, 0.9, L, 0, H + 0.45, -L / 2, CONCRETE, { ao: 0.2, noGround: true });
+  for (let z = -2; z > -L; z -= 5) {
+    for (const x of [-4.3, 0, 4.3]) g.box(0.5, 0.12, 2.2, x, H - 0.1, z, 0xfff0c8);
+    b.box(2 * wallX, 0.18, 0.5, 0, H - 0.05, z - 1.6, 0x3a4458, flat);
+  }
+  // Christmas garland along the ceiling edge
+  for (const s of [-1, 1]) {
+    for (let z = -1; z > -L; z -= 2) g.gem(0.08, s * (wallX - 0.3), H - 0.5, z, PAL.lights[Math.floor(rng.next() * 5)]);
+  }
+  // The mountain on top of it all (seen from outside, on the approach): rock with a cap of snow and a few pines.
+  // It stays clear of the portals (z within the chunk) and above the ceiling.
+  b.sphere(24, 0, 7.5, -L / 2, 0x8a9bb8, { sy: 0.42, sz: 0.74, seg: 10, ao: 0.12, noGround: true });
+  b.sphere(23.2, 0, 8.7, -L / 2, SNOW, { sy: 0.4, sz: 0.72, seg: 10, ao: 0.05, noGround: true });
+  if (piece !== 'mid') {
+    for (let i = 0; i < 4; i++) {
+      const sx = i % 2 ? 1 : -1;
+      b.place(sx * rng.range(9, 17), 4.2, -rng.range(piece === 'in' ? 6 : 20, piece === 'in' ? 20 : 34), 0, rng.range(0.9, 1.3), () => pineTree(b, g, 1, i === 0, rng.next()));
+    }
+  }
+  // Portals: a heavy frame with a wreath and a lit sign
+  const portal = (z: number, face: 1 | -1): void => {
+    for (const s of [-1, 1]) b.box(1.6, H + 1.6, 1.5, s * (wallX + 0.9), (H + 1.6) / 2, z, CONCRETE, { ao: 0.25 });
+    b.box(2 * wallX + 4.2, 1.7, 1.5, 0, H + 0.85, z, CONCRETE, { ao: 0.2, noGround: true });
+    b.box(2 * wallX + 4.4, 0.35, 1.7, 0, H + 1.8, z, SNOW, flat);
+    b.box(6.4, 1.0, 0.25, 0, H + 0.85, z + face * 0.85, 0x1f3a6e, flat);
+    g.box(5.6, 0.6, 0.12, 0, H + 0.85, z + face * 1.0, 0xfff0c8);
+    // wreath over the opening
+    b.torus(1.0, 0.28, 0, H - 0.9, z + face * 0.8, PAL.green, { ao: 0, noGround: true });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      g.gem(0.1, Math.cos(a) * 1.0, H - 0.9 + Math.sin(a) * 1.0, z + face * 1.05, PAL.lights[i % PAL.lights.length]);
+    }
+    b.sphere(0.3, 0, H - 1.9, z + face * 0.95, PAL.red, { ao: 0, seg: 6, noGround: true });
+  };
+  if (piece === 'in') portal(-0.8, 1);
+  if (piece === 'out') portal(-L + 0.8, -1);
+  return { std: b.build(), glow: g.build(), decal: d.build() };
+}

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { CFG } from '../core/config';
-import { iceAt } from '../core/world';
+import { iceAt, tunnelPiece } from '../core/world';
 import { Rng } from '../core/rng';
 import { mergePair } from './geom';
 import { LAYOUT } from './layout';
 import { mats } from './materials';
 import { asphaltTexture, paverTexture, snowTexture, tireTrackTexture } from './textures';
 import { buildGroundPlanes, buildRoadParts, buildSide, type RoadParts, type SideGeo, type Theme } from './models/street';
+import { buildTunnel, type TunnelPiece } from './models/scenery';
 
 const L = LAYOUT.chunk;
 const SIDE_VARIANTS = 4;
@@ -21,11 +22,17 @@ interface ThemeSet {
   road: RoadParts[];
 }
 
+/** The scenery changes every zone, in this order. */
+const ZONES: readonly Theme[] = ['village', 'downtown', 'lake', 'harbor'];
+
 /** The endless street: recycles a ring of pre-built chunks, swapping themes every zone. */
 export class Environment {
   readonly group = new THREE.Group();
   private chunks = new Map<number, THREE.Group>();
   private sets = {} as Record<Theme, ThemeSet>;
+  private tunnel = {} as Record<TunnelPiece, SideGeo[]>;
+  private tunnelRoad: RoadParts[] = [];
+  private groundMats: Record<Theme, THREE.MeshStandardMaterial>;
   private planes!: ReturnType<typeof buildGroundPlanes>;
   private roadMat: Record<Theme, THREE.MeshStandardMaterial>;
   private paverMat: THREE.MeshStandardMaterial;
@@ -39,11 +46,17 @@ export class Environment {
     const snow = snowTexture();
     const asphalt = asphaltTexture();
     const pavers = paverTexture();
-    this.roadMat = {
-      village: new THREE.MeshStandardMaterial({ map: snow, roughness: 0.85, color: 0xffffff }),
-      downtown: new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.9, color: 0xffffff }),
-    };
+    const snowRoad = new THREE.MeshStandardMaterial({ map: snow, roughness: 0.85, color: 0xffffff });
+    const asphaltRoad = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.9, color: 0xffffff });
+    this.roadMat = { village: snowRoad, downtown: asphaltRoad, lake: snowRoad, harbor: asphaltRoad };
     this.groundMat = new THREE.MeshStandardMaterial({ map: snow, roughness: 0.9 });
+    this.groundMats = {
+      village: this.groundMat,
+      downtown: this.groundMat,
+      // The frozen lake: pale, glossy ice. The harbour's water: deep and a little glassy under the floes.
+      lake: new THREE.MeshStandardMaterial({ map: snow, color: 0xbfe0ff, roughness: 0.18, metalness: 0.1, envMapIntensity: 1.4 }),
+      harbor: new THREE.MeshStandardMaterial({ color: 0x2a6f8f, roughness: 0.12, metalness: 0.15, envMapIntensity: 1.6 }),
+    };
     // Black-ice blue and glossy: it mirrors the sky so an icy stretch reads at a glance.
     this.iceMat = new THREE.MeshStandardMaterial({ map: snow, color: 0x9fd0ff, roughness: 0.08, metalness: 0.2, envMapIntensity: 1.8 });
     this.paverMat = new THREE.MeshStandardMaterial({ map: pavers, roughness: 0.85 });
@@ -60,8 +73,8 @@ export class Environment {
   /** Builds all geometry variants, yielding to the browser between steps so a loader can animate. */
   async prepare(onProgress: (t: number) => void): Promise<void> {
     this.planes = buildGroundPlanes();
-    const themes: Theme[] = ['village', 'downtown'];
-    const total = themes.length * (SIDE_VARIANTS * 2 + ROAD_VARIANTS);
+    const themes: Theme[] = [...ZONES];
+    const total = themes.length * (SIDE_VARIANTS * 2 + ROAD_VARIANTS) + 5;
     let done = 0;
     const tick = async (): Promise<void> => {
       done++;
@@ -82,11 +95,20 @@ export class Environment {
       }
       this.sets[theme] = set;
     }
+    for (const piece of ['in', 'mid', 'out'] as const) {
+      this.tunnel[piece] = [];
+      for (let i = 0; i < (piece === 'mid' ? 2 : 1); i++) {
+        this.tunnel[piece].push(buildTunnel(piece, i + 1));
+        await tick();
+      }
+    }
+    this.tunnelRoad.push(buildRoadParts('tunnel', 1));
+    await tick();
   }
 
   themeAt(chunkIndex: number): Theme {
     const zone = Math.floor((Math.max(0, chunkIndex) * L) / CFG.track.zoneLength);
-    return zone % 2 === 0 ? 'village' : 'downtown';
+    return ZONES[zone % ZONES.length];
   }
 
   /** 0..1 how far into the current zone: used for scenery cross-fades if wanted. */
@@ -124,9 +146,20 @@ export class Environment {
       return m;
     };
 
-    chunk.add(mesh(this.planes.road, iceAt(k * L + L / 2) ? this.iceMat : this.roadMat[theme], true));
+    const piece = tunnelPiece(k, L);
+    chunk.add(mesh(this.planes.road, iceAt(k * L + L / 2) ? this.iceMat : this.roadMat[piece ? 'downtown' : theme], true));
     chunk.add(mesh(this.planes.sidewalk, this.paverMat, true));
-    chunk.add(mesh(this.planes.ground, this.groundMat, true));
+    chunk.add(mesh(this.planes.ground, this.groundMats[theme], true));
+    if (piece) {
+      // Inside the mountain: no sidewalks, no sky, just walls, ceiling lights and the road.
+      const t = mesh(this.planes.tracks, this.tracksMat);
+      t.renderOrder = 1;
+      chunk.add(t);
+      chunk.add(mesh(mergeCached(this.tunnelRoad[0], 'road'), mats.ground, true));
+      const geo = rng.pick(this.tunnel[piece]);
+      chunk.add(mesh(mergeCached(geo, 'side'), mats.std, true));
+      return chunk;
+    }
     if (theme === 'village' || rng.chance(0.6)) {
       const t = mesh(this.planes.tracks, this.tracksMat);
       t.renderOrder = 1;

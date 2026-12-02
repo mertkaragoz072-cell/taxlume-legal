@@ -1,6 +1,12 @@
-import { detectLang, t, type Lang, type StrKey } from '../i18n';
-import { COIN_ICON, itemIcon, powerIcon, SHOP_ICON, TROPHY_ICON } from './icons';
+import { fill, LANGS, LOCALES, t, type Lang, type StrKey } from '../i18n';
+import { CALENDAR_ICON, COG_ICON, COIN_ICON, COMPANION_ICONS, GIFT_ICON, itemIcon, MEDAL_ICONS, powerIcon, SHOP_ICON, TROPHY_ICON, UPGRADE_ICONS } from './icons';
 import type { BoardEntry } from '../leaderboard';
+import type { Settings } from '../settings';
+import { QUALITIES } from '../settings';
+import type { CompanionId, UpgradeId } from '../core/progression';
+import type { OrderKind } from '../core/types';
+import type { RemoteEntry } from '../platform/remote';
+import type { GiftRoll } from '../gifts';
 
 export interface UiHandlers {
   onPlay(): void;
@@ -9,11 +15,26 @@ export interface UiHandlers {
   onRestart(): void;
   onHome(): void;
   onToggleSound(): boolean;
-  onToggleLang(): Lang;
-  /** Garage: what is for sale and what the player has, and a tap on an outfit. */
+  settings(): Settings;
+  setSettings(patch: Partial<Settings>): Settings;
+  onLang(lang: Lang): void;
+  /** Garage: what is for sale and what the player has, and a tap on an outfit, a companion or an upgrade. */
   garage(): GarageState;
   missions(): MissionsView;
-  pickSkin(i: number): 'equipped' | 'bought' | 'poor';
+  pickSkin(i: number): 'equipped' | 'bought' | 'poor' | 'season';
+  pickCompanion(id: CompanionId | null): 'equipped' | 'bought' | 'poor';
+  buyUpgrade(id: UpgradeId): 'bought' | 'poor' | 'max';
+  daily(): DailyView;
+  onDailyPlay(): void;
+  /** Online lists; null = could not load, 'off' = no backend configured. */
+  worldBoard(mode: 'daily' | 'endless'): Promise<RemoteEntry[] | null | 'off'>;
+  streak(): StreakView;
+  claimStreak(): { gold: number; gift: boolean } | null;
+  giftCount(): number;
+  openGift(): GiftRoll | null;
+  onShare(): void;
+  onClipShare(): void;
+  onClipClose(): void;
   /** The garage sheet opened or closed (the 3D rider moves up to stay visible). */
   onGarage(open: boolean): void;
   onSkipTutorial(): void;
@@ -31,7 +52,25 @@ export interface GarageState {
   wallet: number;
   owned: number[];
   skin: number;
-  skins: { price: number; colors: [number, number, number] }[];
+  /** `season`: a limited outfit and how it stands (days left, or over). */
+  skins: { price: number; colors: [number, number, number]; season?: { open: boolean; daysLeft: number } }[];
+  companions: { id: CompanionId; index: number; price: number; owned: boolean }[];
+  companion: CompanionId | null;
+  upgrades: { id: UpgradeId; level: number; max: number; cost: number | null }[];
+}
+
+export interface DailyView {
+  date: string;
+  tiers: { id: 'bronze' | 'silver' | 'gold'; distance: number; reward: number; reached: boolean }[];
+  best: number;
+  bestDistance: number;
+  tries: number;
+}
+
+export interface StreakView {
+  canClaim: boolean;
+  /** The 7 days: gold each one pays, and where the player is. */
+  days: { reward: number; state: 'done' | 'today' | 'later'; gift: boolean }[];
 }
 
 export interface GameOverData {
@@ -45,6 +84,8 @@ export interface GameOverData {
   rank: number | null;
   /** Offer "double the gold" (a rewarded ad)? */
   canDouble: boolean;
+  /** Offer to share a replay clip, a picture card, or nothing. */
+  share: 'clip' | 'card' | null;
   /** Missions completed and achievements unlocked by this run, and the gold they paid. */
   rewards: { lines: string[]; gold: number };
 }
@@ -56,7 +97,11 @@ export interface HudState {
   /** 0..1 along the current leg (to the next shop, or to the customer). */
   progress: number;
   /** The order being carried, if any. */
-  order: { item: number } | null;
+  order: { item: number; kind: OrderKind; hearts: number; left: number } | null;
+  /** Hits the shield can still take (0 = no shield). */
+  shieldCharges: number;
+  /** The drone has marked the rider's lane. */
+  droneWarn: boolean;
   /** Metres to the next goal (customer or shop). */
   goalDist: number;
   /** Side of the next shop when known: -1 left, 1 right, 0 unknown. */
@@ -82,9 +127,9 @@ export class Ui {
   private hintTimer = 0;
   private lastCoins = -1;
 
-  constructor(root: HTMLElement, private h: UiHandlers, lang?: Lang) {
+  constructor(root: HTMLElement, private h: UiHandlers, lang: Lang) {
     this.root = root;
-    this.lang = lang ?? detectLang();
+    this.lang = lang;
     root.innerHTML = this.template();
     root.querySelectorAll<HTMLElement>('[id]').forEach((e) => (this.el[e.id] = e));
     this.bind();
@@ -103,13 +148,21 @@ export class Ui {
   <div class="menu-top">
     <button id="btnSound" class="btn round" aria-label="sound"><span class="ico ico-sound"></span></button>
     <button id="btnBoard" class="btn round" aria-label="leaderboard"><span class="wico big">${TROPHY_ICON}</span></button>
-    <button id="btnLang" class="btn round txt" aria-label="language">TR</button>
+    <button id="btnSettings" class="btn round" aria-label="settings"><span class="wico big">${COG_ICON}</span></button>
+  </div>
+  <div class="menu-left">
+    <button id="eventChip" class="eventchip"></button>
+    <button id="btnGift" class="btn giftbtn" aria-label="gift"><span class="wico big">${GIFT_ICON}</span><b id="giftCount">0</b></button>
   </div>
   <div class="logo big"><span class="l1" data-t="title1"></span><span class="l2" data-t="title2"></span></div>
   <div class="tagline" data-t="tagline"></div>
   <div class="menu-bottom">
     <button id="btnPlay" class="btn primary huge"><span data-t="play"></span></button>
-    <div class="row2"><button id="btnMissions" class="btn secondary"><span data-t="missions"></span></button><button id="btnGarage" class="btn secondary"><span data-t="garage"></span></button></div>
+    <div class="row3">
+      <button id="btnDaily" class="btn secondary"><span data-t="dailyShort"></span><i id="dotDaily" class="dot"></i></button>
+      <button id="btnMissions" class="btn secondary"><span data-t="missions"></span></button>
+      <button id="btnGarage" class="btn secondary"><span data-t="garage"></span><i id="dotGarage" class="dot"></i></button>
+    </div>
     <div class="pills"><div class="bestpill"><span data-t="best"></span> <b id="menuBest">0</b></div><div class="bestpill"><span class="wico">${COIN_ICON}</span> <b id="menuWallet">0</b></div></div>
     <div class="studio" data-t="studio"></div>
   </div>
@@ -122,14 +175,16 @@ export class Ui {
     <div id="coinPill" class="pill">${COIN_SVG}<b id="hudCoins">0</b></div>
   </div>
   <div class="hud-score"><div id="hudScore" class="score">0</div><div id="hudDist" class="dist">0 m</div></div>
+  <div id="dailyTag" class="dailytag" data-t="dailyTag"></div>
+  <div id="droneAlert" class="dronealert"><span class="tri">!</span><b data-t="warnLabel"></b></div>
   <div id="powers" class="powers">
     <div class="power" data-k="turbo"><span class="pico">${powerIcon('turbo')}</span></div>
-    <div class="power" data-k="shield"><span class="pico">${powerIcon('shield')}</span></div>
+    <div class="power" data-k="shield"><span class="pico">${powerIcon('shield')}</span><em id="shieldN"></em></div>
     <div class="power" data-k="magnet"><span class="pico">${powerIcon('magnet')}</span></div>
   </div>
   <div id="combo" class="combo"><b id="comboMult">×2</b><span data-t="popCombo"></span><i><u id="comboBar"></u></i></div>
   <div id="pops" class="pops"></div>
-  <div id="order" class="order"><span id="orderIcon" class="oicon"></span><span id="orderText"></span><b id="orderDist"></b><i class="obar"><u id="orderBar"></u></i></div>
+  <div id="order" class="order"><span id="orderIcon" class="oicon"></span><span id="orderText"></span><span id="orderBadge" class="obadge"></span><b id="orderDist"></b><i class="obar"><u id="orderBar"></u></i></div>
   <div id="tutorial" class="tutorial"><span id="tutText"></span><button id="btnSkipTut" class="btn tiny"><span data-t="skip"></span></button></div>
   <div id="toast" class="toast"></div>
   <div id="hint" class="hint">
@@ -143,6 +198,7 @@ export class Ui {
 <div id="garage" class="screen modal sheetwrap">
   <div class="card sheet">
     <div class="sheet-head"><h2 data-t="garage"></h2><div class="wallet"><span class="wico">${COIN_ICON}</span><b id="walletAmt">0</b></div></div>
+    <div class="tabs" id="garageTabs"><button class="tab sel" data-tab="outfits" data-t="tabOutfits"></button><button class="tab" data-tab="companions" data-t="tabCompanions"></button><button class="tab" data-tab="upgrades" data-t="tabUpgrades"></button></div>
     <div id="skinGrid" class="skins"></div>
     <button id="btnGarageClose" class="btn ghost wide"><span data-t="close"></span></button>
   </div>
@@ -159,8 +215,55 @@ export class Ui {
 <div id="boardSheet" class="screen modal sheetwrap">
   <div class="card sheet tall">
     <div class="sheet-head"><h2 data-t="board"></h2></div>
+    <div class="tabs" id="boardTabs"><button class="tab sel" data-tab="device" data-t="tabDevice"></button><button class="tab" data-tab="world" data-t="tabWorld"></button></div>
     <div id="boardList" class="mlist"></div>
     <button id="btnBoardClose" class="btn ghost wide"><span data-t="close"></span></button>
+  </div>
+</div>
+
+<div id="settingsSheet" class="screen modal sheetwrap">
+  <div class="card sheet tall">
+    <div class="sheet-head"><h2 data-t="settings"></h2></div>
+    <div id="settingsList" class="mlist"></div>
+    <button id="btnSettingsClose" class="btn ghost wide"><span data-t="close"></span></button>
+  </div>
+</div>
+
+<div id="dailySheet" class="screen modal sheetwrap">
+  <div class="card sheet tall">
+    <div class="sheet-head"><h2 data-t="dailyTitle"></h2><span class="datechip"><span class="wico">${CALENDAR_ICON}</span><b id="dailyDate"></b></span></div>
+    <div class="dsub" data-t="dailySub"></div>
+    <div id="dailyList" class="mlist"></div>
+    <button id="btnDailyPlay" class="btn primary wide"><span data-t="dailyPlay"></span></button>
+    <button id="btnDailyClose" class="btn ghost wide"><span data-t="close"></span></button>
+  </div>
+</div>
+
+<div id="streakModal" class="screen modal">
+  <div class="card streak">
+    <h2 data-t="streakTitle"></h2>
+    <div id="streakDays" class="sdays"></div>
+    <div id="streakNote" class="dsub"></div>
+    <button id="btnStreakClaim" class="btn primary wide"><span data-t="streakClaim"></span></button>
+  </div>
+</div>
+
+<div id="giftModal" class="screen modal">
+  <div class="card giftcard">
+    <h2 data-t="giftTitle"></h2>
+    <div id="giftArt" class="giftart">${GIFT_ICON}</div>
+    <div id="giftPrize" class="giftprize"></div>
+    <button id="btnGiftOpen" class="btn primary wide"><span data-t="giftOpen"></span></button>
+    <button id="btnGiftClose" class="btn ghost wide"><span data-t="done"></span></button>
+  </div>
+</div>
+
+<div id="replay" class="screen replaybar">
+  <div class="rtop"><span class="rec"><i></i><b data-t="clipRec"></b></span><span class="rtitle" data-t="replayTitle"></span></div>
+  <div class="rprog"><u id="replayFill"></u></div>
+  <div id="replayBtns" class="rbtns">
+    <button id="btnClipShare" class="btn primary"><span data-t="shareCard"></span></button>
+    <button id="btnClipClose" class="btn ghost"><span data-t="close"></span></button>
   </div>
 </div>
 
@@ -189,6 +292,7 @@ export class Ui {
     <h2 data-t="paused"></h2>
     <button id="btnResume" class="btn primary wide"><span data-t="resume"></span></button>
     <button id="btnRestart" class="btn secondary wide"><span data-t="restart"></span></button>
+    <button id="btnSettingsP" class="btn secondary wide"><span data-t="settings"></span></button>
     <button id="btnHomeP" class="btn ghost wide"><span data-t="home"></span></button>
   </div>
 </div>
@@ -207,6 +311,7 @@ export class Ui {
       <div class="stat sub"><span data-t="best"></span><b id="oBest">0</b></div>
     </div>
     <button id="btnDouble" class="btn secondary wide ad"><span class="adplay">▶</span> <span data-t="double"></span> <b id="doubleAmt"></b></button>
+    <button id="btnShare" class="btn secondary wide"><span data-t="shareClip"></span></button>
     <button id="btnRetry" class="btn primary wide"><span data-t="retry"></span></button>
     <button id="btnHomeO" class="btn ghost wide"><span data-t="home"></span></button>
   </div>
@@ -231,6 +336,7 @@ export class Ui {
     tap('btnBoard', () => this.openBoard());
     tap('btnBoardClose', () => this.show('boardSheet', false));
     tap('btnDouble', () => void this.doDouble());
+    tap('btnShare', () => this.h.onShare());
     tap('btnSkipTut', () => this.h.onSkipTutorial());
     tap('btnMissionsClose', () => this.show('missionsSheet', false));
     tap('btnGarageClose', () => this.closeGarage());
@@ -241,18 +347,71 @@ export class Ui {
     tap('btnHomeP', () => this.h.onHome());
     tap('btnHomeO', () => this.h.onHome());
     tap('btnSound', () => this.setSoundIcon(this.h.onToggleSound()));
-    tap('btnLang', () => {
-      this.lang = this.h.onToggleLang();
-      this.applyLang();
+    tap('btnSettings', () => this.openSettings());
+    tap('btnSettingsP', () => this.openSettings());
+    tap('btnSettingsClose', () => this.show('settingsSheet', false));
+    tap('btnDaily', () => this.openDaily());
+    tap('btnDailyClose', () => this.show('dailySheet', false));
+    tap('btnDailyPlay', () => {
+      this.show('dailySheet', false);
+      this.h.onDailyPlay();
     });
+    tap('btnGift', () => this.openGiftModal());
+    tap('btnGiftOpen', () => this.doOpenGift());
+    tap('btnGiftClose', () => this.show('giftModal', false));
+    tap('eventChip', () => undefined);
+    tap('btnStreakClaim', () => this.doClaimStreak());
+    tap('btnClipShare', () => this.h.onClipShare());
+    tap('btnClipClose', () => this.h.onClipClose());
+    for (const tab of this.el.garageTabs.querySelectorAll<HTMLElement>('.tab')) {
+      tab.addEventListener('pointerdown', (e) => e.stopPropagation());
+      tab.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.garageTab = tab.dataset.tab as 'outfits' | 'companions' | 'upgrades';
+        this.renderGarage();
+      });
+    }
+    for (const tab of this.el.boardTabs.querySelectorAll<HTMLElement>('.tab')) {
+      tab.addEventListener('pointerdown', (e) => e.stopPropagation());
+      tab.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.boardTab = tab.dataset.tab as 'device' | 'world';
+        this.renderBoard();
+      });
+    }
   }
+
+  private garageTab: 'outfits' | 'companions' | 'upgrades' = 'outfits';
+  private boardTab: 'device' | 'world' = 'device';
 
   applyLang(): void {
     this.root.querySelectorAll<HTMLElement>('[data-t]').forEach((n) => {
       n.textContent = t(this.lang, n.dataset.t as StrKey);
     });
-    this.el.btnLang.textContent = this.lang.toUpperCase();
     document.documentElement.lang = this.lang;
+  }
+
+  /** Layout switches from the settings: mirrored HUD, colour-blind cues, reduced motion. */
+  setLayout(o: { leftHand: boolean; colorAssist: boolean; reduceMotion: boolean }): void {
+    this.root.classList.toggle('lefty', o.leftHand);
+    this.root.classList.toggle('cb', o.colorAssist);
+    this.root.classList.toggle('rm', o.reduceMotion);
+  }
+
+  /** Shows the game-over card again exactly as it was (after a clip), keeping what the player already did on it. */
+  reshowGameOver(): void {
+    this.show('over', true);
+    this.show('hud', false);
+  }
+
+  /** Adds the place on the online board to the rank line of the game-over card. */
+  setOnlineRank(rank: number): void {
+    const el = this.el.oRank;
+    el.textContent = `${el.textContent ? `${el.textContent}  ·  ` : ''}${t(this.lang, 'tabWorld')} #${rank}`;
+  }
+
+  setDailyTag(on: boolean): void {
+    this.el.dailyTag.style.display = on ? 'block' : 'none';
   }
 
   setSoundIcon(on: boolean): void {
@@ -304,6 +463,12 @@ export class Ui {
     this.el.oScore.textContent = fmt(d.score);
     this.el.oBest.textContent = fmt(d.best);
     this.el.newBest.classList.toggle('on', d.record);
+    this.el.btnShare.style.display = d.share ? '' : 'none';
+    const shareLabel = this.el.btnShare.querySelector('span');
+    if (shareLabel) {
+      shareLabel.dataset.t = d.share === 'card' ? 'shareCard' : 'shareClip';
+      shareLabel.textContent = t(this.lang, d.share === 'card' ? 'shareCard' : 'shareClip');
+    }
     this.el.btnDouble.style.display = d.canDouble && d.coins > 0 ? '' : 'none';
     this.el.btnDouble.classList.remove('used');
     this.el.doubleAmt.textContent = `+${fmt(d.coins)}`;
@@ -348,6 +513,8 @@ export class Ui {
       (el as HTMLElement).classList.toggle('on', f > 0);
       (el as HTMLElement).style.setProperty('--f', `${Math.round(f * 100)}%`);
     }
+    this.el.shieldN.textContent = s.shieldCharges > 1 ? `×${s.shieldCharges}` : '';
+    this.el.droneAlert.classList.toggle('on', s.droneWarn);
     const showCombo = s.combo.count >= 3;
     this.el.combo.classList.toggle('on', showCombo);
     if (showCombo) {
@@ -368,6 +535,14 @@ export class Ui {
       chip.dataset.sig = sig;
       this.el.orderIcon.innerHTML = carrying ? itemIcon(s.order!.item) : SHOP_ICON;
     }
+    // Special orders say what they are: FRAGILE ♥♥♥, HOT, DOUBLE (2 customers).
+    const kind = carrying ? s.order!.kind : 'normal';
+    chip.dataset.kind = kind;
+    let badge = '';
+    if (kind === 'fragile') badge = `${t(this.lang, 'kindFragile')} ${'♥'.repeat(Math.max(0, s.order!.hearts))}${'♡'.repeat(Math.max(0, 3 - s.order!.hearts))}`;
+    else if (kind === 'hot') badge = t(this.lang, 'kindHot');
+    else if (kind === 'bundle') badge = `${t(this.lang, 'kindBundle')} ${s.order!.left}/2`;
+    if (this.el.orderBadge.textContent !== badge) this.el.orderBadge.textContent = badge;
     const name = carrying ? t(this.lang, `item${s.order!.item}` as StrKey) : t(this.lang, 'findShop');
     const arrow = !carrying && s.shopSide !== 0 ? (s.shopSide < 0 ? '←' : '→') : '';
     this.el.orderBar.style.width = carrying ? `${Math.round(s.orderTime * 100)}%` : '0%';
@@ -505,15 +680,20 @@ export class Ui {
   }
 
   private openBoard(): void {
+    this.renderBoard();
+    this.show('boardSheet', true);
+  }
+
+  private renderBoard(): void {
+    for (const tab of this.el.boardTabs.querySelectorAll<HTMLElement>('.tab')) tab.classList.toggle('sel', tab.dataset.tab === this.boardTab);
     const list = this.el.boardList;
     list.textContent = '';
-    const rows = this.h.board();
-    if (rows.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'mrow';
-      empty.textContent = t(this.lang, 'noRuns');
-      list.appendChild(empty);
+    if (this.boardTab === 'world') {
+      this.fillWorld(list, 'endless', 'all');
+      return;
     }
+    const rows = this.h.board();
+    if (rows.length === 0) list.appendChild(this.note(t(this.lang, 'noRuns')));
     rows.forEach((r, i) => {
       const row = document.createElement('div');
       row.className = `brow${i === 0 ? ' first' : ''}`;
@@ -527,7 +707,288 @@ export class Ui {
       row.append(rank, score, meta);
       list.appendChild(row);
     });
-    this.show('boardSheet', true);
+  }
+
+  private note(text: string): HTMLElement {
+    const el = document.createElement('div');
+    el.className = 'mrow note';
+    el.textContent = text;
+    return el;
+  }
+
+  /** Fills `list` with an online ranking (daily or all-time), with a loading line and clear messages for the failure cases. */
+  private fillWorld(list: HTMLElement, mode: 'daily' | 'endless', _day: string): void {
+    const loading = this.note(t(this.lang, 'loading'));
+    list.appendChild(loading);
+    void this.h.worldBoard(mode).then((rows) => {
+      if (!list.contains(loading)) return; // the sheet was re-rendered meanwhile
+      loading.remove();
+      if (rows === 'off') list.appendChild(this.note(t(this.lang, 'boardOffline')));
+      else if (rows === null) list.appendChild(this.note(t(this.lang, 'boardFail')));
+      else if (rows.length === 0) list.appendChild(this.note(t(this.lang, 'boardEmpty')));
+      else
+        rows.forEach((r, i) => {
+          const row = document.createElement('div');
+          row.className = `brow${i === 0 ? ' first' : ''}`;
+          const rank = document.createElement('b');
+          rank.textContent = `#${i + 1}`;
+          const score = document.createElement('span');
+          score.className = 'bscore';
+          score.textContent = fmt(r.score);
+          const meta = document.createElement('em');
+          meta.textContent = `${r.name} · ${fmt(r.distance)} ${t(this.lang, 'meters')}`;
+          row.append(rank, score, meta);
+          list.appendChild(row);
+        });
+    });
+  }
+
+  // --- settings ---------------------------------------------------------------------
+
+  private openSettings(): void {
+    this.renderSettings();
+    this.show('settingsSheet', true);
+  }
+
+  private renderSettings(): void {
+    const list = this.el.settingsList;
+    const keep = list.scrollTop;
+    list.textContent = '';
+    const st = this.h.settings();
+    const row = (labelKey: StrKey): { row: HTMLElement; slot: HTMLElement } => {
+      const r = document.createElement('div');
+      r.className = 'srow';
+      const l = document.createElement('span');
+      l.textContent = t(this.lang, labelKey);
+      const slot = document.createElement('span');
+      slot.className = 'sslot';
+      r.append(l, slot);
+      list.appendChild(r);
+      return { row: r, slot };
+    };
+    const toggle = (labelKey: StrKey, key: 'music' | 'sfx' | 'haptics' | 'reduceMotion' | 'leftHand' | 'colorAssist'): void => {
+      const { slot } = row(labelKey);
+      const b = document.createElement('button');
+      b.className = `switch${st[key] ? ' on' : ''}`;
+      b.dataset.key = key;
+      b.setAttribute('role', 'switch');
+      b.setAttribute('aria-checked', String(st[key]));
+      b.appendChild(document.createElement('i'));
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.h.setSettings({ [key]: !st[key] });
+        this.renderSettings();
+      });
+      slot.appendChild(b);
+    };
+    toggle('setMusic', 'music');
+    toggle('setSfx', 'sfx');
+    toggle('setHaptics', 'haptics');
+    // graphics quality: a segmented control
+    {
+      const r = row('setQuality');
+      r.row.classList.add('stack');
+      const seg = document.createElement('div');
+      seg.className = 'seg';
+      const names: Record<string, StrKey> = { auto: 'qAuto', high: 'qHigh', low: 'qLow', saver: 'qSaver' };
+      for (const q of QUALITIES) {
+        const b = document.createElement('button');
+        b.textContent = t(this.lang, names[q]);
+        b.dataset.q = q;
+        b.className = q === st.quality ? 'sel' : '';
+        b.addEventListener('pointerdown', (e) => e.stopPropagation());
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.h.setSettings({ quality: q });
+          this.renderSettings();
+        });
+        seg.appendChild(b);
+      }
+      r.slot.appendChild(seg);
+    }
+    toggle('setReduce', 'reduceMotion');
+    toggle('setLeft', 'leftHand');
+    toggle('setColor', 'colorAssist');
+    // player name
+    {
+      const r = row('setName');
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 14;
+      input.value = st.name;
+      input.placeholder = t(this.lang, 'namePlaceholder');
+      input.autocomplete = 'off';
+      input.addEventListener('pointerdown', (e) => e.stopPropagation());
+      input.addEventListener('change', () => {
+        const next = this.h.setSettings({ name: input.value });
+        input.value = next.name;
+      });
+      r.slot.appendChild(input);
+    }
+    // language
+    {
+      const r = row('setLang');
+      r.row.classList.add('stack');
+      const grid = document.createElement('div');
+      grid.className = 'langs';
+      for (const code of LANGS) {
+        const b = document.createElement('button');
+        b.textContent = LOCALES[code].name;
+        b.dataset.lang = code;
+        b.className = code === this.lang ? 'sel' : '';
+        b.addEventListener('pointerdown', (e) => e.stopPropagation());
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.lang = code;
+          this.h.onLang(code);
+          this.applyLang();
+          this.renderSettings();
+        });
+        grid.appendChild(b);
+      }
+      r.slot.appendChild(grid);
+    }
+    list.scrollTop = keep;
+  }
+
+  // --- daily challenge ----------------------------------------------------------------
+
+  private openDaily(): void {
+    const v = this.h.daily();
+    this.el.dailyDate.textContent = v.date;
+    const list = this.el.dailyList;
+    list.textContent = '';
+    for (const tier of v.tiers) {
+      const r = document.createElement('div');
+      r.className = `mrow tier${tier.reached ? ' done' : ''}`;
+      const top = document.createElement('div');
+      top.className = 'mtop';
+      const label = document.createElement('span');
+      label.className = 'medal';
+      label.innerHTML = `<span class="wico big">${MEDAL_ICONS[tier.id]}</span>`;
+      const name = document.createElement('span');
+      name.textContent = `${t(this.lang, tier.id === 'bronze' ? 'tierBronze' : tier.id === 'silver' ? 'tierSilver' : 'tierGold')} · ${fmt(tier.distance)} ${t(this.lang, 'meters')}`;
+      label.appendChild(name);
+      const gold = document.createElement('b');
+      gold.innerHTML = tier.reached ? '✓' : `<span class="wico">${COIN_ICON}</span>${fmt(tier.reward)}`;
+      top.append(label, gold);
+      r.appendChild(top);
+      list.appendChild(r);
+    }
+    const stats = document.createElement('div');
+    stats.className = 'mrow dstats';
+    stats.innerHTML = `<div class="mtop"><span>${t(this.lang, 'dailyBest')}</span><b>${fmt(v.best)} · ${fmt(v.bestDistance)} ${t(this.lang, 'meters')}</b></div><div class="mtop"><span>${t(this.lang, 'dailyTries')}</span><b>${v.tries}</b></div>`;
+    list.appendChild(stats);
+    const h = document.createElement('h3');
+    h.textContent = t(this.lang, 'dailyBoard');
+    list.appendChild(h);
+    this.fillWorld(list, 'daily', v.date);
+    this.show('dailySheet', true);
+  }
+
+  // --- daily bonus and gifts ---------------------------------------------------------------
+
+  /** Opens the daily-bonus calendar. Returns false when there is nothing to claim. */
+  openStreak(): boolean {
+    const v = this.h.streak();
+    if (!v.canClaim) return false;
+    const days = this.el.streakDays;
+    days.textContent = '';
+    v.days.forEach((d, i) => {
+      const cell = document.createElement('div');
+      cell.className = `sday ${d.state}${d.gift ? ' gift' : ''}`;
+      const n = document.createElement('small');
+      n.textContent = fill(t(this.lang, 'streakDay'), { n: i + 1 });
+      const ico = document.createElement('span');
+      ico.className = 'wico big';
+      ico.innerHTML = d.gift ? GIFT_ICON : COIN_ICON;
+      const amt = document.createElement('b');
+      amt.textContent = d.state === 'done' ? '✓' : fmt(d.reward);
+      cell.append(n, ico, amt);
+      days.appendChild(cell);
+    });
+    this.el.streakNote.textContent = '';
+    this.el.btnStreakClaim.style.display = '';
+    this.show('streakModal', true);
+    return true;
+  }
+
+  private doClaimStreak(): void {
+    const res = this.h.claimStreak();
+    this.el.btnStreakClaim.style.display = 'none';
+    this.el.streakNote.textContent = res ? `+${fmt(res.gold)}${res.gift ? ' + 🎁' : ''}  ·  ${t(this.lang, 'streakBack')}` : '';
+    window.setTimeout(() => this.show('streakModal', false), 1500);
+  }
+
+  setGifts(n: number): void {
+    this.el.btnGift.style.display = n > 0 ? 'inline-flex' : 'none';
+    this.el.giftCount.textContent = String(n);
+    this.el.dotGarage.style.display = 'none';
+  }
+
+  setDots(o: { daily: boolean }): void {
+    this.el.dotDaily.style.display = o.daily ? 'block' : 'none';
+  }
+
+  /** The seasonal banner in the corner of the menu (null hides it). */
+  setEvent(text: string | null, sub = ''): void {
+    const chip = this.el.eventChip;
+    chip.style.display = text ? 'block' : 'none';
+    chip.textContent = '';
+    if (!text) return;
+    const b = document.createElement('b');
+    b.textContent = text;
+    chip.appendChild(b);
+    if (sub) {
+      const s = document.createElement('small');
+      s.textContent = sub;
+      chip.appendChild(s);
+    }
+  }
+
+  private openGiftModal(): void {
+    this.el.giftPrize.textContent = '';
+    this.el.giftArt.classList.remove('opened');
+    this.el.btnGiftOpen.style.display = '';
+    this.show('giftModal', true);
+  }
+
+  private doOpenGift(): void {
+    const prize = this.h.openGift();
+    if (!prize) {
+      this.show('giftModal', false);
+      return;
+    }
+    this.el.giftArt.classList.remove('opened');
+    void this.el.giftArt.offsetWidth;
+    this.el.giftArt.classList.add('opened');
+    this.el.giftPrize.innerHTML = `${prize.jackpot ? `<em>${t(this.lang, 'giftJackpot')}</em>` : ''}<span class="wico big">${COIN_ICON}</span>+${fmt(prize.gold)}`;
+    this.el.btnGiftOpen.style.display = this.h.giftCount() > 0 ? '' : 'none';
+  }
+
+  // --- the clip / replay overlay ---------------------------------------------------------------
+
+  showReplay(on: boolean): void {
+    this.show('replay', on);
+    this.el.replayBtns.style.display = 'none';
+    this.el.replayFill.style.width = '0%';
+    this.el.replay.classList.remove('done');
+    if (on) {
+      this.show('hud', false);
+      this.show('over', false);
+    }
+  }
+
+  setReplayProgress(f: number): void {
+    this.el.replayFill.style.width = `${Math.round(Math.min(1, Math.max(0, f)) * 100)}%`;
+  }
+
+  /** The replay has played to the end: offer to share what was recorded (if anything was). */
+  replayDone(canShare: boolean): void {
+    this.el.replay.classList.add('done');
+    this.el.replayBtns.style.display = 'flex';
+    this.el.btnClipShare.style.display = canShare ? '' : 'none';
   }
 
   private openMissions(): void {
@@ -581,43 +1042,127 @@ export class Ui {
   private renderGarage(): void {
     const g = this.h.garage();
     this.el.walletAmt.textContent = fmt(g.wallet);
-    const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
+    for (const tab of this.el.garageTabs.querySelectorAll<HTMLElement>('.tab')) tab.classList.toggle('sel', tab.dataset.tab === this.garageTab);
     const grid = this.el.skinGrid;
     grid.textContent = '';
-    g.skins.forEach((sk, i) => {
-      const owned = g.owned.includes(i);
-      const card = document.createElement('button');
-      card.className = `skin${i === g.skin ? ' sel' : ''}${owned ? '' : ' locked'}`;
-      card.dataset.ui = '1';
-      const sw = document.createElement('span');
-      sw.className = 'sw';
-      for (const c of sk.colors) {
-        const d = document.createElement('i');
-        d.style.background = hex(c);
-        sw.appendChild(d);
-      }
-      const nm = document.createElement('span');
-      nm.className = 'nm';
-      nm.textContent = t(this.lang, `skin${i}` as StrKey);
-      const st = document.createElement('span');
-      st.className = 'st';
-      if (i === g.skin) st.textContent = t(this.lang, 'equipped');
-      else if (owned) st.textContent = t(this.lang, 'equip');
-      else st.innerHTML = `<span class="wico">${COIN_ICON}</span>${fmt(sk.price)}`;
-      card.append(sw, nm, st);
-      card.addEventListener('pointerdown', (e) => e.stopPropagation());
-      card.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const r = this.h.pickSkin(i);
-        this.renderGarage();
-        if (r === 'poor') {
-          const again = this.el.skinGrid.children[i] as HTMLElement;
-          again.classList.add('shake');
-          this.pop('tooPoor', '', 'orange');
+    grid.className = this.garageTab === 'upgrades' ? 'ulist' : 'skins';
+    const priceTag = (n: number): string => `<span class="wico">${COIN_ICON}</span>${fmt(n)}`;
+    const shakeAfter = (i: number): void => {
+      const again = grid.children[i] as HTMLElement | undefined;
+      again?.classList.add('shake');
+      this.pop('tooPoor', '', 'orange');
+    };
+    if (this.garageTab === 'outfits') {
+      const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
+      g.skins.forEach((sk, i) => {
+        const owned = g.owned.includes(i);
+        const closed = !owned && sk.season !== undefined && !sk.season.open;
+        const card = document.createElement('button');
+        card.className = `skin${i === g.skin ? ' sel' : ''}${owned ? '' : ' locked'}${closed ? ' closed' : ''}`;
+        card.dataset.ui = '1';
+        card.dataset.i = String(i);
+        const sw = document.createElement('span');
+        sw.className = 'sw';
+        for (const c of sk.colors) {
+          const d = document.createElement('i');
+          d.style.background = hex(c);
+          sw.appendChild(d);
         }
+        const nm = document.createElement('span');
+        nm.className = 'nm';
+        nm.textContent = t(this.lang, `skin${i}` as StrKey);
+        const st = document.createElement('span');
+        st.className = 'st';
+        if (i === g.skin) st.textContent = t(this.lang, 'equipped');
+        else if (owned) st.textContent = t(this.lang, 'equip');
+        else if (closed) st.textContent = t(this.lang, 'seasonOver');
+        else st.innerHTML = priceTag(sk.price);
+        card.append(sw, nm, st);
+        if (sk.season && !owned) {
+          const tag = document.createElement('em');
+          tag.className = 'ribbon';
+          tag.textContent = sk.season.open ? `${t(this.lang, 'seasonOnly')} · ${sk.season.daysLeft}` : t(this.lang, 'seasonOnly');
+          card.appendChild(tag);
+        }
+        card.addEventListener('pointerdown', (e) => e.stopPropagation());
+        card.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const r = this.h.pickSkin(i);
+          this.renderGarage();
+          if (r === 'poor') shakeAfter(i);
+        });
+        grid.appendChild(card);
       });
-      grid.appendChild(card);
-    });
+    } else if (this.garageTab === 'companions') {
+      const entries: { id: CompanionId | null; index: number; price: number; owned: boolean }[] = [{ id: null, index: -1, price: 0, owned: true }, ...g.companions];
+      entries.forEach((c, i) => {
+        const card = document.createElement('button');
+        card.className = `skin comp${c.id === g.companion ? ' sel' : ''}${c.owned ? '' : ' locked'}`;
+        card.dataset.ui = '1';
+        card.dataset.comp = c.id ?? 'none';
+        const sw = document.createElement('span');
+        sw.className = 'cico';
+        sw.innerHTML = c.id ? COMPANION_ICONS[c.id] : '✕';
+        const nm = document.createElement('span');
+        nm.className = 'nm';
+        nm.textContent = c.id ? t(this.lang, `comp${c.index}` as StrKey) : t(this.lang, 'compNone');
+        const d = document.createElement('span');
+        d.className = 'desc';
+        d.textContent = c.id ? t(this.lang, c.id === 'dog' ? 'compDog' : c.id === 'reindeer' ? 'compReindeer' : 'compPenguin') : '';
+        const st = document.createElement('span');
+        st.className = 'st';
+        if (c.id === g.companion) st.textContent = t(this.lang, 'equipped');
+        else if (c.owned) st.textContent = t(this.lang, 'equip');
+        else st.innerHTML = priceTag(c.price);
+        card.append(sw, nm, d, st);
+        card.addEventListener('pointerdown', (e) => e.stopPropagation());
+        card.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const r = this.h.pickCompanion(c.id);
+          this.renderGarage();
+          if (r === 'poor') shakeAfter(i);
+        });
+        grid.appendChild(card);
+      });
+    } else {
+      g.upgrades.forEach((u, i) => {
+        const row = document.createElement('button');
+        row.className = `urow${u.cost === null ? ' max' : ''}`;
+        row.dataset.ui = '1';
+        row.dataset.up = u.id;
+        const ico = document.createElement('span');
+        ico.className = 'uico';
+        ico.innerHTML = UPGRADE_ICONS[u.id];
+        const mid = document.createElement('span');
+        mid.className = 'umid';
+        const names: Record<UpgradeId, StrKey> = { magnet: 'powerMagnet', turbo: 'powerTurbo', shield: 'powerShield', purse: 'upPurse' };
+        const nm = document.createElement('b');
+        nm.textContent = t(this.lang, names[u.id]);
+        const desc = document.createElement('small');
+        desc.textContent = t(this.lang, `upD${['magnet', 'turbo', 'shield', 'purse'].indexOf(u.id)}` as StrKey);
+        const pips = document.createElement('span');
+        pips.className = 'pips';
+        for (let k = 0; k < u.max; k++) {
+          const dot = document.createElement('i');
+          if (k < u.level) dot.className = 'on';
+          pips.appendChild(dot);
+        }
+        mid.append(nm, desc, pips);
+        const buy = document.createElement('span');
+        buy.className = 'ubuy';
+        if (u.cost === null) buy.textContent = t(this.lang, 'maxed');
+        else buy.innerHTML = priceTag(u.cost);
+        row.append(ico, mid, buy);
+        row.addEventListener('pointerdown', (e) => e.stopPropagation());
+        row.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const r = this.h.buyUpgrade(u.id);
+          this.renderGarage();
+          if (r === 'poor') shakeAfter(i);
+        });
+        grid.appendChild(row);
+      });
+    }
   }
 
   /** The guided-run banner: the instruction for the current lesson, or hidden when `key` is null. */

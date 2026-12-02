@@ -292,10 +292,10 @@ function archGeo(): GeoPair {
   return { std: b.build(), glow: g.build() };
 }
 
-/** Yellow ramp with black chevrons, rising towards -Z (forward). */
-function rampGeo(): GeoPair {
+/** Yellow ramp with black chevrons, rising towards -Z (forward). The mountain ramp is the big blue one. */
+function rampGeo(mega = false): GeoPair {
   const b = new GeoBuilder();
-  const sp = SPECS.ramp;
+  const sp = mega ? SPECS.megaramp : SPECS.ramp;
   const L = sp.len;
   const H = sp.h;
   const W = sp.w;
@@ -309,7 +309,7 @@ function rampGeo(): GeoPair {
   wedge.translate(0, 0, -W / 2);
   wedge.rotateY(Math.PI / 2); // forward -> -Z, depth -> X
   b.groundAO = 0.05;
-  b.add(wedge, 0xffc61a, 0, 0, 0, { ao: 0.18 });
+  b.add(wedge, mega ? 0x3f86dc : 0xffc61a, 0, 0, 0, { ao: 0.18 });
   // Rear lip + hazard stripes along the high edge
   const slope = Math.atan2(H, L);
   b.rbox(W + 0.08, 0.22, 0.34, 0.08, 0, H - 0.05, -L / 2 + 0.05, 0x2b2f3a, { ao: 0 });
@@ -324,18 +324,27 @@ function rampGeo(): GeoPair {
   chev.lineTo(-cw, -0.62);
   chev.closePath();
   const chevGeo = new THREE.ExtrudeGeometry(chev, { depth: 0.05, bevelEnabled: false });
-  for (const f of [0.28, 0.52, 0.76]) {
+  for (const f of mega ? [0.14, 0.3, 0.46, 0.62, 0.78, 0.92] : [0.28, 0.52, 0.76]) {
     const along = -L / 2 + L * f; // forward coordinate (shape x)
     const y = H * f;
     const g2 = chevGeo.clone();
     // The chevron lies in XY; stand it on the slope facing up and forward (-Z).
     g2.rotateX(-Math.PI / 2 + slope);
-    b.add(g2, 0x1c1f28, 0, y + 0.05, -along, { ao: 0, noGround: true });
+    b.add(g2, mega ? 0xf4f8ff : 0x1c1f28, 0, y + 0.05, -along, { ao: 0, noGround: true });
+  }
+  if (mega) {
+    // Flag poles and a string of lights along the lip, so the launch point reads from afar.
+    for (const sx of [-1, 1]) {
+      b.cyl(0.05, 0.05, 1.5, sx * (W / 2 - 0.05), H + 0.7, -L / 2 + 0.3, 0xdfe6f2, { seg: 6, ao: 0 });
+      b.rbox(0.05, 0.46, 0.62, 0.02, sx * (W / 2 - 0.05), H + 1.3, -L / 2 + 0.62, PAL.red, { ao: 0, noGround: true });
+      for (let i = 0; i < 6; i++) b.g.gem(0.09, sx * (W / 2 - 0.05), (H * (i + 1)) / 7 + 0.15, L / 2 - ((L * (i + 1)) / 7), PAL.lights[(i * 2 + (sx > 0 ? 1 : 0)) % PAL.lights.length]);
+    }
+    for (let i = 0; i < 9; i++) b.g.gem(0.1, -W / 2 + 0.2 + (i * (W - 0.4)) / 8, H + 0.12, -L / 2 + 0.2, PAL.lights[i % PAL.lights.length]);
   }
   // Snow dust at the foot and little drifts on the sides
   for (const sx of [-1, 1]) b.sphere(0.5, sx * (W / 2 + 0.1), 0.04, L / 2 - 0.4, SNOW, { sy: 0.4, seg: 8, ao: 0.1, noGround: true });
   b.sphere(0.8, 0, 0.02, L / 2 + 0.3, SNOW, { sy: 0.18, sx: 1.8, seg: 8, ao: 0.1, noGround: true });
-  return { std: b.build(), glow: new GeoBuilder(true).build() };
+  return { std: b.build(), glow: b.g.build() };
 }
 
 function grandmaGeo(variant: number): GeoPair {
@@ -450,6 +459,7 @@ export const obstacleGeo = {
   snowman: (v: number) => memo(`snowman${v % 2}`, () => snowmanGeo(v)),
   arch: () => memo('arch', archGeo),
   ramp: () => memo('ramp', rampGeo),
+  megaramp: () => memo('megaramp', () => rampGeo(true)),
   sled: (v: number) => memo(`sled${v % 4}`, () => sledGeo(v)),
   snowball: () => memo('snowball', snowballGeo),
   grandma: (v: number) => memo(`grandma${v % 2}`, () => grandmaGeo(v)),

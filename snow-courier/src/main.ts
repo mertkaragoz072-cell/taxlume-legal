@@ -1,12 +1,15 @@
 import './style.css';
 import { App } from './app';
 import { Autopilot } from './core/bot';
+import { runReplay } from './core/replay';
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui') as HTMLElement;
 const app = new App(canvas, uiRoot);
 // Handy for automated tests and the browser console (`app.game`, `app.advance(2)`, ...).
-(window as unknown as { app: App }).app = app;
+(window as unknown as { app: App; Autopilot: typeof Autopilot }).app = app;
+(window as unknown as { Autopilot: typeof Autopilot; runReplay: typeof runReplay }).Autopilot = Autopilot;
+(window as unknown as { runReplay: typeof runReplay }).runReplay = runReplay;
 
 app.resize();
 window.addEventListener('resize', () => app.resize());

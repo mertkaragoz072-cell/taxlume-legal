@@ -48,6 +48,10 @@ export class AudioFx {
   private noiseBuf: AudioBuffer | null = null;
   private muted = false;
   private paused = false;
+  /** Settings: music and effects can be switched off on their own (the speaker button mutes everything). */
+  private musicLevel = 0.16;
+  private sfxLevel = 0.8;
+  private recorder: MediaStreamAudioDestinationNode | null = null;
   private musicTimer: number | null = null;
   private musicStep = 0;
   private song: SongId = 'jingle';
@@ -66,6 +70,30 @@ export class AudioFx {
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.03);
   }
 
+  setMusicEnabled(on: boolean): void {
+    this.musicLevel = on ? 0.16 : 0;
+    if (this.musicBus && this.ctx && !this.paused) this.musicBus.gain.setTargetAtTime(this.musicLevel, this.ctx.currentTime, 0.05);
+  }
+
+  setSfxEnabled(on: boolean): void {
+    this.sfxLevel = on ? 0.8 : 0;
+    if (this.sfxBus && this.ctx) this.sfxBus.gain.setTargetAtTime(this.sfxLevel, this.ctx.currentTime, 0.03);
+  }
+
+  /** The game's sound as a media stream, to put on a recorded clip (null where the browser cannot). */
+  captureStream(): MediaStream | null {
+    if (!this.ctx || !this.master) return null;
+    try {
+      if (!this.recorder) {
+        this.recorder = this.ctx.createMediaStreamDestination();
+        this.master.connect(this.recorder);
+      }
+      return this.recorder.stream;
+    } catch {
+      return null;
+    }
+  }
+
   /** Must be called from a user gesture (browsers keep audio locked until then). */
   unlock(): void {
     if (!this.ctx) {
@@ -77,10 +105,10 @@ export class AudioFx {
       this.master.gain.value = this.muted ? 0 : 0.9;
       this.master.connect(c.destination);
       this.sfxBus = c.createGain();
-      this.sfxBus.gain.value = 0.8;
+      this.sfxBus.gain.value = this.sfxLevel;
       this.sfxBus.connect(this.master);
       this.musicBus = c.createGain();
-      this.musicBus.gain.value = 0.16;
+      this.musicBus.gain.value = this.musicLevel;
       this.musicBus.connect(this.master);
       // 1 s of white noise reused by every whoosh / thud
       const len = c.sampleRate;
@@ -98,7 +126,7 @@ export class AudioFx {
   setPaused(paused: boolean): void {
     this.paused = paused;
     if (!this.ctx || !this.musicBus) return;
-    this.musicBus.gain.setTargetAtTime(paused ? 0 : 0.16, this.ctx.currentTime, 0.05);
+    this.musicBus.gain.setTargetAtTime(paused ? 0 : this.musicLevel, this.ctx.currentTime, 0.05);
     if (paused) this.setEngine(0, false);
   }
 
@@ -150,8 +178,8 @@ export class AudioFx {
     if (!c || !this.musicBus || this.paused) return;
     const t = c.currentTime;
     this.musicBus.gain.cancelScheduledValues(t);
-    this.musicBus.gain.setTargetAtTime(0.16 * amount, t, 0.03);
-    this.musicBus.gain.setTargetAtTime(0.16, t + seconds, 0.25);
+    this.musicBus.gain.setTargetAtTime(this.musicLevel * amount, t, 0.03);
+    this.musicBus.gain.setTargetAtTime(this.musicLevel, t + seconds, 0.25);
   }
 
   private buildEngine(): void {
@@ -308,6 +336,35 @@ export class AudioFx {
     const f = 660 * Math.pow(1.122, mult * 2);
     this.tone(f, 0.12, 'square', 0.1);
     this.tone(f * 1.5, 0.2, 'triangle', 0.12, 0.08);
+  }
+  /** The drone's warning: two quick, rising alarm beeps. */
+  droneWarn(): void {
+    this.tone(880, 0.1, 'square', 0.09);
+    this.tone(1175, 0.12, 'square', 0.09, 0.14);
+  }
+  /** The bomb lands. */
+  droneBomb(hit: boolean): void {
+    this.noise(0.35, hit ? 0.5 : 0.3, 'lowpass', 900, 120);
+    this.tone(hit ? 90 : 140, 0.3, 'sine', hit ? 0.4 : 0.22, 0, 45);
+  }
+  /** The drone buzzes in, or gives up and flies off with a sad slide. */
+  droneIn(): void {
+    this.tone(240, 0.5, 'sawtooth', 0.07, 0, 460);
+  }
+  droneEnd(escaped: boolean): void {
+    if (escaped) [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.16, i * 0.08));
+    else this.tone(320, 0.5, 'sawtooth', 0.07, 0, 110);
+  }
+  /** A fragile order is rattled: a glassy clink. */
+  jostle(): void {
+    this.tone(1760, 0.12, 'triangle', 0.1);
+    this.tone(2349, 0.16, 'sine', 0.07, 0.04);
+  }
+  /** A gift box opens. */
+  gift(jackpot: boolean): void {
+    const notes = jackpot ? [523, 659, 784, 1047, 1319, 1568] : [523, 659, 784, 1047];
+    notes.forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.17, i * 0.09));
+    this.duckMusic(0.25, 1.3);
   }
   buy(): void {
     this.tone(988, 0.1, 'triangle', 0.2);
