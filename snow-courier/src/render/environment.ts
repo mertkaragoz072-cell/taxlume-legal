@@ -5,7 +5,7 @@ import { Rng } from '../core/rng';
 import { mergePair } from './geom';
 import { LAYOUT } from './layout';
 import { mats, withSparkle } from './materials';
-import { asphaltTexture, snowMaps, snowTexture, snowyPavementTexture, tireTrackTexture } from './textures';
+import { asphaltTexture, snowMaps, snowTexture, snowyPavementTexture, tireTrackTexture, wallMaps } from './textures';
 import { buildGroundPlanes, buildRoadParts, buildSide, type RoadParts, type SideGeo, type Theme } from './models/street';
 import { buildTunnel, type TunnelPiece } from './models/scenery';
 
@@ -47,6 +47,8 @@ export class Environment {
   private groundMat: THREE.MeshStandardMaterial;
   private iceMat: THREE.MeshStandardMaterial;
   private tracksMat: THREE.MeshBasicMaterial;
+  /** Clapboard siding for the village houses, brickwork for the downtown buildings. */
+  private wallMats: Partial<Record<Theme, THREE.MeshStandardMaterial>> = {};
   /** Meshes that were built from the pooled geometry (disposed with the environment). */
   triangleCount = 0;
 
@@ -74,6 +76,9 @@ export class Environment {
     this.iceMat = new THREE.MeshStandardMaterial({ map: snow, color: 0x9fd0ff, roughness: 0.08, metalness: 0.2, envMapIntensity: 1.8 });
     // the pavement under snow: a shovelled strip, the rest covered, with the same relief and glints as the open ground
     this.paverMat = withSparkle(new THREE.MeshStandardMaterial({ map: snowyPavementTexture(sm.map.image as HTMLCanvasElement), normalMap: sm.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.9 }), sm.sparkle, 0.8);
+    const wallMaterial = (m: ReturnType<typeof wallMaps>): THREE.MeshStandardMaterial =>
+      new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normal, normalScale: new THREE.Vector2(0.9, 0.9), vertexColors: true, roughness: 0.9, metalness: 0 });
+    this.wallMats = { village: wallMaterial(wallMaps('siding', 9)), downtown: wallMaterial(wallMaps('brick', 5)) };
     this.tracksMat = new THREE.MeshBasicMaterial({
       map: tireTrackTexture(),
       transparent: true,
@@ -205,6 +210,8 @@ export class Environment {
     const addSide = (side: SideGeo, mirror: boolean): void => {
       const g = new THREE.Group();
       g.add(mesh(mergeCached(side, 'side'), mats.std, true));
+      const wallMat = this.wallMats[theme];
+      if (wallMat && side.wall && side.wall.attributes.position && side.wall.attributes.position.count > 0) g.add(mesh(side.wall, wallMat, true));
       if (side.decal.attributes.position && side.decal.attributes.position.count > 0) {
         const d = mesh(side.decal, mats.decal);
         d.renderOrder = 2;

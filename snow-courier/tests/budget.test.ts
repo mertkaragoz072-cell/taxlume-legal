@@ -25,7 +25,7 @@ describe('geometry budgets (triangles)', () => {
       let worst = 0;
       for (const seed of [1, 2, 3, 4, 101, 102, 103, 104]) {
         const s = buildSide(theme, seed, seed < 100);
-        worst = Math.max(worst, tris(s.std) + tris(s.glow));
+        worst = Math.max(worst, tris(s.std) + tris(s.glow) + (s.wall ? tris(s.wall) : 0));
       }
       console.info(`${theme} side, worst of 8 variants: ${worst}`);
       expect(worst).toBeLessThan(limit[theme]);

@@ -466,3 +466,90 @@ export function snowyPavementTexture(snow: HTMLCanvasElement): THREE.CanvasTextu
   grain(ctx, size, rng, 7);
   return finish(c);
 }
+
+
+export interface WallMaps {
+  map: THREE.CanvasTexture;
+  normal: THREE.CanvasTexture;
+}
+
+/** How many metres one repeat of a wall texture covers. */
+export const WALL_TILE = 2.4;
+
+/**
+ * Wall surfaces as seen at street level: brickwork (staggered courses, mortar, every brick a little different) or
+ * clapboard siding (overlapping boards with a bright upper edge and a shadow line). Nearly grey, so that the colour
+ * of each building (its vertex colour) decides the hue; a normal map gives the joints their depth. One tile is
+ * `WALL_TILE` metres square: 12 courses of 0.2 m.
+ */
+export function wallMaps(kind: 'brick' | 'siding', seed = 5, size = 512): WallMaps {
+  const rng = new Rng(seed);
+  const [cA, ctxA] = canvas(size, size);
+  const img = ctxA.createImageData(size, size);
+  const h = new Float32Array(size * size);
+  const rows = 12;
+  const rowH = size / rows;
+  const brickW = size / 5;
+  const gap = Math.max(2, Math.round(size / 128));
+  const toneOf = new Float32Array(rows * 8);
+  for (let i = 0; i < toneOf.length; i++) toneOf[i] = rng.next();
+  const grainRng = new Rng(seed * 13 + 1);
+  for (let y = 0; y < size; y++) {
+    const row = Math.floor(y / rowH);
+    const by = y - row * rowH;
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      let a: number;
+      let hh: number;
+      const grain = (grainRng.next() - 0.5) * 0.07;
+      if (kind === 'brick') {
+        const off = (row % 2) * brickW * 0.5;
+        const xx = (x + off) % size;
+        const col = Math.floor(xx / brickW);
+        const bx = xx - col * brickW;
+        const mortar = bx < gap || by < gap * 0.8;
+        const tone = toneOf[(row * 5 + col) % toneOf.length];
+        if (mortar) {
+          a = 0.6 + grain * 0.6;
+          hh = 0;
+        } else {
+          // a little darker towards the bottom edge, a few darker "burnt" bricks
+          a = 0.84 + tone * 0.15 - (by / rowH) * 0.06 + grain - (tone > 0.9 ? 0.1 : 0);
+          const edge = Math.min(bx - gap, brickW - bx, by - gap * 0.8, rowH - by) / 5;
+          hh = Math.min(1, Math.max(0, edge));
+        }
+      } else {
+        const t = by / rowH;
+        // each board: bright where the light catches its top, a shadow line under the overlap
+        const line = t > 0.9;
+        a = line ? 0.45 : 0.98 - t * 0.14 + grain * 0.7 + Math.sin(x * 0.045 + row * 7.3) * 0.015;
+        hh = line ? 0 : 0.35 + (1 - t) * 0.65;
+      }
+      h[i] = hh;
+      const v = Math.max(0, Math.min(1, a)) * 255;
+      img.data[i * 4] = v;
+      img.data[i * 4 + 1] = v;
+      img.data[i * 4 + 2] = v * 0.99;
+      img.data[i * 4 + 3] = 255;
+    }
+  }
+  ctxA.putImageData(img, 0, 0);
+  const [cN, ctxN] = canvas(size, size);
+  const nimg = ctxN.createImageData(size, size);
+  const k = kind === 'brick' ? 2.6 : 1.6;
+  const at = (x: number, y: number): number => h[((y + size) % size) * size + ((x + size) % size)];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const nx = (at(x - 1, y) - at(x + 1, y)) * k;
+      const ny = (at(x, y - 1) - at(x, y + 1)) * k;
+      const len = Math.hypot(nx, ny, 1);
+      const i = (y * size + x) * 4;
+      nimg.data[i] = (nx / len * 0.5 + 0.5) * 255;
+      nimg.data[i + 1] = (ny / len * 0.5 + 0.5) * 255;
+      nimg.data[i + 2] = (1 / len * 0.5 + 0.5) * 255;
+      nimg.data[i + 3] = 255;
+    }
+  }
+  ctxN.putImageData(nimg, 0, 0);
+  return { map: finish(cA), normal: finish(cN, true, false) };
+}

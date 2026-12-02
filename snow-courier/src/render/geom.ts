@@ -52,6 +52,11 @@ export class GeoBuilder {
   /** Ground-contact darkening strength; 0 disables. */
   groundAO = 0.22;
   /**
+   * When above 0, every part gets texture coordinates projected from its position (box mapping, `uvScale` texture
+   * repeats per metre) so a textured wall material (brick, clapboard) can be laid over it.
+   */
+  uvScale = 0;
+  /**
    * The glow channel: parts added through `b.g` land in the SAME geometry but with
    * alpha 0, which the material renders as unlit emissive colour (lamps, bulbs).
    * It shares the owner's transform stack, so `place()` moves lit and glowing parts together.
@@ -99,6 +104,30 @@ export class GeoBuilder {
     tmpMat.compose(tmpPos, tmpQuat, tmpScale);
     tmpMat.premultiply(this.base);
     g.applyMatrix4(tmpMat);
+    if (this.uvScale > 0) {
+      const nrm = g.attributes.normal;
+      const uv = g.attributes.uv;
+      const ps = g.attributes.position;
+      for (let i = 0; i < ps.count; i++) {
+        const ax = Math.abs(nrm.getX(i));
+        const ay = Math.abs(nrm.getY(i));
+        const az = Math.abs(nrm.getZ(i));
+        let u: number;
+        let v: number;
+        if (ax >= ay && ax >= az) {
+          u = ps.getZ(i);
+          v = ps.getY(i);
+        } else if (az >= ay) {
+          u = ps.getX(i);
+          v = ps.getY(i);
+        } else {
+          u = ps.getX(i);
+          v = ps.getZ(i);
+        }
+        uv.setXY(i, u * this.uvScale, v * this.uvScale);
+      }
+      uv.needsUpdate = true;
+    }
 
     // Bake colour (+ AO) per vertex. RGBA so decals can carry opacity.
     const pos = g.attributes.position;
