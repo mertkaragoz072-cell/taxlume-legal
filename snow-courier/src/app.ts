@@ -14,6 +14,7 @@ import { Stage } from './render/stage';
 import { CoinView, prewarmTraffic, TrafficView } from './render/traffic';
 import { StopsView } from './render/stops';
 import { Atmosphere } from './render/atmosphere';
+import { Tutorial, type TutorialStep } from './tutorial';
 import { Ui, type HudState, type MissionsView } from './ui/ui';
 import { PAL } from './render/palette';
 import { CFG, laneX } from './core/config';
@@ -109,6 +110,7 @@ export class App {
         pickSkin: (i) => this.pickSkin(i),
         missions: () => this.missionsView(),
         onGarage: (open) => this.cam.setGarage(open),
+        onSkipTutorial: () => this.endTutorial(),
       },
       this.profile.lang ?? undefined,
     );
@@ -147,6 +149,21 @@ export class App {
       } else if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'menu' && !onButton) this.startRun();
       else if (e.key === 'Enter' && this.phase === 'dead' && this.overTimer <= 0 && !onButton) this.startRun();
     });
+  }
+
+  private tutorialKey(step: TutorialStep): StrKey {
+    return { lane: 'tutLane', jump: 'tutJump', duck: 'tutDuck', shop: 'tutShop', deliver: 'tutDeliver', done: 'tutDone' }[step] as StrKey;
+  }
+
+  /** Leaves the guided run (finished or skipped): the real game starts, and it never shows again. */
+  private endTutorial(): void {
+    if (!this.tutorial) return;
+    this.tutorial.finish();
+    this.tutorial = null;
+    this.tutShown = null;
+    this.ui.setTutorial(null);
+    this.profile.tutorial = true;
+    saveProfile(this.profile);
   }
 
   /** Today's missions, rolled over if the date changed. */
@@ -191,6 +208,9 @@ export class App {
     }
   }
 
+  private tutorial: Tutorial | null = null;
+  private tutShown: TutorialStep | null = null;
+  private sceneTimer = 0;
   private popped = new Set<string>();
   private missionTimer = 0;
 
@@ -310,7 +330,16 @@ export class App {
     this.ui.showHud();
     this.ui.hideHint();
     this.ui.clearToast();
-    if (this.profile.runs < 3) this.ui.showHint();
+    this.tutorial = null;
+    this.tutShown = null;
+    this.ui.setTutorial(null);
+    if (!this.profile.tutorial && this.profile.runs === 0) {
+      // First ever run: a guided one.
+      this.tutorial = new Tutorial(g);
+      this.tutorial.start();
+    } else if (this.profile.runs < 3) {
+      this.ui.showHint();
+    }
     this.ui.updateHud(this.hudState());
     post('runStart');
   }
@@ -405,6 +434,7 @@ export class App {
     p.bestDeliveries = Math.max(p.bestDeliveries, g.deliveries);
     p.totalDeliveries += g.deliveries;
     p.runs += 1;
+    p.tutorial = true;
     saveProfile(p);
     this.ui.showGameOver({
       distance: g.distance,
@@ -443,6 +473,14 @@ export class App {
     }
 
     const scroll = g.p.s - before;
+    if (this.tutorial && this.phase === 'playing') {
+      this.tutorial.update(dt);
+      if (this.tutorial.finished) this.endTutorial();
+      else if (this.tutorial.step !== this.tutShown) {
+        this.tutShown = this.tutorial.step;
+        this.ui.setTutorial(this.tutorialKey(this.tutorial.step));
+      }
+    }
     this.fx.update(this.phase === 'paused' ? 0 : dt, scroll);
     this.env.update(g.p.s);
     this.traffic.sync(g, this.time);
@@ -455,6 +493,18 @@ export class App {
     this.stage.followSun(g.p.x * 0.5, -6);
     this.stage.sky.update(this.phase === 'paused' ? 0 : dt, this.stage.camera.position);
     this.snow.update(this.time, g.p.s);
+    this.sceneTimer -= dt;
+    if (this.sceneTimer <= 0) {
+      this.sceneTimer = 0.25;
+      this.audio.setScene({
+        night: this.atmosphere.night,
+        downtown: this.env.themeAt(Math.floor(g.p.s / CFG.track.chunkLength)) === 'downtown',
+        storm: this.atmosphere.storm,
+        speed: g.speed,
+        intensity: Math.min(1, Math.max(0, (g.mult - 1) / 3) + (g.power.turbo > 0 ? 0.6 : 0)),
+        playing: this.phase === 'playing',
+      });
+    }
 
     if (this.phase === 'playing') {
       this.audio.setEngine(g.speed, true);
@@ -478,6 +528,7 @@ export class App {
   private handleEvents(): void {
     const g = this.game;
     for (const e of g.drainEvents() as GameEvent[]) {
+      this.tutorial?.onEvent(e);
       switch (e.type) {
         case 'coin': {
           this.audio.coin();

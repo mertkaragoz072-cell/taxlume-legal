@@ -51,12 +51,14 @@ export interface Profile {
   skin: number;
   /** Daily missions, achievements and lifetime totals (see missions.ts). */
   missions: MissionState | null;
+  /** The guided first run has been done (or skipped). */
+  tutorial: boolean;
   runs: number;
   muted: boolean;
   lang: 'tr' | 'en' | null;
 }
 
-export const defaultProfile: Profile = { best: 0, bestDistance: 0, totalCoins: 0, bestDeliveries: 0, totalDeliveries: 0, spent: 0, owned: [0], skin: 0, missions: null, runs: 0, muted: false, lang: null };
+export const defaultProfile: Profile = { best: 0, bestDistance: 0, totalCoins: 0, bestDeliveries: 0, totalDeliveries: 0, spent: 0, owned: [0], skin: 0, missions: null, tutorial: false, runs: 0, muted: false, lang: null };
 
 export const loadProfile = (): Profile => {
   const p = { ...defaultProfile, ...load<Partial<Profile>>('profile', {}) };

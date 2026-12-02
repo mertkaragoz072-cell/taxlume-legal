@@ -15,6 +15,7 @@ export interface UiHandlers {
   pickSkin(i: number): 'equipped' | 'bought' | 'poor';
   /** The garage sheet opened or closed (the 3D rider moves up to stay visible). */
   onGarage(open: boolean): void;
+  onSkipTutorial(): void;
 }
 
 export interface MissionsView {
@@ -120,6 +121,7 @@ export class Ui {
   <div id="combo" class="combo"><b id="comboMult">×2</b><span data-t="popCombo"></span><i><u id="comboBar"></u></i></div>
   <div id="pops" class="pops"></div>
   <div id="order" class="order"><span id="orderIcon" class="oicon"></span><span id="orderText"></span><b id="orderDist"></b><i class="obar"><u id="orderBar"></u></i></div>
+  <div id="tutorial" class="tutorial"><span id="tutText"></span><button id="btnSkipTut" class="btn tiny"><span data-t="skip"></span></button></div>
   <div id="toast" class="toast"></div>
   <div id="hint" class="hint">
     <div class="hint-row"><span class="arrow">⇄</span><span data-t="hintMove"></span></div>
@@ -187,6 +189,7 @@ export class Ui {
     tap('btnPlay', () => this.h.onPlay());
     tap('btnGarage', () => this.openGarage());
     tap('btnMissions', () => this.openMissions());
+    tap('btnSkipTut', () => this.h.onSkipTutorial());
     tap('btnMissionsClose', () => this.show('missionsSheet', false));
     tap('btnGarageClose', () => this.closeGarage());
     tap('btnPause', () => this.h.onPause());
@@ -446,6 +449,18 @@ export class Ui {
       });
       grid.appendChild(card);
     });
+  }
+
+  /** The guided-run banner: the instruction for the current lesson, or hidden when `key` is null. */
+  setTutorial(key: StrKey | null): void {
+    const el = this.el.tutorial;
+    el.classList.toggle('on', key !== null);
+    if (key) {
+      this.el.tutText.textContent = t(this.lang, key);
+      el.classList.remove('pulse');
+      void el.offsetWidth;
+      el.classList.add('pulse');
+    }
   }
 
   clearToast(): void {

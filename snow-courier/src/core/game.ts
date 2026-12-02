@@ -73,6 +73,16 @@ export class Game {
 
   /** Test / debug hook: stop generating new obstacles (hand-built scenes). */
   freezeTrack = false;
+  /** Training wheels (the tutorial): nothing can hurt the rider. */
+  assist = false;
+
+  /** Ends a hand-built stretch: the endless track continues from a safe distance ahead. */
+  resumeTrack(): void {
+    this.assist = false;
+    this.freezeTrack = false;
+    this.obstacles = this.obstacles.filter((o) => o.s > this.p.s + 40);
+    this.track.skipTo(this.p.s + 60);
+  }
   private track: TrackGenerator;
   private sideRng: Rng;
   private bufferedJump = 0;
@@ -193,6 +203,7 @@ export class Game {
     this.accumulator = 0;
     this.curRamp = null;
     this.freezeTrack = false;
+    this.assist = false;
     this.sideRng = new Rng(seed ^ 0x5bd1e995);
     this.track = new TrackGenerator(seed);
     this.ensureTrack();
@@ -391,6 +402,7 @@ export class Game {
   }
 
   private collide(): void {
+    if (this.assist) return;
     const p = this.p;
     const m = CFG.collision;
     const height = this.playerHeight;

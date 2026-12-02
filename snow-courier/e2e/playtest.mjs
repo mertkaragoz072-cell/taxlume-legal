@@ -53,6 +53,8 @@ check('loads into the menu', s.phase === 'menu', s.phase);
 check('menu shows the PLAY button', await page.locator('#btnPlay').isVisible());
 await page.screenshot({ path: `${out}/01-menu.png` });
 
+await page.evaluate(() => { window.app.profile.tutorial = true; }); // the guided run has its own section below
+
 // 2. Tap PLAY -----------------------------------------------------------------------------------
 await tapSelector('#btnPlay');
 await advance(0.6);
@@ -262,24 +264,53 @@ await page.evaluate(() => { window.app.ui.hideHint(); });
 await advance(0.1);
 await page.screenshot({ path: `${out}/07-run-late.png` });
 
+// 9b. The guided first run, with real swipes ------------------------------------------------------------------------
+await page.evaluate(() => localStorage.clear());
+await page.goto(`${base}?q=0`);
+await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
+await tapSelector('#btnPlay');
+await advance(0.5);
+const tutText = () => page.locator('#tutText').textContent();
+const tutOn = () => page.locator('#tutorial.on').count();
+check('the first run is a guided one', (await tutOn()) === 1 && (await page.evaluate(() => window.app.game.assist)) === true, await tutText());
+await swipe(-110, 0);
+await advance(0.3);
+await swipe(110, 0);
+await advance(0.3);
+check('lesson 1 (lane) completes after two lane changes and lesson 2 appears', (await page.evaluate(() => window.app.tutorial?.step)) === 'jump', await tutText());
+await advanceUntilLead(0.3);
+await swipe(0, -110);
+await advance(3);
+check('lesson 2 (jump) completes and the arch lesson follows', (await page.evaluate(() => window.app.tutorial?.step)) === 'duck', await tutText());
+await advanceUntilLead(0.17);
+await swipe(0, 110);
+await advance(3);
+check('lesson 3 (duck) completes and the shop lesson follows', (await page.evaluate(() => window.app.tutorial?.step)) === 'shop', await tutText());
+await page.screenshot({ path: `${out}/09-tutorial-shop.png` });
+await advance(7);
+check('lesson 4 (shop) takes the order', (await page.evaluate(() => window.app.tutorial?.step)) === 'deliver' && (await page.evaluate(() => !!window.app.game.order)), await tutText());
+for (let i = 0; i < 45 && (await page.evaluate(() => window.app.tutorial)) !== null; i++) await advance(1);
+check('lesson 5 (deliver) finishes the tutorial and starts the real run', (await page.evaluate(() => window.app.tutorial)) === null && (await tutOn()) === 0 && (await page.evaluate(() => window.app.profile.tutorial)) === true);
+check('the guided run never hurt the rider, and hands over safely', (await S()).state === 'playing' && (await page.evaluate(() => window.app.game.obstacles.filter((o) => o.s < window.app.game.p.s + 40).length)) === 0);
+
 // 10. Garage: buy and wear an outfit with real taps -----------------------------------------------------------------
 await page.goto(`${base}?q=0`);
 await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
 await page.evaluate(() => { const a = window.app; a.profile.totalCoins = 800; a.profile.spent = 0; a.profile.owned = [0]; a.profile.skin = 0; a.toMenu(); });
 await tapSelector('#btnGarage');
 await page.waitForTimeout(300);
-check('the garage opens and lists the outfits', (await page.locator('#skinGrid .skin').count()) === 5 && (await page.locator('#walletAmt').textContent()) === '800');
+check('the garage opens and lists the outfits', (await page.locator('#skinGrid .skin').count()) === 8 && (await page.locator('#walletAmt').textContent()) === '800');
 await page.locator('#skinGrid .skin').nth(2).tap();
 await page.waitForTimeout(200);
 let prof = await page.evaluate(() => ({ skin: window.app.profile.skin, owned: window.app.profile.owned, wallet: window.app.wallet }));
-check('buying an outfit spends the gold and wears it', prof.skin === 2 && prof.owned.includes(2) && prof.wallet === 300, JSON.stringify(prof));
+check('buying an outfit spends the gold and wears it', prof.skin === 2 && prof.owned.includes(2) && prof.wallet === 350, JSON.stringify(prof));
 await page.locator('#skinGrid .skin').nth(4).tap();
 await page.waitForTimeout(200);
 prof = await page.evaluate(() => ({ skin: window.app.profile.skin, wallet: window.app.wallet }));
-check('an outfit that costs too much is refused', prof.skin === 2 && prof.wallet === 300, JSON.stringify(prof));
+check('an outfit that costs too much is refused', prof.skin === 2 && prof.wallet === 350, JSON.stringify(prof));
 await page.locator('#skinGrid .skin').nth(0).tap();
 await page.waitForTimeout(200);
-check('an owned outfit can be worn again for free', (await page.evaluate(() => window.app.profile.skin)) === 0 && (await page.evaluate(() => window.app.wallet)) === 300);
+check('an owned outfit can be worn again for free', (await page.evaluate(() => window.app.profile.skin)) === 0 && (await page.evaluate(() => window.app.wallet)) === 350);
 await page.evaluate(() => window.app.advance(0.4));
 await page.screenshot({ path: `${out}/08-garage.png` });
 await tapSelector('#btnGarageClose');

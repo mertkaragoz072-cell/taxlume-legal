@@ -4,17 +4,35 @@
  */
 type Ctx = AudioContext;
 
-const MELODY: [number, number][] = [
-  // "Jingle Bells" (public domain), E4 = 64. [midi, beats]
-  [64, 1], [64, 1], [64, 2], [64, 1], [64, 1], [64, 2],
-  [64, 1], [67, 1], [60, 1.5], [62, 0.5], [64, 4],
-  [65, 1], [65, 1], [65, 1.5], [65, 0.5], [65, 1], [64, 1], [64, 1], [64, 0.5], [64, 0.5],
-  [64, 1], [62, 1], [62, 1], [64, 1], [62, 2], [67, 2],
-  [64, 1], [64, 1], [64, 2], [64, 1], [64, 1], [64, 2],
-  [64, 1], [67, 1], [60, 1.5], [62, 0.5], [64, 4],
-  [65, 1], [65, 1], [65, 1.5], [65, 0.5], [65, 1], [64, 1], [64, 1], [64, 0.5], [64, 0.5],
-  [67, 1], [67, 1], [65, 1], [62, 1], [60, 4],
-];
+/** Public-domain carols as [midi note, beats]. Village: Jingle Bells · downtown: We Wish You a Merry Christmas · night: Silent Night. */
+export type SongId = 'jingle' | 'wish' | 'silent';
+
+const SONGS: Record<SongId, [number, number][]> = {
+  jingle: [
+    [64, 1], [64, 1], [64, 2], [64, 1], [64, 1], [64, 2],
+    [64, 1], [67, 1], [60, 1.5], [62, 0.5], [64, 4],
+    [65, 1], [65, 1], [65, 1.5], [65, 0.5], [65, 1], [64, 1], [64, 1], [64, 0.5], [64, 0.5],
+    [64, 1], [62, 1], [62, 1], [64, 1], [62, 2], [67, 2],
+    [64, 1], [64, 1], [64, 2], [64, 1], [64, 1], [64, 2],
+    [64, 1], [67, 1], [60, 1.5], [62, 0.5], [64, 4],
+    [65, 1], [65, 1], [65, 1.5], [65, 0.5], [65, 1], [64, 1], [64, 1], [64, 0.5], [64, 0.5],
+    [67, 1], [67, 1], [65, 1], [62, 1], [60, 4],
+  ],
+  wish: [
+    [62, 1], [67, 1], [67, 0.5], [69, 0.5], [67, 0.5], [66, 0.5], [64, 1], [64, 1], [64, 1],
+    [69, 1], [69, 0.5], [71, 0.5], [69, 0.5], [67, 0.5], [66, 1], [62, 1], [62, 1],
+    [71, 1], [71, 0.5], [72, 0.5], [71, 0.5], [69, 0.5], [67, 1], [64, 1], [62, 0.5], [62, 0.5],
+    [64, 1], [69, 1], [66, 1], [67, 2], [62, 1],
+  ],
+  silent: [
+    [67, 1.5], [69, 0.5], [67, 1], [64, 3], [67, 1.5], [69, 0.5], [67, 1], [64, 3],
+    [74, 2], [74, 1], [71, 3], [72, 2], [72, 1], [67, 3],
+    [69, 2], [69, 1], [72, 1.5], [71, 0.5], [69, 1], [67, 1.5], [69, 0.5], [67, 1], [64, 3],
+    [69, 2], [69, 1], [72, 1.5], [71, 0.5], [69, 1], [67, 1.5], [69, 0.5], [67, 1], [64, 3],
+    [74, 2], [74, 1], [77, 1.5], [74, 0.5], [71, 1], [72, 3], [76, 3],
+    [72, 1], [67, 1], [64, 1], [67, 1.5], [65, 0.5], [62, 1], [60, 6],
+  ],
+};
 
 const midiToHz = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -32,6 +50,12 @@ export class AudioFx {
   private paused = false;
   private musicTimer: number | null = null;
   private musicStep = 0;
+  private song: SongId = 'jingle';
+  private pendingSong: SongId = 'jingle';
+  private speed = 0;
+  private intensity = 0;
+  private wind: GainNode | null = null;
+  private windFilter: BiquadFilterNode | null = null;
   private musicNext = 0;
   private musicOn = false;
   private coinStreak = 0;
@@ -64,6 +88,7 @@ export class AudioFx {
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.buildEngine();
+      this.buildWind();
     }
     // iOS can also leave the context 'interrupted' (phone call, Siri): resume anything that is not running.
     if (this.ctx.state !== 'running') void this.ctx.resume();
@@ -84,6 +109,49 @@ export class AudioFx {
 
   wake(): void {
     if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
+  }
+
+  /** A bed of filtered noise: a whisper of wind that swells in a blizzard and with speed. */
+  private buildWind(): void {
+    const c = this.ctx;
+    if (!c || !this.noiseBuf || !this.sfxBus) return;
+    const src = c.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    this.windFilter = c.createBiquadFilter();
+    this.windFilter.type = 'bandpass';
+    this.windFilter.frequency.value = 500;
+    this.windFilter.Q.value = 0.7;
+    this.wind = c.createGain();
+    this.wind.gain.value = 0;
+    src.connect(this.windFilter).connect(this.wind).connect(this.sfxBus);
+    src.start();
+  }
+
+  /**
+   * Called a few times a second: picks the carol for the place (night / downtown / village), the tempo
+   * for the speed, how busy the arrangement is for the combo, and how loud the wind is.
+   */
+  setScene(s: { night: number; downtown: boolean; storm: number; speed: number; intensity: number; playing: boolean }): void {
+    this.pendingSong = s.night > 0.55 ? 'silent' : s.downtown ? 'wish' : 'jingle';
+    this.speed = s.speed;
+    this.intensity = s.intensity;
+    const c = this.ctx;
+    if (!c || !this.wind || !this.windFilter) return;
+    const t = c.currentTime;
+    const level = s.playing && !this.paused ? 0.012 + Math.min(1, s.speed / 40) * 0.04 + s.storm * 0.16 : 0;
+    this.wind.gain.setTargetAtTime(level, t, 0.4);
+    this.windFilter.frequency.setTargetAtTime(380 + s.storm * 700 + s.speed * 6, t, 0.5);
+  }
+
+  /** Briefly lowers the music so a big sound effect is heard. */
+  duckMusic(amount = 0.35, seconds = 0.8): void {
+    const c = this.ctx;
+    if (!c || !this.musicBus || this.paused) return;
+    const t = c.currentTime;
+    this.musicBus.gain.cancelScheduledValues(t);
+    this.musicBus.gain.setTargetAtTime(0.16 * amount, t, 0.03);
+    this.musicBus.gain.setTargetAtTime(0.16, t + seconds, 0.25);
   }
 
   private buildEngine(): void {
@@ -203,6 +271,7 @@ export class AudioFx {
     this.tone(1320, 0.3, 'sine', 0.12, 0.15);
   }
   crash(): void {
+    this.duckMusic(0.2, 1.4);
     this.noise(0.7, 0.55, 'lowpass', 2400, 90);
     this.tone(120, 0.45, 'sine', 0.5, 0, 38);
     this.tone(60, 0.5, 'square', 0.15, 0.02, 30);
@@ -291,38 +360,65 @@ export class AudioFx {
   private scheduleNote(): void {
     const c = this.ctx;
     if (!c || !this.musicBus) return;
-    const beat = 0.34;
-    const [midi, beats] = MELODY[this.musicStep % MELODY.length];
+    if (this.pendingSong !== this.song && this.musicStep > 0) {
+      // Change carol on a phrase boundary: start the new one from its beginning.
+      this.song = this.pendingSong;
+      this.musicStep = 0;
+    }
+    const melody = SONGS[this.song];
+    // Quicker as you speed up; Silent Night stays unhurried.
+    const base = Math.min(0.4, Math.max(0.26, 0.4 - (this.speed - 17) * 0.0062));
+    const beat = this.song === 'silent' ? 0.36 + (base - 0.26) * 0.3 : base;
+    const [midi, beats] = melody[this.musicStep % melody.length];
     const t = this.musicNext;
     const f = midiToHz(midi + 12);
-    for (const [mult, vol] of [[1, 0.5], [2, 0.18], [3.01, 0.08]] as const) {
+    const bell = (freq: number, gain: number): void => {
+      for (const [mult, vol] of [[1, 0.5], [2, 0.18], [3.01, 0.08]] as const) {
+        const o = c.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = freq * mult;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol * gain, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(1.1, beats * beat * 1.6));
+        o.connect(g).connect(this.musicBus!);
+        o.start(t);
+        o.stop(t + 1.2);
+      }
+    };
+    bell(f, 1);
+    // Busier arrangement when the combo is up: the tune doubled an octave higher.
+    if (this.intensity > 0.6) bell(f * 2, 0.45);
+    // A soft bass note under longer notes
+    if (beats >= 1) {
       const o = c.createOscillator();
-      o.type = 'sine';
-      o.frequency.value = f * mult;
+      o.type = 'triangle';
+      o.frequency.value = midiToHz(midi - 12);
       const g = c.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(0.9, beats * beat * 1.6));
+      g.gain.exponentialRampToValueAtTime(this.song === 'silent' ? 0.22 : 0.3, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(1.4, beats * beat * 1.1));
       o.connect(g).connect(this.musicBus);
       o.start(t);
-      o.stop(t + 1);
+      o.stop(t + 1.5);
     }
-    // sleigh-bell shaker on every beat
-    if (this.noiseBuf) {
-      for (let b = 0; b < Math.max(1, Math.round(beats)); b++) {
-        const s = c.createBufferSource();
-        s.buffer = this.noiseBuf;
+    // sleigh-bell shaker on every beat (and on the half beats when it is busy), none for Silent Night
+    if (this.noiseBuf && this.song !== 'silent') {
+      const step = this.intensity > 0.3 ? 0.5 : 1;
+      for (let b = 0; b < Math.max(1, Math.round(beats / step)); b++) {
+        const sh = c.createBufferSource();
+        sh.buffer = this.noiseBuf;
         const hp = c.createBiquadFilter();
         hp.type = 'highpass';
         hp.frequency.value = 6500;
         const g = c.createGain();
-        const tb = t + b * beat;
+        const tb = t + b * beat * step;
         g.gain.setValueAtTime(0.0001, tb);
-        g.gain.exponentialRampToValueAtTime(0.22, tb + 0.004);
+        g.gain.exponentialRampToValueAtTime(b % 2 && step < 1 ? 0.12 : 0.22, tb + 0.004);
         g.gain.exponentialRampToValueAtTime(0.0001, tb + 0.06);
-        s.connect(hp).connect(g).connect(this.musicBus);
-        s.start(tb);
-        s.stop(tb + 0.08);
+        sh.connect(hp).connect(g).connect(this.musicBus);
+        sh.start(tb);
+        sh.stop(tb + 0.08);
       }
     }
     this.musicNext += beats * beat;

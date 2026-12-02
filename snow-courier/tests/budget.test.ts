@@ -6,6 +6,7 @@ import { vehicleGeometry } from '../src/render/models/vehicles';
 import { obstacleGeo } from '../src/render/models/props';
 import { stallGeometry, itemGeometry, customerGeometry, padGeometry } from '../src/render/models/shop';
 import { powerGeometry } from '../src/render/models/powerups';
+import { SKINS } from '../src/skins';
 import type * as THREE from 'three';
 
 const tris = (g: THREE.BufferGeometry): number =>
@@ -58,6 +59,19 @@ describe('geometry budgets (triangles)', () => {
     for (const k of ['magnet', 'shield', 'turbo'] as const) expect(tris(powerGeometry(k)), k).toBeLessThan(900);
   });
 
+  it('every outfit and machine is detailed but bounded', () => {
+    for (const [i, k] of SKINS.entries()) {
+      const r = createRider({ teal: k.bike, tealDark: k.bikeDark, jacket: k.jacket, jacketShade: k.jacketShade, helmet: k.helmet, vehicle: k.vehicle, hat: k.hat });
+      let n = 0;
+      r.root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.geometry) n += tris(m.geometry);
+      });
+      expect(n, `${k.id} (#${i})`).toBeLessThan(9500);
+      expect(r.wheelR).toBeGreaterThan(0.2);
+    }
+  });
+
   it('the rider is detailed but bounded', () => {
     const r = createRider();
     let n = 0;
@@ -67,8 +81,7 @@ describe('geometry budgets (triangles)', () => {
     });
     console.info(`rider: ${n}`);
     expect(n).toBeLessThan(9000);
-    // the wardrobe holds five of them, only one is ever drawn
-    expect(n * 5).toBeLessThan(45000);
+    // the wardrobe is built lazily and only one is ever drawn
   });
 
   it('an empty builder does not crash', () => {

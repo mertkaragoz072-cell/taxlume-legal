@@ -424,6 +424,13 @@ export class TrackGenerator {
     return Math.max(16, speed * reaction * heavy * ice) + this.rng.range(0, 6);
   }
 
+  /** Jumps the generator ahead (after a hand-built stretch such as the tutorial) so nothing appears at the rider's feet. */
+  skipTo(s: number): void {
+    this.cursor = Math.max(this.cursor, s);
+    this.shopDueS = Math.max(this.shopDueS, s + 140);
+    this.powerDueS = Math.max(this.powerDueS, s + 250);
+  }
+
   /** Where the next shop is expected (m): used for the HUD before the shop itself has been generated. */
   get nextShopHint(): number {
     return this.shopDueS + CFG.orders.shopRowLength / 2;

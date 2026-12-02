@@ -3,7 +3,7 @@ import { laneX } from '../core/config';
 import type { Game } from '../core/game';
 import { clamp } from '../core/rng';
 import { SKINS } from '../skins';
-import { createRider, WHEEL_RADIUS, type Rider } from './models/rider';
+import { createRider, type Rider } from './models/rider';
 import type { Particles } from './particles';
 
 const damp = (cur: number, target: number, lambda: number, dt: number): number =>
@@ -19,11 +19,10 @@ const TAU = Math.PI * 2;
 export class PlayerView {
   /** Holds every outfit's rider plus the effects; sits at the origin. */
   readonly root = new THREE.Group();
-  private riders: Rider[] = SKINS.map((k) =>
-    createRider({ teal: k.bike, tealDark: k.bikeDark, jacket: k.jacket, jacketShade: k.jacketShade, helmet: k.helmet }),
-  );
-  rider: Rider = this.riders[0];
-  private skin = 0;
+  /** Outfits are built the first time they are needed (the garage previews them), not all at load. */
+  private riders: (Rider | null)[] = SKINS.map(() => null);
+  rider!: Rider;
+  private skin = -1;
   private trickCur = 0;
   private trickTarget = 0;
   private bubble: THREE.Mesh;
@@ -46,11 +45,6 @@ export class PlayerView {
   private bikeVy = 0;
 
   constructor() {
-    for (const r of this.riders) {
-      r.root.visible = false;
-      this.root.add(r.root);
-    }
-    this.riders[0].root.visible = true;
 
     // Shield: a soft blue bubble with a brighter skin.
     this.bubble = new THREE.Mesh(
@@ -81,9 +75,22 @@ export class PlayerView {
     this.bubble.visible = this.bubbleRim.visible = this.flame.visible = this.arc.visible = false;
     this.root.add(this.bubble, this.bubbleRim, this.flame, this.arc);
 
-    this.root.traverse((o) => {
-      o.castShadow = o !== this.bubble && o !== this.bubbleRim && o !== this.flameOuter && o !== this.flameInner && o !== this.arc;
-    });
+    this.setSkin(0);
+  }
+
+  private ensure(i: number): Rider {
+    let r = this.riders[i];
+    if (!r) {
+      const k = SKINS[i];
+      r = createRider({ teal: k.bike, tealDark: k.bikeDark, jacket: k.jacket, jacketShade: k.jacketShade, helmet: k.helmet, vehicle: k.vehicle, hat: k.hat });
+      r.root.visible = false;
+      r.root.traverse((o) => {
+        o.castShadow = true;
+      });
+      this.root.add(r.root);
+      this.riders[i] = r;
+    }
+    return r;
   }
 
   /** The moving root of the visible rider: where the camera and effects follow. */
@@ -94,11 +101,13 @@ export class PlayerView {
   setSkin(i: number): void {
     const k = Math.max(0, Math.min(this.riders.length - 1, i));
     if (k === this.skin) return;
-    const from = this.rider.root;
+    const from = this.rider?.root.position;
     this.skin = k;
-    this.rider = this.riders[k];
-    this.riders.forEach((r, j) => (r.root.visible = j === k));
-    this.rider.root.position.copy(from.position);
+    this.rider = this.ensure(k);
+    this.riders.forEach((r, j) => {
+      if (r) r.root.visible = j === k;
+    });
+    if (from) this.rider.root.position.copy(from);
     this.reset();
   }
 
@@ -115,7 +124,7 @@ export class PlayerView {
     r.lean.rotation.set(0, 0, 0);
     r.lean.position.set(0, 0, 0);
     r.body.rotation.set(0, 0, 0);
-    r.body.position.set(0, 0.98, 0.42);
+    r.body.position.copy(r.hip);
     r.root.rotation.set(0, 0, 0);
     r.root.visible = true;
   }
@@ -164,13 +173,15 @@ export class PlayerView {
     const duckTarget = p.duckT > 0 ? 1 : 0;
     this.duck = damp(this.duck, duckTarget, 22, dt);
     r.body.rotation.x = -0.15 - this.duck * 0.75 + Math.sin(time * 9) * 0.01 * speed * 0.05;
-    r.body.position.y = 0.98 - this.duck * 0.16;
-    r.body.position.z = 0.42 - this.duck * 0.12;
+    r.body.position.y = r.hip.y - this.duck * 0.16;
+    r.body.position.z = r.hip.z - this.duck * 0.12;
 
     // Wheels, bobbing, scarf
-    this.spin -= (speed / WHEEL_RADIUS) * dt;
-    r.frontWheel.rotation.x = this.spin;
-    r.rearWheel.rotation.x = this.spin;
+    this.spin -= (speed / r.wheelR) * dt;
+    if (r.spins) {
+      r.frontWheel.rotation.x = this.spin;
+      r.rearWheel.rotation.x = this.spin;
+    }
     const bob = p.grounded && speed > 1 ? Math.sin(time * 38) * 0.012 * Math.min(1, speed / 20) : 0;
     r.lean.position.y = bob;
     const flutter = Math.min(1, speed / 28);
@@ -271,9 +282,11 @@ export class PlayerView {
       r.root.position.y = 0;
       this.bikeVy = this.bikeVy < -6 ? -this.bikeVy * 0.2 : 0;
     }
-    this.spin -= (this.bikeSlide / WHEEL_RADIUS) * dt;
-    r.frontWheel.rotation.x = this.spin;
-    r.rearWheel.rotation.x = this.spin;
+    this.spin -= (this.bikeSlide / r.wheelR) * dt;
+    if (r.spins) {
+      r.frontWheel.rotation.x = this.spin;
+      r.rearWheel.rotation.x = this.spin;
+    }
     // Rider flies off and tumbles, then settles in the snow
     const b = r.body;
     this.tumbleV.y -= 24 * dt;

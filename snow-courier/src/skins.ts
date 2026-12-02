@@ -1,9 +1,11 @@
-/** Rider outfits, bought in the garage with gold collected on runs. */
+/** Rider outfits and machines, bought in the garage with gold collected on runs. */
 export interface Skin {
   id: string;
   /** Gold needed to unlock it (0 = owned from the start). */
   price: number;
-  /** Scooter body, its darker shade, jacket, jacket shade, helmet (sRGB hex). */
+  vehicle: 'scooter' | 'moto' | 'snowmobile';
+  hat: 'pompom' | 'santa' | 'antlers' | 'crown';
+  /** Machine body, its darker shade, jacket, jacket shade, helmet (sRGB hex). */
   bike: number;
   bikeDark: number;
   jacket: number;
@@ -12,9 +14,12 @@ export interface Skin {
 }
 
 export const SKINS: readonly Skin[] = [
-  { id: 'classic', price: 0, bike: 0x2fb7a8, bikeDark: 0x1f8f86, jacket: 0xffb938, jacketShade: 0xf29a1e, helmet: 0xe2433f },
-  { id: 'night', price: 250, bike: 0x3f6fe0, bikeDark: 0x2a4fb0, jacket: 0xf2f5ff, jacketShade: 0xc9d4f0, helmet: 0x2a3f9a },
-  { id: 'candy', price: 500, bike: 0xff6fa8, bikeDark: 0xd9477f, jacket: 0x7fe0b8, jacketShade: 0x4fc79a, helmet: 0x8e66d2 },
-  { id: 'forest', price: 900, bike: 0x2f9a58, bikeDark: 0x1f7a42, jacket: 0xb5774a, jacketShade: 0x8f5a34, helmet: 0xffc93c },
-  { id: 'gold', price: 1500, bike: 0xffc93c, bikeDark: 0xd9a017, jacket: 0x2a2f3c, jacketShade: 0x1b1f29, helmet: 0xe2433f },
+  { id: 'classic', price: 0, vehicle: 'scooter', hat: 'pompom', bike: 0x2fb7a8, bikeDark: 0x1f8f86, jacket: 0xffb938, jacketShade: 0xf29a1e, helmet: 0xe2433f },
+  { id: 'night', price: 250, vehicle: 'scooter', hat: 'pompom', bike: 0x3f6fe0, bikeDark: 0x2a4fb0, jacket: 0xf2f5ff, jacketShade: 0xc9d4f0, helmet: 0x2a3f9a },
+  { id: 'candy', price: 450, vehicle: 'scooter', hat: 'santa', bike: 0xff6fa8, bikeDark: 0xd9477f, jacket: 0x7fe0b8, jacketShade: 0x4fc79a, helmet: 0xe2433f },
+  { id: 'reindeer', price: 650, vehicle: 'scooter', hat: 'antlers', bike: 0xa06a44, bikeDark: 0x7a4d2e, jacket: 0xf4e4c8, jacketShade: 0xdcc6a0, helmet: 0x8a5a3a },
+  { id: 'trail', price: 900, vehicle: 'moto', hat: 'pompom', bike: 0xff8a1f, bikeDark: 0xd96a00, jacket: 0x4a7fe0, jacketShade: 0x2f5fb8, helmet: 0xf4f6ff },
+  { id: 'snowmobile', price: 1300, vehicle: 'snowmobile', hat: 'santa', bike: 0xe2433f, bikeDark: 0xb02a25, jacket: 0xf4f6ff, jacketShade: 0xd3dcec, helmet: 0xe2433f },
+  { id: 'gold', price: 1800, vehicle: 'scooter', hat: 'crown', bike: 0xffc93c, bikeDark: 0xd9a017, jacket: 0x2a2f3c, jacketShade: 0x1b1f29, helmet: 0xe2433f },
+  { id: 'frost', price: 2400, vehicle: 'snowmobile', hat: 'antlers', bike: 0x7fd0ff, bikeDark: 0x4ba3e0, jacket: 0xf4f6ff, jacketShade: 0xc9d9f0, helmet: 0x4ba3e0 },
 ];
