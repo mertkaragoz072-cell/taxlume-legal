@@ -23,6 +23,7 @@ import { CameraRig } from './render/camera';
 import { Environment } from './render/environment';
 import { GroundDrift, Particles, Snowfall } from './render/particles';
 import { PlayerView } from './render/player';
+import type { FxMode } from './render/postfx';
 import { Stage } from './render/stage';
 import { CoinView, prewarmTraffic, TrafficView } from './render/traffic';
 import { StopsView } from './render/stops';
@@ -49,11 +50,11 @@ export interface Stats {
 const CRASH_TAIL = 80;
 
 /** Render quality ladder: the loop steps down (never back up) when frames take too long. */
-const QUALITY = [
-  { scale: 1, shadows: true },
-  { scale: 0.85, shadows: true },
-  { scale: 0.72, shadows: false },
-  { scale: 0.6, shadows: false },
+const QUALITY: { scale: number; shadows: boolean; shadowSize: number; fx: FxMode }[] = [
+  { scale: 1, shadows: true, shadowSize: 2048, fx: 'full' },
+  { scale: 0.85, shadows: true, shadowSize: 1024, fx: 'lite' },
+  { scale: 0.72, shadows: false, shadowSize: 1024, fx: 'off' },
+  { scale: 0.6, shadows: false, shadowSize: 1024, fx: 'off' },
 ];
 
 /** Wires the simulation to the 3D scene, UI, audio and input, and runs the frame loop. */
@@ -103,6 +104,8 @@ export class App {
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.stage = new Stage(canvas);
+    this.stage.setShadows(true, QUALITY[0].shadowSize);
+    this.stage.setFx(QUALITY[0].fx);
     this.cam = new CameraRig(this.stage.camera);
     this.atmosphere = new Atmosphere(this.stage, this.snow, this.drift);
     this.stage.scene.add(this.env.group, this.traffic.group, this.stops.group, this.powerups.group, this.coins.mesh, this.trail.mesh, this.player.root, this.companion.root, this.drone.root, this.hazards.group, this.fx.points, this.snow.points, this.drift.points);
@@ -510,7 +513,8 @@ export class App {
 
   private applyQuality(level: number): void {
     this.quality = Math.max(0, Math.min(QUALITY.length - 1, level));
-    this.stage.setShadows(QUALITY[this.quality].shadows);
+    this.stage.setShadows(QUALITY[this.quality].shadows, QUALITY[this.quality].shadowSize);
+    this.stage.setFx(QUALITY[this.quality].fx);
     this.atmosphere.detail = [1, 1, 0.6, 0.45][this.quality] ?? 1;
     this.resize();
   }
@@ -1155,7 +1159,13 @@ export class App {
       }
     }
 
-    if (render) this.stage.render();
+    if (render) {
+      const f = this.stage.frame;
+      f.time = this.time;
+      f.speed = this.phase === 'playing' || this.phase === 'replay' ? Math.max(0, Math.min(1, (g.speed - 22) / 18)) : 0;
+      f.calm = this.profile.settings.reduceMotion;
+      this.stage.render();
+    }
     this.measure(dt);
   }
 
@@ -1483,9 +1493,8 @@ export class App {
         }
       }
     }
-    const info = this.stage.renderer.info.render;
-    this.stats.drawCalls = info.calls;
-    this.stats.triangles = info.triangles;
+    this.stats.drawCalls = this.stage.drawCalls;
+    this.stats.triangles = this.stage.triangles;
     this.stats.quality = this.quality;
   }
 

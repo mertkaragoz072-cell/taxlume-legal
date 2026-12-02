@@ -70,7 +70,8 @@ export class Atmosphere {
     const sunI = DAY.sunI + (NIGHT.sunI - DAY.sunI) * n + (DUSK.sunI - DAY.sunI) * d * 0.6 + (STORM.sunI - DAY.sunI) * st * 0.6;
     sun.intensity = Math.max(0.35, sunI) * (1 - tn * 0.4);
     scene.environmentIntensity = (DAY.env + (NIGHT.env - DAY.env) * n + (STORM.env - DAY.env) * st * 0.5) * (1 - tn * 0.3);
-    this.stage.renderer.toneMappingExposure = 1.0 + n * 0.12;
+    // The grade of the post-processing camera adds punch, so the picture can be exposed a little lower.
+    this.stage.renderer.toneMappingExposure = (this.stage.fx.active ? 0.93 : 1.0) + n * 0.12;
     tmpA.set(0);
 
     // Snow: a steady fall, heavier and wind-blown in a blizzard.

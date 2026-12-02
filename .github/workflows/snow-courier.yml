@@ -69,6 +69,7 @@ jobs:
           node e2e/playtest.mjs http://localhost:4173/
           node e2e/features.mjs http://localhost:4173/
           node e2e/clip.mjs http://localhost:4173/
+          node e2e/fx.mjs e2e/out/fx http://localhost:4173/
           node e2e/audio.mjs "http://localhost:4173/?q=3"
           node e2e/offline.mjs
       - uses: actions/upload-artifact@v4
@@ -79,6 +80,7 @@ jobs:
             snow-courier/e2e/out/playtest
             snow-courier/e2e/out/features
             snow-courier/e2e/out/clip
+            snow-courier/e2e/out/fx
 
   app:
     name: Native shell compiles (Expo, iOS + Android bundles)

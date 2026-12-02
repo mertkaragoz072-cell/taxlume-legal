@@ -21,7 +21,7 @@ npm run e2e          # touch playtest in headless Chromium (needs `npm run dev` 
 ```
 
 URL switches (handy for QA): `?play` starts a run immediately · `?autoplay` lets the built-in autopilot drive ·
-`?q=0..3` locks render quality (0 = best). In the console: `app.game`, `app.advance(seconds)`.
+`?q=0..3` locks render quality (0 = best: bloom + colour grade, 1: grade only, 2-3: plain). In the console: `app.game`, `app.advance(seconds)`.
 
 ## Controls
 
@@ -160,6 +160,7 @@ src/
     powerups.ts     floating power-up pickups (the shield bubble / turbo flame / magnet arc live in player.ts)
     particles.ts    CPU particle pool (1 draw call) + GPU snowfall
     camera.ts, stage.ts, sky.ts, textures.ts (canvas-generated), materials.ts
+    postfx.ts       the "camera": HDR picture, bloom, tone mapping + colour grade, vignette, grain, speed blur
   ui/        DOM HUD, menu, pause, game-over (no framework)
   audio/     Web Audio synth: engine, effects, "Jingle Bells" bell loop
   input/     swipe + keyboard
@@ -188,13 +189,31 @@ Key decisions:
 * **Look.** Toy-like rounded geometry, baked AO, image-based ambient light from a hand-made gradient dome, a
   single soft sun shadow that follows the rider, fake building shadows as alpha decals, matching sky/fog, wide
   portrait lens with a speed FOV-kick (the reference shots' low chase camera).
+* **The camera (`render/postfx.ts`).** The scene is drawn in high dynamic range into a packed 11/11/10-bit float
+  buffer with 4× MSAA, and one last pass finishes it like a film camera does: bloom (a 5-level down/up chain at
+  half resolution and below, so lamps, bulbs, tail lights and snow glints glow; sunlit snow stays below the
+  threshold), tone mapping, an S-curve, cool shadows and warm highlights, a little extra saturation, unsharp
+  masking, slight colour fringing in the corners, a vignette, fine grain (it also hides banding in the sky) and a
+  radial blur that grows with speed (off with *reduce motion*). Glowing vertex-colour parts are driven past white
+  (`glowUniform`) only while the camera is on. It is a rung of the quality ladder (below).
 
 ## Performance
 
 * Budgets are enforced by `tests/budget.test.ts` (triangles per street side / car / rider) and by the e2e
   playtest (< 150 draw calls, < 380 k triangles including the shadow pass).
-* `App` watches frame time during play and steps down a quality ladder — render scale 1 → 0.85 → 0.72 (shadows
-  off) → 0.6 — when frames are slow (it never steps back up, so it cannot flip-flop). Pixel ratio is capped at 2.
+* `App` watches frame time during play and steps down a quality ladder — when frames are slow (it never steps back
+  up, so it cannot flip-flop). Pixel ratio is capped at 2.
+
+  | rung | render scale | sun shadow | picture                                                    |
+  |------|--------------|------------|------------------------------------------------------------|
+  | 0    | 1            | 2048²      | HDR + 4× MSAA, bloom, grade, sharpen, fringing, grain, blur |
+  | 1    | 0.85         | 1024²      | HDR + 2× MSAA, grade, vignette, grain                      |
+  | 2    | 0.72         | off        | straight to the screen                                     |
+  | 3    | 0.6          | off        | straight to the screen                                     |
+
+  Settings → quality: *High* pins rung 0, *Low* and *Battery saver* pin rung 2. A device that cannot render into
+  a float texture (no `EXT_color_buffer_float`) skips the camera and draws straight to the screen. The draw-call
+  and triangle numbers the tests watch are those of the scene pass (`stage.drawCalls`), not of the full-screen passes.
 * Geometry is pre-built during the loading bar and shaders are compiled before the first frame.
 * Found a slow device? Lower `QUALITY[0].scale` in `app.ts`, drop `AHEAD` in `environment.ts`, or reduce
   `SIDE_VARIANTS`.
@@ -216,6 +235,7 @@ node e2e/features.mjs # settings, special orders, drone, daily challenge, upgrad
                       # zones and the mountain ramp, through the real UI (the clock is faked for the seasons)
 node e2e/clip.mjs     # records a highlight clip of a run in the browser, shares it, checks the replay is exact
 node e2e/zones.mjs, e2e/creatures.mjs, e2e/ui3.mjs   # screenshots of the new zones, creatures and screens
+node e2e/fx.mjs       # the post-processing camera on every rung of the ladder: WebGL errors, budgets, side-by-side PNGs
 node e2e/scenes.mjs   # hand-built situations → PNGs in e2e/out/scenes for visual review
 node e2e/audio.mjs    # runs every sound effect and all three carols in a real audio context
 node e2e/offline.mjs  # loads dist/index.html from file:// and proves it makes no network requests

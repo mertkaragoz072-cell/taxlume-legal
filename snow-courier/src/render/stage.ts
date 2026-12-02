@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { PAL } from './palette';
+import { glowUniform } from './materials';
+import { PostFx, type FxFrame, type FxMode } from './postfx';
 import { Sky } from './sky';
 
 const SUN_DIR = new THREE.Vector3(0.55, 0.66, -0.5).normalize();
@@ -11,7 +13,14 @@ export class Stage {
   readonly camera = new THREE.PerspectiveCamera(70, 1, 0.1, 250);
   readonly sun = new THREE.DirectionalLight(0xfff0d4, 2.6);
   readonly sky = new Sky();
+  readonly fx: PostFx;
+  /** What the frame loop tells the post-processing camera (speed, grain time, reduced motion). */
+  readonly frame: FxFrame = { time: 0, speed: 0, calm: false };
+  /** Draw calls / triangles of the scene pass of the last frame (the budget the tests watch). */
+  drawCalls = 0;
+  triangles = 0;
   private shadowsOn = true;
+  private shadowSize = 1024;
 
   constructor(canvas: HTMLCanvasElement) {
     const renderer = new THREE.WebGLRenderer({
@@ -27,7 +36,10 @@ export class Stage {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.setClearColor(PAL.fog);
+    // Several passes draw per frame: count them ourselves (see render()).
+    renderer.info.autoReset = false;
     this.renderer = renderer;
+    this.fx = new PostFx(renderer);
 
     const scene = this.scene;
     scene.background = new THREE.Color(PAL.fog);
@@ -81,7 +93,15 @@ export class Stage {
     return SUN_DIR;
   }
 
-  setShadows(on: boolean): void {
+  /** Shadows on or off, and how sharp they are (texels of the sun's shadow map per side). */
+  setShadows(on: boolean, size = 1024): void {
+    if (size !== this.shadowSize) {
+      this.shadowSize = size;
+      const sh = this.sun.shadow;
+      sh.mapSize.set(size, size);
+      sh.map?.dispose();
+      sh.map = null;
+    }
     if (on === this.shadowsOn) return;
     this.shadowsOn = on;
     this.sun.castShadow = on;
@@ -90,6 +110,13 @@ export class Stage {
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
       if (m) m.needsUpdate = true;
     });
+  }
+
+  /** How the picture is finished (bloom, colour grade, vignette, grain): the top rungs of the quality ladder. */
+  setFx(mode: FxMode): void {
+    this.fx.setMode(mode);
+    // Glowing parts go beyond white only when something turns that into a soft halo.
+    glowUniform.value = this.fx.active ? 2.6 : 1.1;
   }
 
   /** Keeps the shadow frustum centred on the action, snapped to texels to avoid shimmer. */
@@ -114,11 +141,23 @@ export class Stage {
     this.baseFov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(v), 56, 92);
     this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.fx.resize(size.x, size.y);
   }
 
   baseFov = 70;
 
   render(): void {
-    this.renderer.render(this.scene, this.camera);
+    const r = this.renderer;
+    r.info.reset();
+    if (this.fx.active) {
+      this.fx.render(this.scene, this.camera, this.frame);
+      this.drawCalls = this.fx.sceneCalls;
+      this.triangles = this.fx.sceneTriangles;
+    } else {
+      r.render(this.scene, this.camera);
+      this.drawCalls = r.info.render.calls;
+      this.triangles = r.info.render.triangles;
+    }
   }
 }

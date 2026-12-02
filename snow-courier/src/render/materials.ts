@@ -7,12 +7,18 @@ import * as THREE from 'three';
  */
 /** 0 by day, 1 deep at night. Windows tagged with alpha 0.5 light up as it rises. */
 export const nightUniform = { value: 0 };
+/**
+ * How bright glowing parts (lamps, bulbs, tail lights, lit windows) are drawn. With the post-processing camera on they
+ * go well beyond white so that they bloom; drawn straight to the screen they stay close to their own colour.
+ */
+export const glowUniform = { value: 1.1 };
 
 function withGlow<T extends THREE.MeshStandardMaterial>(m: T): T {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uNight = nightUniform;
+    shader.uniforms.uGlow = glowUniform;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight;')
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uGlow;')
       .replace(
         '#include <color_fragment>',
         `#if defined( USE_COLOR_ALPHA )
@@ -26,7 +32,7 @@ function withGlow<T extends THREE.MeshStandardMaterial>(m: T): T {
           vec3 glowRGB = vec3(0.0);
         #endif`,
       )
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += glowRGB * 1.1;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += glowRGB * uGlow;');
   };
   m.customProgramCacheKey = () => 'glow-std';
   return m;
