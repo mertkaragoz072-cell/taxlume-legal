@@ -21,7 +21,7 @@ import { HazardSigns } from './render/hazards';
 import { TrailView, type TrailKind } from './render/trail';
 import { CameraRig } from './render/camera';
 import { Environment } from './render/environment';
-import { Particles, Snowfall } from './render/particles';
+import { GroundDrift, Particles, Snowfall } from './render/particles';
 import { PlayerView } from './render/player';
 import { Stage } from './render/stage';
 import { CoinView, prewarmTraffic, TrafficView } from './render/traffic';
@@ -76,6 +76,7 @@ export class App {
   readonly remote: RemoteBoard | null = RemoteBoard.fromEnv();
   readonly fx = new Particles();
   readonly snow = new Snowfall();
+  readonly drift = new GroundDrift();
   readonly cam: CameraRig;
   readonly atmosphere: Atmosphere;
   readonly audio = new AudioFx();
@@ -103,8 +104,8 @@ export class App {
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.stage = new Stage(canvas);
     this.cam = new CameraRig(this.stage.camera);
-    this.atmosphere = new Atmosphere(this.stage, this.snow);
-    this.stage.scene.add(this.env.group, this.traffic.group, this.stops.group, this.powerups.group, this.coins.mesh, this.trail.mesh, this.player.root, this.companion.root, this.drone.root, this.hazards.group, this.fx.points, this.snow.points);
+    this.atmosphere = new Atmosphere(this.stage, this.snow, this.drift);
+    this.stage.scene.add(this.env.group, this.traffic.group, this.stops.group, this.powerups.group, this.coins.mesh, this.trail.mesh, this.player.root, this.companion.root, this.drone.root, this.hazards.group, this.fx.points, this.snow.points, this.drift.points);
 
     this.audio.setMuted(this.profile.muted);
     const lang: Lang = this.profile.lang ?? detectLang();
@@ -510,6 +511,7 @@ export class App {
   private applyQuality(level: number): void {
     this.quality = Math.max(0, Math.min(QUALITY.length - 1, level));
     this.stage.setShadows(QUALITY[this.quality].shadows);
+    this.atmosphere.detail = [1, 1, 0.6, 0.45][this.quality] ?? 1;
     this.resize();
   }
 
@@ -520,6 +522,7 @@ export class App {
     this.stage.resize(w, h, dpr);
     this.fx.setScale(h * dpr, this.stage.camera.fov);
     this.snow.setScale(h * dpr, this.stage.camera.fov);
+    this.drift.setScale(h * dpr, this.stage.camera.fov);
   }
 
   start(): void {
@@ -1122,6 +1125,7 @@ export class App {
     this.stage.followSun(g.p.x * 0.5, -6);
     this.stage.sky.update(this.phase === 'paused' ? 0 : dt, this.stage.camera.position);
     this.snow.update(this.time, g.p.s);
+    this.drift.update(this.time, g.p.s);
     this.sceneTimer -= dt;
     if (this.sceneTimer <= 0) {
       this.sceneTimer = 0.25;

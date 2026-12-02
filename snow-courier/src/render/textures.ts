@@ -318,28 +318,30 @@ export function snowMaps(seed = 7, size = 512, opts: { ruts?: boolean } = {}): S
   // texture is 6 m wide (two lanes), so the middle lane sits at u = 0.27 and the outer lanes at u = 0.77.
   const rut = new Float32Array(n);
   if (opts.ruts) {
-    const strength = tileNoise(size, 1, 7, rng); // ruts come and go along the road...
-    const wander = tileNoise(size, 1, 6, rng); // ...and wobble a little sideways
-    const broken = tileNoise(size, 3, 24, rng); // snow blown or thrown back into them in patches
+    // each wheel of each lane has its own life: ruts come and go along the road, wobble sideways, and snow blown or
+    // thrown back fills them in patches. No two ruts look alike, so the road never reads as stripes.
+    const wheels: { u: number; str: Float32Array; shift: Float32Array }[] = [];
+    for (const lane of [0.27, 0.77]) {
+      for (const wheel of [-0.125, 0.125]) {
+        wheels.push({ u: lane + wheel + (rng.next() - 0.5) * 0.02, str: tileNoise(size, 1, 6 + Math.floor(rng.next() * 4), rng), shift: tileNoise(size, 1, 5, rng) });
+      }
+    }
+    const broken = tileNoise(size, 3, 24, rng);
     for (let y = 0; y < size; y++) {
-      const str = 0.35 + 0.65 * Math.min(1, strength[y * size] * 1.5);
-      const shift = (wander[y * size] - 0.5) * 0.035;
       for (let x = 0; x < size; x++) {
-        const u = x / size - shift;
+        const u = x / size;
         let depth = 0;
         let ridge = 0;
-        for (const lane of [0.27, 0.77]) {
-          for (const wheel of [-0.125, 0.125]) {
-            let d = Math.abs(u - (lane + wheel));
-            d = Math.min(d, 1 - d);
-            depth += Math.exp(-((d / 0.03) ** 2));
-            ridge += Math.exp(-(((d - 0.058) / 0.022) ** 2));
-          }
+        for (const w of wheels) {
+          const str = Math.max(0, Math.min(1, (w.str[y * size] - 0.28) * 2.1));
+          let d = Math.abs(u - (w.u + (w.shift[y * size] - 0.5) * 0.04));
+          d = Math.min(d, 1 - d);
+          depth += Math.exp(-((d / 0.03) ** 2)) * str;
+          ridge += Math.exp(-(((d - 0.058) / 0.022) ** 2)) * str;
         }
-        // the middle of the lane, between the ruts, is slightly pressed too
         const i = y * size + x;
-        rut[i] = Math.min(1, depth) * str * (0.55 + 0.45 * Math.min(1, broken[i] * 1.8));
-        h[i] += -rut[i] * 0.2 + Math.min(1, ridge) * 0.04 * str;
+        rut[i] = Math.min(1, depth) * (0.5 + 0.5 * Math.min(1, broken[i] * 1.8));
+        h[i] += -rut[i] * 0.17 + Math.min(1, ridge) * 0.035;
       }
     }
   }

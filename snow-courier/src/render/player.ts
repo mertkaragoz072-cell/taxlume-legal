@@ -195,22 +195,25 @@ export class PlayerView {
     // Snow spray from the rear wheel
     if (p.grounded && speed > 4 && game.state === 'playing') {
       this.sprayTimer -= dt;
-      const rate = 0.035;
+      const rate = 0.026;
       while (this.sprayTimer <= 0) {
         this.sprayTimer += rate;
+        // a billowing, see-through cloud of powder that hangs in the air behind the bike and slowly settles
+        const k = Math.min(1.4, speed / 22);
         fx.emit({
-          x: p.x + (Math.random() - 0.5) * 0.35,
-          y: 0.15 + Math.random() * 0.1,
-          z: 1.0,
-          vx: (Math.random() - 0.5) * 1.8 - this.roll * 3,
-          vy: 1.2 + Math.random() * 1.6,
-          vz: 1.2 + Math.random() * 2.5,
-          max: 0.5 + Math.random() * 0.3,
-          size: 0.28 + Math.random() * 0.25,
-          grow: 1.6,
-          gravity: 4,
-          drag: 1,
-          color: 0xf4faff,
+          x: p.x + (Math.random() - 0.5) * 0.5,
+          y: 0.12 + Math.random() * 0.2,
+          z: 0.95,
+          vx: (Math.random() - 0.5) * 2.4 - this.roll * 3,
+          vy: 0.7 + Math.random() * 1.5,
+          vz: 0.8 + Math.random() * 2.2 * k,
+          max: 0.9 + Math.random() * 0.7,
+          size: 0.42 + Math.random() * 0.4,
+          grow: 2.6,
+          gravity: 1.1,
+          drag: 1.5,
+          a: 0.42,
+          color: 0xf2f8ff,
         });
         // fine powder thrown up and back: tiny bright crystals that arc away and fall
         for (let k = 0; k < 2; k++) {

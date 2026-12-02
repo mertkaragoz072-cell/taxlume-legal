@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { duskAt, nightAt, stormAt, tunnelAt } from '../core/world';
 import { PAL } from './palette';
 import { nightUniform } from './materials';
-import type { Snowfall } from './particles';
+import type { GroundDrift, Snowfall } from './particles';
 import type { Stage } from './stage';
 
 const c = (hex: number): THREE.Color => new THREE.Color(hex);
@@ -30,10 +30,13 @@ export class Atmosphere {
   tunnel = 0;
   /** Settings (reduce motion): fewer flakes. */
   calm = false;
+  /** 1 on a strong phone; the quality ladder lowers it, and with it the number of flakes drawn. */
+  detail = 1;
 
   constructor(
     private stage: Stage,
     private snow: Snowfall,
+    private drift: GroundDrift,
   ) {}
 
   update(playerS: number): void {
@@ -71,6 +74,8 @@ export class Atmosphere {
     tmpA.set(0);
 
     // Snow: a steady fall, heavier and wind-blown in a blizzard.
-    this.snow.setCondition((0.5 + st * 0.5) * (1 - tn) * (this.calm ? 0.45 : 1), (0.4 + st * 5.5) * (this.calm ? 0.4 : 1), 1 + st * 0.6);
+    // Wind sweeps loose snow across the road: a little always, a lot in the blizzard (and none in the tunnel).
+    this.drift.setCondition((0.3 + st * 0.7) * (1 - tn) * (this.calm ? 0.4 : 1) * this.detail, 1 + st * 5);
+    this.snow.setCondition((0.62 + st * 0.38) * (1 - tn) * (this.calm ? 0.45 : 1) * this.detail, (0.4 + st * 5.5) * (this.calm ? 0.4 : 1), 1 + st * 0.6);
   }
 }

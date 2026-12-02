@@ -24,6 +24,67 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+const ridgeVert = /* glsl */ `
+attribute float aShade;
+varying float vShade;
+void main() {
+  vShade = aShade;
+  vec4 p = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * p;
+  gl_Position.z = gl_Position.w; // part of the sky: always behind the world
+}`;
+
+const ridgeFrag = /* glsl */ `
+uniform vec3 uValley;
+uniform vec3 uSnow;
+uniform vec3 uHaze;
+varying float vShade;
+void main() {
+  vec3 rock = mix(uValley, uSnow, smoothstep(0.25, 0.85, vShade));
+  // the foot of the mountains dissolves into the haze of the horizon
+  vec3 c = mix(uHaze, rock, smoothstep(0.02, 0.3, vShade));
+  gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+/** A ring of snowy mountains around the horizon: jagged, periodic in the angle so it closes without a seam. */
+function ridgeGeometry(radius: number, peak: number, seed: number, segs = 160): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const shade: number[] = [];
+  const idx: number[] = [];
+  const f = [
+    [3, 0.3, 1.0 + seed],
+    [7, 0.2, 2.3 + seed * 2],
+    [13, 0.14, 0.4 + seed * 3],
+    [29, 0.08, 1.7 + seed],
+    [47, 0.05, 0.9 + seed * 5],
+  ];
+  for (let i = 0; i <= segs; i++) {
+    const th = (i / segs) * Math.PI * 2;
+    let h = 0.42;
+    for (const [k, a, ph] of f) h += a * Math.sin(k * th + ph);
+    // sharp tops: fold the noise so the summits are peaks, not hills
+    h += 0.1 * Math.abs(Math.sin(19 * th + seed * 4)) + 0.06 * Math.abs(Math.sin(61 * th + seed));
+    h = Math.max(0.05, h);
+    const top = peak * h;
+    const x = Math.cos(th) * radius;
+    const z = Math.sin(th) * radius;
+    pos.push(x, -8, z, x, top * 0.45, z, x, top, z);
+    shade.push(0, 0.38, 1);
+    if (i < segs) {
+      const a = i * 3;
+      const b = a + 3;
+      idx.push(a, a + 1, b, b, a + 1, b + 1, a + 1, a + 2, b + 1, b + 1, a + 2, b + 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aShade', new THREE.Float32BufferAttribute(shade, 1));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  return g;
+}
+
 /** Gradient sky dome plus a few drifting clouds. Follows the camera. */
 export class Sky {
   readonly group = new THREE.Group();
@@ -35,6 +96,8 @@ export class Sky {
   };
   private stars: THREE.Points;
   private moon: THREE.Sprite;
+  /** The two mountain rings (far and near) and how much of the horizon haze each one takes on. */
+  private ridges: { mat: THREE.ShaderMaterial; haze: number; dark: number }[] = [];
 
   constructor() {
     const mat = new THREE.ShaderMaterial({
@@ -49,6 +112,23 @@ export class Sky {
     dome.renderOrder = -10;
     dome.frustumCulled = false;
     this.group.add(dome);
+
+    // Snowy mountains on the horizon: two rings, the far one paler and hazier than the near one.
+    for (const [radius, peak, seed, haze, dark] of [[290, 78, 1.1, 0.55, 0.97], [270, 40, 3.7, 0.3, 0.9]] as const) {
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: ridgeVert,
+        fragmentShader: ridgeFrag,
+        uniforms: { uValley: { value: new THREE.Color() }, uSnow: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() } },
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        fog: false,
+      });
+      const mesh = new THREE.Mesh(ridgeGeometry(radius, peak, seed), mat);
+      mesh.renderOrder = -8;
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+      this.ridges.push({ mat, haze, dark });
+    }
 
     // Stars and a moon that fade in with the night.
     const starPos: number[] = [];
@@ -104,6 +184,13 @@ export class Sky {
     this.uniforms.uTop.value.copy(top);
     this.uniforms.uMid.value.copy(mid);
     this.uniforms.uHorizon.value.copy(horizon);
+    // Mountains take the colours of the sky: rock in the sky's shadow, snow lit by it, hazier the further away.
+    for (const r of this.ridges) {
+      const u = r.mat.uniforms;
+      u.uHaze.value.copy(horizon);
+      u.uValley.value.copy(mid).lerp(horizon, r.haze).multiplyScalar(r.dark * 0.9);
+      u.uSnow.value.copy(horizon).lerp(new THREE.Color(1, 1, 1), 0.45 * (1 - r.haze * 0.5)).multiplyScalar(r.dark);
+    }
   }
 
   /** Night 0..1: stars and moon fade in, clouds darken. */

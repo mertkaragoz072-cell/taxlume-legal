@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const MAX = 360;
+const MAX = 900;
 
 const vert = /* glsl */ `
 attribute float aSize;
@@ -45,6 +45,8 @@ interface P {
   g: number;
   b: number;
   drag: number;
+  /** Opacity multiplier: soft powder clouds are see-through, sparks are not. */
+  a: number;
 }
 
 /** CPU particle pool rendered as one Points draw call: snow spray, coin sparkles, crash puffs. */
@@ -98,6 +100,7 @@ export class Particles {
       grow: o.grow ?? 0,
       gravity: o.gravity ?? 0,
       drag: o.drag ?? 0,
+      a: o.a ?? 1,
       r: this.tmp.r,
       g: this.tmp.g,
       b: this.tmp.b,
@@ -131,7 +134,7 @@ export class Particles {
       this.pos[n * 3 + 1] = p.y;
       this.pos[n * 3 + 2] = p.z;
       this.size[n] = p.size * (1 + p.grow * t);
-      this.alpha[n] = Math.min(1, (1 - t) * 1.6);
+      this.alpha[n] = Math.min(1, (1 - t) * 1.6) * p.a;
       this.col[n * 3] = p.r;
       this.col[n * 3 + 1] = p.g;
       this.col[n * 3 + 2] = p.b;
@@ -169,7 +172,7 @@ void main() {
   p.y = mod(p.y - fall, 26.0) - 2.0;
   p.x += sin(uTime * (0.55 + kind) + ph) * (0.3 + kind * 0.55) + uTime * uWind * (0.55 + kind * 0.7);
   p.z += cos(uTime * (0.45 + kind * 0.8) + ph * 1.7) * 0.45;
-  p.x = mod(p.x + 20.0, 40.0) - 20.0;
+  p.x = mod(p.x + 16.0, 32.0) - 16.0;
   p.z = mod(p.z + uDist, 80.0) - 70.0;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
@@ -201,7 +204,7 @@ export class Snowfall {
   readonly points: THREE.Points;
   private material: THREE.ShaderMaterial;
 
-  constructor(count = 2600) {
+  constructor(count = 5200) {
     const seeds = new Float32Array(count * 4);
     let s = 12345;
     const rnd = (): number => {
@@ -209,7 +212,7 @@ export class Snowfall {
       return s / 4294967296;
     };
     for (let i = 0; i < count; i++) {
-      seeds[i * 4] = (rnd() - 0.5) * 40;
+      seeds[i * 4] = (rnd() - 0.5) * 32;
       seeds[i * 4 + 1] = rnd() * 26 - 2;
       seeds[i * 4 + 2] = rnd() * 80 - 70;
       seeds[i * 4 + 3] = rnd();
@@ -266,5 +269,90 @@ export class Snowfall {
     this.lastTime = time;
     this.lastDist = dist;
     u.uStreak.value = Math.min(1, Math.max(0, (this.smoothSpeed - 12) / 30));
+  }
+}
+
+
+const driftVert = /* glsl */ `
+attribute vec4 aSeed; // x, y, z start, w = id
+uniform float uTime;
+uniform float uDist;
+uniform float uScale;
+uniform float uWind;
+uniform float uStrength;
+varying float vAlpha;
+void main() {
+  float id = aSeed.w;
+  if (id > uStrength) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vAlpha = 0.0; return; }
+  vec3 p = aSeed.xyz;
+  // gusts: the wind pushes the snow across the road in waves
+  float gust = 0.55 + 0.45 * sin(uTime * 0.8 + p.z * 0.11 + id * 3.0);
+  float speed = (1.2 + fract(id * 5.3) * 2.6) * (0.5 + uWind * 0.18) * (0.6 + gust);
+  p.x = mod(p.x + uTime * speed + 18.0, 36.0) - 18.0;
+  p.y = 0.04 + fract(id * 9.1) * 0.55 + sin(uTime * 1.7 + id * 40.0) * 0.07;
+  p.z = mod(p.z + uDist, 64.0) - 52.0;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = clamp((0.2 + fract(id * 17.3) * 0.5) * uScale / max(0.5, -mv.z), 1.0, 30.0);
+  vAlpha = smoothstep(55.0, 14.0, -mv.z) * smoothstep(0.6, 2.2, -mv.z) * (0.18 + 0.25 * gust) * (0.5 + 0.5 * fract(id * 3.7));
+}`;
+
+const driftFrag = /* glsl */ `
+varying float vAlpha;
+void main() {
+  vec2 q = gl_PointCoord - 0.5;
+  q.x *= 0.38; // long wisps, stretched along the wind
+  float d = length(q) * 2.0;
+  float a = smoothstep(1.0, 0.0, d) * vAlpha;
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(1.0, 1.0, 1.0, a);
+}`;
+
+/** Snow blown low across the road by the wind: the thing that makes a snowy road feel cold and alive. */
+export class GroundDrift {
+  readonly points: THREE.Points;
+  private material: THREE.ShaderMaterial;
+
+  constructor(count = 900) {
+    const seeds = new Float32Array(count * 4);
+    let s = 987654;
+    const rnd = (): number => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+    for (let i = 0; i < count; i++) {
+      seeds[i * 4] = (rnd() - 0.5) * 36;
+      seeds[i * 4 + 1] = 0;
+      seeds[i * 4 + 2] = rnd() * 64 - 52;
+      seeds[i * 4 + 3] = rnd();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
+    this.material = new THREE.ShaderMaterial({
+      vertexShader: driftVert,
+      fragmentShader: driftFrag,
+      uniforms: { uTime: { value: 0 }, uDist: { value: 0 }, uScale: { value: 600 }, uWind: { value: 1 }, uStrength: { value: 0.4 } },
+      transparent: true,
+      depthWrite: false,
+    });
+    this.points = new THREE.Points(geo, this.material);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 5;
+  }
+
+  setScale(heightPx: number, fovDeg: number): void {
+    this.material.uniforms.uScale.value = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2));
+  }
+
+  /** strength 0..1: how much snow is on the move (0 = none), wind in m/s. */
+  setCondition(strength: number, wind: number): void {
+    this.material.uniforms.uStrength.value = strength;
+    this.material.uniforms.uWind.value = wind;
+  }
+
+  update(time: number, dist: number): void {
+    this.material.uniforms.uTime.value = time;
+    this.material.uniforms.uDist.value = dist;
   }
 }
