@@ -15,6 +15,8 @@ export interface LoftOptions {
   /** Close the first / last station with a flat fan (a bumper face). */
   capFront?: FaceKind;
   capBack?: FaceKind;
+  /** Cap normals follow the direction the stations run in (needed for a loft that does not run along z). */
+  capAlong?: boolean;
 }
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -91,14 +93,22 @@ export function loft(o: LoftOptions): THREE.BufferGeometry {
     }
   }
 
-  const cap = (ring: V3[], kind: FaceKind, front: boolean): void => {
+  const centre = (ring: V3[]): V3 => {
     const c: V3 = [0, 0, 0];
     for (const p of ring) {
       c[0] += p[0] / ring.length;
       c[1] += p[1] / ring.length;
       c[2] += p[2] / ring.length;
     }
-    const n: V3 = [0, 0, front ? -1 : 1];
+    return c;
+  };
+  const cap = (ring: V3[], kind: FaceKind, front: boolean): void => {
+    const c = centre(ring);
+    let n: V3 = [0, 0, front ? -1 : 1];
+    if (o.capAlong) {
+      const other = centre(front ? o.rings[1] : o.rings[R - 2]);
+      n = norm(sub(c, other));
+    }
     const vc = push(c, n, o.color(kind, c[1]));
     const vs = ring.map((p) => push(p, n, o.color(kind, p[1])));
     for (let j = 0; j < ring.length - 1; j++) {

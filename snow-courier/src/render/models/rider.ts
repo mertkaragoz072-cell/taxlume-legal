@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GeoBuilder, mergePair } from '../geom';
 import { mats } from '../materials';
+import { loft, type V3 } from './carloft';
+import { fender, shell, stations, tyre, type Paint } from './bikeloft';
 
 const BASE = {
   teal: 0x2fb7a8,
@@ -55,58 +57,89 @@ export interface Rider {
   hip: THREE.Vector3;
 }
 
+/** A wheel around the X axis: a profiled tyre, a rim with spokes, a hub and a brake disc. */
 function wheelGeometry(C: Pal, R = WHEEL_R, knobby = false): THREE.BufferGeometry {
   const b = new GeoBuilder();
   b.groundAO = 0;
-  // Tyre: chunky torus around the X axis.
-  b.torus(R - 0.09, 0.095, 0, 0, 0, C.tire, { ry: Math.PI / 2, ao: 0 });
+  const hw = knobby ? 0.105 : 0.1;
+  b.add(tyre(R, hw), C.tire, 0, 0, 0, { rz: Math.PI / 2, ao: 0 });
   if (knobby) {
-    // Off-road knobs all round the tread.
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      b.box(0.17, 0.09, 0.09, 0, Math.sin(a) * (R + 0.01), Math.cos(a) * (R + 0.01), C.tire, { rx: -a, ao: 0 });
+    // Off-road knobs: a row down the middle and a staggered pair on the shoulders.
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      b.box(0.09, 0.055, 0.075, 0, Math.sin(a) * (R + 0.01), Math.cos(a) * (R + 0.01), C.tire, { rx: -a, ao: 0 });
+      const a2 = a + Math.PI / 16;
+      for (const sx of [-1, 1]) b.box(0.045, 0.055, 0.07, sx * 0.075, Math.sin(a2) * (R - 0.004), Math.cos(a2) * (R - 0.004), C.tire, { rx: -a2, ao: 0 });
     }
   }
-  // Rim + hub caps
-  b.cyl(R * 0.55, R * 0.55, 0.14, 0, 0, 0, C.metal, { rz: Math.PI / 2, ao: 0, seg: 14 });
+  // Rim: a dark well, a bright ring on the outside and ten spokes standing proud of it.
+  const rr = R - 0.11;
+  b.cyl(rr, rr, 0.09, 0, 0, 0, 0xb4bccb, { rz: Math.PI / 2, ao: 0, seg: 16 });
+  b.torus(rr - 0.01, 0.03, 0, 0, 0, C.metal, { ry: Math.PI / 2, ao: 0 });
+  for (let i = 0; i < 5; i++) b.box(0.05, rr * 1.8, 0.04, 0, 0, 0, 0x3a3f4d, { rx: (i * Math.PI) / 5 + 0.3, ao: 0 });
   b.cyl(0.07, 0.07, 0.2, 0, 0, 0, C.cream, { rz: Math.PI / 2, ao: 0, seg: 8 });
-  // Spokes (so the spin reads)
-  for (let i = 0; i < 4; i++) {
-    b.box(0.06, R * 1.0, 0.045, 0, 0, 0, C.teal, { rx: (i * Math.PI) / 4, ao: 0 });
-  }
+  b.cyl(rr * 0.5, rr * 0.5, 0.012, 0.052, 0, 0, 0x6a7080, { rz: Math.PI / 2, ao: 0, seg: 14 });
   return b.build();
 }
 
-function bikeGeometry(C: Pal): { std: THREE.BufferGeometry; glow: THREE.BufferGeometry } {
+/** A delivery crate full of presents on a rear rack: slatted, strapped, with bows on the gifts. */
+function crate(b: GeoBuilder, C: Pal, z: number, y: number): void {
+  b.rbox(0.56, 0.05, 0.56, 0.02, 0, y, z, C.metal);
+  b.rbox(0.62, 0.34, 0.62, 0.04, 0, y + 0.19, z, C.crate);
+  b.rbox(0.66, 0.06, 0.66, 0.03, 0, y + 0.37, z, C.crateRim);
+  // slats on the sides and the back, and a strap over the top
+  for (const dy of [0.12, 0.25]) {
+    b.box(0.64, 0.016, 0.014, 0, y + dy, z + 0.312, C.crateRim, { ao: 0, noGround: true });
+    for (const sx of [-1, 1]) b.box(0.014, 0.016, 0.64, sx * 0.312, y + dy, z, C.crateRim, { ao: 0, noGround: true });
+  }
+  b.box(0.05, 0.016, 0.66, 0.2, y + 0.405, z, 0x3a3f4d, { ao: 0, noGround: true });
+  b.rbox(0.3, 0.3, 0.3, 0.05, -0.12, y + 0.54, z, C.gift1);
+  b.box(0.32, 0.06, 0.07, -0.12, y + 0.54, z, C.ribbon, { ao: 0 });
+  b.box(0.07, 0.32, 0.32, -0.12, y + 0.54, z, C.ribbon, { ao: 0 });
+  for (const sx of [-1, 1]) b.sphere(0.045, -0.12 + sx * 0.05, y + 0.71, z, C.ribbon, { sz: 0.6, sy: 0.7, ao: 0, seg: 6 });
+  b.rbox(0.26, 0.24, 0.26, 0.05, 0.15, y + 0.5, z + 0.06, C.gift2);
+  b.box(0.28, 0.05, 0.06, 0.15, y + 0.5, z + 0.06, C.cream, { ao: 0 });
+  b.box(0.06, 0.26, 0.28, 0.15, y + 0.5, z + 0.06, C.cream, { ao: 0 });
+  for (const sx of [-1, 1]) b.sphere(0.04, 0.15 + sx * 0.045, y + 0.64, z + 0.06, C.cream, { sz: 0.6, sy: 0.7, ao: 0, seg: 6 });
+}
+
+const paintOf = (C: Pal, over: Partial<Paint> = {}): Paint => ({ paint: C.teal, trim: C.tealDark, low: 0.26, ...over });
+
+function scooterBody(C: Pal): { std: THREE.BufferGeometry; glow: THREE.BufferGeometry } {
   const b = new GeoBuilder();
   const g = b.g;
-  b.groundAO = 0.15;
-  // Rear pod (engine cover)
-  b.rbox(0.74, 0.62, 1.0, 0.27, 0, 0.66, 0.45, C.teal, { rseg: 3 });
-  // Floor board + leg shield
-  b.rbox(0.56, 0.12, 0.8, 0.05, 0, 0.36, -0.12, C.tealDark);
-  b.rbox(0.62, 0.86, 0.2, 0.1, 0, 0.8, -0.52, C.teal, { rx: -0.22, rseg: 2 });
-  // Front fender over the wheel
-  b.rbox(0.3, 0.1, 0.66, 0.05, 0, 0.74, FRONT_Z + 0.02, C.cream, { rx: 0.08 });
+  b.groundAO = 0.1;
+  // One smooth shell: the leg shield rising at the front, the floor, and the rounded engine cover behind the seat.
+  const hull = stations(
+    -0.7,
+    1.08,
+    18,
+    [[-0.7, 0.17], [-0.62, 0.27], [-0.45, 0.3], [-0.25, 0.27], [0, 0.3], [0.25, 0.37], [0.6, 0.37], [0.9, 0.31], [1.08, 0.2]],
+    [[-0.7, 0.6], [-0.62, 1.02], [-0.5, 1.14], [-0.4, 1.12], [-0.33, 0.8], [-0.28, 0.46], [-0.05, 0.44], [0.05, 0.7], [0.2, 0.95], [0.5, 0.97], [0.85, 0.9], [1.08, 0.76]],
+    [[-0.7, 0.42], [-0.45, 0.34], [-0.2, 0.32], [0.05, 0.36], [0.4, 0.46], [0.9, 0.6], [1.08, 0.62]],
+    [-0.5, -0.4, -0.33, -0.28],
+  );
+  b.addPrebuilt(shell(hull, paintOf(C), { trimEdge: true }));
   // Seat
-  b.rbox(0.5, 0.17, 0.66, 0.08, 0, 1.0, 0.36, C.seat);
-  // Rear fender + tail
-  b.rbox(0.3, 0.1, 0.5, 0.05, 0, 0.74, REAR_Z + 0.2, C.cream, { rx: -0.1 });
-  // Exhaust pipe
-  b.cyl(0.05, 0.06, 0.62, 0.3, 0.46, 0.72, C.metal, { rx: Math.PI / 2, seg: 8 });
-  // Rear rack + delivery crate full of presents
-  b.rbox(0.56, 0.05, 0.56, 0.02, 0, 0.99, 0.98, C.metal);
-  b.rbox(0.62, 0.34, 0.62, 0.04, 0, 1.18, 0.98, C.crate);
-  b.rbox(0.66, 0.06, 0.66, 0.03, 0, 1.36, 0.98, C.crateRim);
-  b.rbox(0.3, 0.3, 0.3, 0.05, -0.12, 1.5, 0.98, C.gift1);
-  b.box(0.32, 0.06, 0.07, -0.12, 1.5, 0.98, C.ribbon, { ao: 0 });
-  b.box(0.07, 0.32, 0.32, -0.12, 1.5, 0.98, C.ribbon, { ao: 0 });
-  b.rbox(0.26, 0.24, 0.26, 0.05, 0.15, 1.46, 1.04, C.gift2);
-  b.box(0.28, 0.05, 0.06, 0.15, 1.46, 1.04, C.cream, { ao: 0 });
-  b.box(0.06, 0.26, 0.28, 0.15, 1.46, 1.04, C.cream, { ao: 0 });
-  // Tail light + plate
-  g.rbox(0.2, 0.1, 0.05, 0.02, 0, 0.76, 0.98 + 0.22, C.tail);
-  b.rbox(0.24, 0.12, 0.03, 0.01, 0, 0.62, 0.97, C.cream);
+  b.addPrebuilt(
+    shell(
+      stations(0, 0.8, 8, [[0, 0.15], [0.1, 0.2], [0.45, 0.225], [0.8, 0.15]], [[0, 0.99], [0.2, 1.08], [0.5, 1.1], [0.8, 1.03]], [[0, 0.93], [0.8, 0.92]]),
+      { paint: C.seat, trim: C.seat, low: 0.12 },
+      { crown: 0.25 },
+    ),
+  );
+  // Front mudguard over the wheel
+  b.addPrebuilt(fender(FRONT_Z, WHEEL_R, WHEEL_R + 0.07, 0.15, 1.05, { paint: C.cream, low: 0.12 }));
+  // Floor mat, a cream stripe along each flank, exhaust
+  b.rbox(0.5, 0.03, 0.62, 0.01, 0, 0.455, -0.14, 0x2b2e38, { ao: 0, noGround: true });
+  for (const sx of [-1, 1]) b.rbox(0.014, 0.03, 0.5, 0.007, sx * 0.372, 0.74, 0.5, C.cream, { ao: 0, noGround: true });
+  b.cyl(0.06, 0.075, 0.66, 0.3, 0.5, 0.72, C.metal, { rx: Math.PI / 2, seg: 10 });
+  b.cyl(0.045, 0.045, 0.05, 0.3, 0.5, 1.07, 0x3a3f4d, { rx: Math.PI / 2, seg: 8 });
+  // Rear mudguard and tail, then the rack, crate, tail light and plate
+  b.addPrebuilt(shell(stations(0.7, 1.24, 6, [[0.7, 0.17], [1.24, 0.12]], [[0.7, 0.8], [1.24, 0.84]], [[0.7, 0.62], [1.24, 0.7]]), { paint: C.cream, low: 0.1 }, { crown: 0.3 }));
+  crate(b, C, 0.98, 0.99);
+  g.rbox(0.2, 0.09, 0.05, 0.02, 0, 0.8, 1.245, C.tail);
+  b.rbox(0.24, 0.11, 0.03, 0.01, 0, 0.71, 1.23, 0xf2f0e6, { ao: 0, noGround: true });
   return { std: b.build(), glow: g.build() };
 }
 
@@ -117,22 +150,27 @@ function steerGeometry(C: Pal): { std: THREE.BufferGeometry; glow: THREE.BufferG
   // Pivot is at the fork top (0, 1.0, -0.62).
   const py = 1.0;
   const pz = -0.62;
-  // Forks down to the wheel
+  // Forks down to the wheel, with a dark boot at the top of each
   for (const sx of [-1, 1]) {
     b.limb(0.032, { x: sx * 0.14, y: 0.34 - py, z: FRONT_Z - pz }, { x: sx * 0.14, y: 0.0, z: -0.02 }, C.metal);
+    b.limb(0.048, { x: sx * 0.14, y: -0.02, z: -0.03 }, { x: sx * 0.14, y: -0.3, z: -0.1 }, 0x2b2e38);
   }
   b.cyl(0.055, 0.055, 0.2, 0, 0.06, 0, C.metal);
-  // Bar
+  // Bar with a body-coloured cowl over its middle, grips and brake levers
   b.cyl(0.04, 0.04, 0.84, 0, 0.2, 0, C.metal, { rz: Math.PI / 2, seg: 8 });
+  b.sphere(0.2, 0, 0.17, 0.02, C.teal, { sx: 1.25, sy: 0.7, sz: 0.85, seg: 12 });
+  b.rbox(0.2, 0.02, 0.1, 0.01, 0, 0.3, -0.02, 0x2b2e38, { ao: 0, noGround: true });
   for (const sx of [-1, 1]) {
     b.cyl(0.05, 0.05, 0.16, sx * 0.4, 0.2, 0, C.glove, { rz: Math.PI / 2, seg: 8 });
+    b.limb(0.014, { x: sx * 0.34, y: 0.24, z: -0.06 }, { x: sx * 0.34, y: 0.26, z: -0.2 }, C.metal);
     // Round mirrors on stalks (as in the reference)
     b.limb(0.014, { x: sx * 0.34, y: 0.22, z: 0 }, { x: sx * 0.4, y: 0.52, z: 0.04 }, C.metal);
     b.cyl(0.085, 0.085, 0.025, sx * 0.4, 0.55, 0.05, C.metal, { rx: Math.PI / 2, seg: 14 });
     b.cyl(0.07, 0.07, 0.03, sx * 0.4, 0.55, 0.06, 0xa9d8ff, { rx: Math.PI / 2, seg: 14, ao: 0 });
   }
-  // Headlight housing + lamp
+  // Headlight: a cream housing, a chrome ring and a glowing lens
   b.sphere(0.15, 0, 0.04, -0.17, C.cream, { sz: 0.8 });
+  b.torus(0.105, 0.016, 0, 0.04, -0.295, C.metal, { ao: 0, noGround: true });
   g.sphere(0.1, 0, 0.04, -0.3, C.light, { sz: 0.45, seg: 10 });
   return { std: b.build(), glow: g.build() };
 }
@@ -148,6 +186,20 @@ interface Seat {
   footZ: number;
 }
 
+/** One slice of the puffer jacket: a rounded-square ring that bulges a little where a quilted band is. */
+function jacketRing(cx: number, y: number, cz: number, hx: number, hz: number): V3[] {
+  const pts: V3[] = [];
+  const n = 14;
+  const e = 2 / 2.6;
+  for (let k = 0; k <= n; k++) {
+    const a = (k / n) * Math.PI * 2;
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    pts.push([cx + Math.sign(c) * Math.pow(Math.abs(c), e) * hx, y, cz + Math.sign(sn) * Math.pow(Math.abs(sn), e) * hz]);
+  }
+  return pts;
+}
+
 function riderGeometry(C: Pal, seat: Seat, hat: Hat): THREE.BufferGeometry {
   const b = new GeoBuilder();
   b.groundAO = 0;
@@ -155,18 +207,36 @@ function riderGeometry(C: Pal, seat: Seat, hat: Hat): THREE.BufferGeometry {
   const H = seat.hip;
   const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y - H.y, z - H.z);
 
-  // Puffer jacket: three squishy bands + shoulders
-  const bands: [number, number, number][] = [
-    [0.12, 0.62, 0.5],
-    [0.3, 0.64, 0.5],
-    [0.48, 0.58, 0.46],
-  ];
-  for (const [y, w, d] of bands) {
-    const p = at(0, H.y + y, H.z - 0.04);
-    b.rbox(w, 0.2, d, 0.09, p.x, p.y, p.z, y === 0.3 ? C.jacket : C.jacketShade, { ao: 0.1, rseg: 2 });
+  // Puffer jacket: a quilted torso, lofted from the waist to the shoulders, leaning towards the bars.
+  const bands = 4;
+  const per = 2;
+  const rings: V3[][] = [];
+  for (let i = 0; i <= bands * per; i++) {
+    const t = i / (bands * per);
+    const bump = i % per === 1 ? 0.03 : 0; // each quilted band swells in the middle
+    const chest = Math.sin(Math.PI * (0.15 + 0.7 * t));
+    const hx = 0.255 + 0.06 * chest + bump;
+    const hz = 0.2 + 0.045 * chest + bump * 0.7;
+    const y = H.y + 0.03 + 0.64 * t;
+    const cz = H.z - 0.03 - 0.12 * t;
+    const p = jacketRing(0, y, cz, hx, hz);
+    rings.push(p.map(([x, yy, z]): V3 => [x, yy - H.y, z - H.z]));
   }
-  // Fur collar
-  const col = at(0, H.y + 0.64, H.z - 0.06);
+  const jacketTint = (kind: string): THREE.Color => new THREE.Color(kind === 'trim' ? C.jacketShade : C.jacket);
+  b.addPrebuilt(
+    loft({
+      rings: orientOutward(rings),
+      kind: (i) => (Math.floor(i / per) % 2 === 0 ? 'paint' : 'trim'),
+      color: (k) => jacketTint(k),
+      capFront: 'trim',
+      capBack: 'paint',
+      capAlong: true,
+    }),
+  );
+  // A hood bunched behind the neck and the fur collar
+  const hood = at(0, H.y + 0.66, H.z + 0.02);
+  b.sphere(0.2, hood.x, hood.y, hood.z, C.jacketShade, { sz: 0.7, sy: 0.7, ao: 0, seg: 10 });
+  const col = at(0, H.y + 0.65, H.z - 0.08);
   b.torus(0.2, 0.085, col.x, col.y, col.z, C.fur, { rx: Math.PI / 2, ao: 0 });
   // Head + face mask (sticks out of the helmet so the face reads from the front)
   const hd = at(0, H.y + 0.94, H.z - 0.08);
@@ -179,9 +249,17 @@ function riderGeometry(C: Pal, seat: Seat, hat: Hat): THREE.BufferGeometry {
     b.sphere(0.055, fm.x + sx * 0.17, fm.y - 0.06, fm.z - 0.15, 0xff9a8a, { sz: 0.5, ao: 0, seg: 8 });
   }
   b.sphere(hat === 'antlers' ? 0.075 : 0.045, fm.x, fm.y - 0.02, fm.z - 0.235, hat === 'antlers' ? 0xe0302a : 0xffb089, { ao: 0, seg: 8 });
-  // Helmet: dome over the top and back of the head
+  // Helmet: a dome over the top and back of the head, a flared neck guard, ear pads, a stripe and a chin strap
   const hm = at(0, H.y + 1.06, H.z + 0.04);
   b.sphere(0.36, hm.x, hm.y, hm.z, C.helmet, { sy: 0.92, seg: 18, ao: 0.1 });
+  b.sphere(0.368, hm.x, hm.y + 0.004, hm.z, C.cream, { sy: 0.92, sx: 0.15, seg: 14, ao: 0 });
+  const nape = at(0, H.y + 0.84, H.z + 0.2);
+  b.sphere(0.22, nape.x, nape.y, nape.z, C.helmet, { sz: 0.7, sy: 0.7, seg: 10, ao: 0.1 });
+  for (const sx of [-1, 1]) {
+    const ear = at(sx * 0.3, H.y + 0.92, H.z - 0.06);
+    b.sphere(0.075, ear.x, ear.y, ear.z, 0x2e3340, { sx: 0.55, seg: 8, ao: 0 });
+    b.limb(0.014, at(sx * 0.27, H.y + 0.86, H.z - 0.1), at(sx * 0.1, H.y + 0.7, H.z - 0.24), 0x2e3340, { ao: 0 });
+  }
   const rim = at(0, H.y + 0.99, H.z - 0.04);
   if (hat === 'pompom' || hat === 'santa') b.torus(0.31, 0.07, rim.x, rim.y, rim.z, C.fur, { rx: Math.PI / 2 + 0.12, ao: 0 });
   if (hat === 'pompom') {
@@ -216,14 +294,19 @@ function riderGeometry(C: Pal, seat: Seat, hat: Hat): THREE.BufferGeometry {
     const gem = at(0, H.y + 1.3, H.z - 0.27);
     b.sphere(0.06, gem.x, gem.y, gem.z, 0xe0302a, { seg: 6, ao: 0 });
   }
-  // Arms to the grips
+  // Arms to the grips: padded sleeves with fur cuffs, and mittens with a thumb
   for (const sx of [-1, 1]) {
     const shoulder = at(sx * 0.34, H.y + 0.5, H.z - 0.1);
     const elbow = at(sx * 0.44, H.y + 0.34, H.z - 0.38);
     const hand = at(sx * seat.grip.x, seat.grip.y, seat.grip.z + 0.02);
+    b.sphere(0.125, shoulder.x, shoulder.y, shoulder.z, C.jacket, { ao: 0, seg: 8 });
     b.limb(0.105, shoulder, elbow, C.jacket, { ao: 0 });
+    b.sphere(0.112, elbow.x, elbow.y, elbow.z, C.jacketShade, { ao: 0, seg: 8 });
     b.limb(0.095, elbow, hand, C.jacketShade, { ao: 0 });
+    const wrist = new THREE.Vector3().lerpVectors(elbow, hand, 0.82);
+    b.sphere(0.1, wrist.x, wrist.y, wrist.z, C.fur, { ao: 0, seg: 8, sy: 0.7 });
     b.sphere(0.1, hand.x, hand.y, hand.z, C.glove, { seg: 8, ao: 0 });
+    b.sphere(0.045, hand.x - sx * 0.07, hand.y + 0.05, hand.z - 0.03, C.glove, { seg: 6, ao: 0 });
   }
   // Legs: thigh to knee to boot on the footrest
   for (const sx of [-1, 1]) {
@@ -231,23 +314,42 @@ function riderGeometry(C: Pal, seat: Seat, hat: Hat): THREE.BufferGeometry {
     const knee = at(sx * 0.27, H.y + 0.06, H.z - 0.5);
     const foot = at(sx * 0.27, seat.footY, seat.footZ);
     b.limb(0.13, hip, knee, C.jeans, { ao: 0 });
+    b.sphere(0.125, knee.x, knee.y, knee.z, C.jeans, { ao: 0, seg: 8 });
     b.limb(0.105, knee, foot, C.jeans, { ao: 0 });
-    b.rbox(0.2, 0.15, 0.36, 0.06, foot.x, foot.y - 0.02, foot.z - 0.07, C.boot, { ao: 0 });
+    // boots: a soft upper with a fur cuff, a darker sole and a rounded toe
+    b.rbox(0.2, 0.15, 0.34, 0.06, foot.x, foot.y - 0.02, foot.z - 0.06, C.boot, { ao: 0 });
+    b.rbox(0.215, 0.04, 0.38, 0.015, foot.x, foot.y - 0.1, foot.z - 0.07, 0x2b2e38, { ao: 0 });
+    b.sphere(0.1, foot.x, foot.y - 0.03, foot.z - 0.22, C.boot, { ao: 0, sy: 0.8, seg: 8 });
+    const cuff = new THREE.Vector3().lerpVectors(knee, foot, 0.9);
+    b.sphere(0.11, cuff.x, cuff.y, cuff.z, C.fur, { ao: 0, sy: 0.6, seg: 8 });
   }
   return b.build();
 }
 
-/** A shared pile of presents in a delivery crate on a rear rack. */
-function crate(b: GeoBuilder, C: Pal, z: number, y: number): void {
-  b.rbox(0.56, 0.05, 0.56, 0.02, 0, y, z, C.metal);
-  b.rbox(0.62, 0.34, 0.62, 0.04, 0, y + 0.19, z, C.crate);
-  b.rbox(0.66, 0.06, 0.66, 0.03, 0, y + 0.37, z, C.crateRim);
-  b.rbox(0.3, 0.3, 0.3, 0.05, -0.12, y + 0.51, z, C.gift1);
-  b.box(0.32, 0.06, 0.07, -0.12, y + 0.51, z, C.ribbon, { ao: 0 });
-  b.box(0.07, 0.32, 0.32, -0.12, y + 0.51, z, C.ribbon, { ao: 0 });
-  b.rbox(0.26, 0.24, 0.26, 0.05, 0.15, y + 0.47, z + 0.06, C.gift2);
-  b.box(0.28, 0.05, 0.06, 0.15, y + 0.47, z + 0.06, C.cream, { ao: 0 });
-  b.box(0.06, 0.26, 0.28, 0.15, y + 0.47, z + 0.06, C.cream, { ao: 0 });
+/** Puts a loft's rings in the order that makes its faces point out of the body (not into it). */
+function orientOutward(rings: V3[][]): V3[][] {
+  const c: V3 = [0, 0, 0];
+  let n = 0;
+  for (const r of rings) {
+    for (const p of r) {
+      c[0] += p[0];
+      c[1] += p[1];
+      c[2] += p[2];
+      n++;
+    }
+  }
+  c[0] /= n;
+  c[1] /= n;
+  c[2] /= n;
+  const p00 = rings[0][0];
+  const p10 = rings[1][0];
+  const p01 = rings[0][1];
+  const u: V3 = [p10[0] - p00[0], p10[1] - p00[1], p10[2] - p00[2]];
+  const v: V3 = [p01[0] - p00[0], p01[1] - p00[1], p01[2] - p00[2]];
+  const nrm: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const out: V3 = [p00[0] - c[0], 0, p00[2] - c[2]];
+  const d = nrm[0] * out[0] + nrm[2] * out[2];
+  return d < 0 ? rings.map((r) => [...r].reverse()) : rings;
 }
 
 interface Machine {
@@ -272,7 +374,7 @@ function scooter(C: Pal): Machine {
     steerPivot: new THREE.Vector3(0, 1.0, -0.62),
     seat: { hip: HIP, grip: new THREE.Vector3(0.4, 1.2, -0.62), footY: 0.46, footZ: -0.28 },
     spins: true,
-    body: bikeGeometry(C),
+    body: scooterBody(C),
     steer: steerGeometry(C),
     front: wheelGeometry(C),
     rear: wheelGeometry(C),
@@ -284,37 +386,59 @@ function moto(C: Pal): Machine {
   const R = 0.43;
   const frontZ = -0.98;
   const rearZ = 0.74;
+  const paint = paintOf(C);
   const b = new GeoBuilder();
   const g = b.g;
-  b.groundAO = 0.15;
-  // Frame spar, fuel tank, seat, fenders, engine and pipe
-  b.limb(0.06, { x: 0, y: 0.78, z: -0.55 }, { x: 0, y: 0.7, z: 0.6 }, C.metal);
-  b.rbox(0.34, 0.3, 0.55, 0.12, 0, 1.0, -0.3, C.teal, { rseg: 2 });
-  b.rbox(0.36, 0.14, 0.82, 0.07, 0, 0.99, 0.36, C.seat);
-  b.rbox(0.26, 0.07, 0.62, 0.03, 0, 0.9, 0.9, C.teal, { rx: -0.22 });
-  b.rbox(0.24, 0.07, 0.55, 0.03, 0, 0.9, frontZ + 0.02, C.teal, { rx: 0.18 });
-  b.rbox(0.38, 0.34, 0.46, 0.08, 0, 0.5, 0.06, C.metal);
-  b.cyl(0.05, 0.06, 0.95, 0.27, 0.58, 0.5, C.metal, { rx: Math.PI / 2, seg: 8 });
-  b.rbox(0.3, 0.26, 0.04, 0.02, 0, 1.0, -1.02, C.cream, { ao: 0 });
-  b.rbox(0.18, 0.06, 0.05, 0.02, 0, 1.05, -1.04, C.tail, { ao: 0 });
+  b.groundAO = 0.12;
+  // Fuel tank and radiator shrouds, seat, tail section, mudguard: smooth shells
+  b.addPrebuilt(shell(stations(-0.74, 0.08, 10, [[-0.74, 0.1], [-0.55, 0.19], [-0.3, 0.21], [0.08, 0.13]], [[-0.74, 1.0], [-0.5, 1.16], [-0.2, 1.18], [0.08, 1.08]], [[-0.74, 0.86], [0.08, 0.84]]), paint, { crown: 0.2 }));
+  b.addPrebuilt(shell(stations(-0.8, -0.1, 7, [[-0.8, 0.14], [-0.6, 0.27], [-0.1, 0.23]], [[-0.8, 0.96], [-0.5, 1.1], [-0.1, 1.05]], [[-0.8, 0.76], [-0.1, 0.8]]), paint, { crown: 0.15 }));
+  b.addPrebuilt(shell(stations(0.02, 1.0, 10, [[0.02, 0.1], [0.3, 0.18], [0.7, 0.18], [1.0, 0.12]], [[0.02, 1.06], [0.3, 1.1], [0.7, 1.1], [1.0, 1.02]], [[0.02, 0.96], [1.0, 0.9]]), { paint: C.seat, trim: C.seat, low: 0.1 }, { crown: 0.25 }));
+  b.addPrebuilt(shell(stations(0.8, 1.32, 6, [[0.8, 0.14], [1.32, 0.1]], [[0.8, 0.99], [1.32, 1.12]], [[0.8, 0.9], [1.32, 1.06]]), paint, { crown: 0.3 }));
+  b.addPrebuilt(fender(frontZ, R, R + 0.11, 0.11, 0.95, paint, 0.035));
+  // Frame, engine, swing arm, shock, skid plate
+  b.limb(0.032, { x: 0, y: 1.0, z: -0.62 }, { x: 0, y: 0.6, z: -0.1 }, C.metal);
+  b.limb(0.032, { x: 0, y: 0.98, z: -0.5 }, { x: 0, y: 0.95, z: 0.2 }, C.metal);
+  b.limb(0.03, { x: 0, y: 0.6, z: -0.1 }, { x: 0, y: 0.56, z: 0.34 }, C.metal);
+  b.box(0.3, 0.32, 0.44, 0, 0.55, 0.04, 0x8d95a6, { ao: 0.12 });
+  b.cyl(0.13, 0.13, 0.34, 0, 0.62, -0.1, 0xa9b0c0, { rz: Math.PI / 2, seg: 10, ao: 0.1 });
+  b.rbox(0.22, 0.04, 0.55, 0.015, 0, 0.35, 0.02, 0x3a3f4d, { ao: 0 });
+  for (const sx of [-1, 1]) b.limb(0.035, { x: sx * 0.12, y: 0.5, z: 0.3 }, { x: sx * 0.1, y: R, z: rearZ }, C.metal);
+  b.limb(0.032, { x: 0, y: 0.92, z: 0.62 }, { x: 0, y: 0.56, z: 0.36 }, 0xd9a82a);
+  b.cyl(0.04, 0.04, 0.3, 0, 0.74, 0.5, 0xd9a82a, { rx: -0.9, seg: 8, ao: 0 });
+  // Exhaust: header pipe and a long silencer
+  b.limb(0.04, { x: 0.15, y: 0.62, z: -0.2 }, { x: 0.27, y: 0.6, z: 0.18 }, C.metal);
+  b.cyl(0.065, 0.075, 0.7, 0.28, 0.66, 0.66, 0xb9c0cd, { rx: Math.PI / 2, seg: 10 });
+  b.cyl(0.048, 0.048, 0.04, 0.28, 0.66, 1.02, 0x3a3f4d, { rx: Math.PI / 2, seg: 8 });
+  // Side number boards
+  for (const sx of [-1, 1]) b.rbox(0.014, 0.2, 0.3, 0.01, sx * 0.19, 0.85, 0.66, C.cream, { ao: 0, noGround: true });
   crate(b, C, 0.98, 1.0);
-  b.rbox(0.2, 0.1, 0.05, 0.02, 0, 0.8, 1.22, C.cream, { ao: 0 });
-  g.rbox(0.18, 0.09, 0.05, 0.02, 0, 0.9, 1.25, C.tail);
-  g.sphere(0.09, 0, 1.16, -1.0, C.light, { sz: 0.5, seg: 8 });
+  b.rbox(0.2, 0.1, 0.04, 0.015, 0, 0.82, 1.32, C.cream, { ao: 0, noGround: true });
+  g.rbox(0.18, 0.09, 0.05, 0.02, 0, 0.94, 1.36, C.tail);
 
   const s = new GeoBuilder();
   const sg = s.g;
   s.groundAO = 0.1;
   const py = 1.12;
   const pz = -0.7;
-  for (const sx of [-1, 1]) s.limb(0.035, { x: sx * 0.13, y: 0.42 - py, z: frontZ - pz }, { x: sx * 0.12, y: 0, z: -0.02 }, C.metal);
-  s.cyl(0.05, 0.05, 0.2, 0, 0.08, 0, C.metal, { seg: 8 });
+  for (const sx of [-1, 1]) {
+    // gold upper tubes, silver lower legs
+    s.limb(0.042, { x: sx * 0.13, y: -0.02, z: 0 }, { x: sx * 0.125, y: -0.4, z: -0.12 }, 0xd9a82a);
+    s.limb(0.03, { x: sx * 0.125, y: -0.4, z: -0.12 }, { x: sx * 0.12, y: R - py, z: frontZ - pz }, C.metal);
+  }
+  s.rbox(0.34, 0.07, 0.09, 0.02, 0, -0.02, 0, 0x3a3f4d, { ao: 0 });
   s.cyl(0.035, 0.035, 0.98, 0, 0.26, 0, C.metal, { rz: Math.PI / 2, seg: 8 });
+  s.cyl(0.03, 0.03, 0.3, 0, 0.12, 0, C.metal, { rz: 0, seg: 8 });
   for (const sx of [-1, 1]) {
     s.cyl(0.05, 0.05, 0.18, sx * 0.5, 0.26, 0, C.glove, { rz: Math.PI / 2, seg: 8 });
-    s.limb(0.02, { x: sx * 0.42, y: 0.28, z: 0 }, { x: sx * 0.42, y: 0.38, z: 0.12 }, C.metal);
+    // hand guards
+    s.limb(0.02, { x: sx * 0.42, y: 0.28, z: 0 }, { x: sx * 0.44, y: 0.3, z: -0.18 }, C.teal);
+    s.limb(0.02, { x: sx * 0.58, y: 0.26, z: -0.02 }, { x: sx * 0.5, y: 0.28, z: -0.2 }, C.teal);
   }
-  void sg;
+  // Number plate with the headlight
+  s.rbox(0.3, 0.26, 0.04, 0.02, 0, -0.06, -0.3, C.cream, { ao: 0, noGround: true });
+  s.rbox(0.18, 0.06, 0.05, 0.02, 0, 0.02, -0.32, C.tail, { ao: 0, noGround: true });
+  sg.sphere(0.09, 0, -0.04, -0.33, C.light, { sz: 0.5, seg: 8 });
   return {
     wheelR: R,
     frontZ,
@@ -323,28 +447,47 @@ function moto(C: Pal): Machine {
     seat: { hip: new THREE.Vector3(0, 1.12, 0.38), grip: new THREE.Vector3(0.5, 1.38, -0.7), footY: 0.52, footZ: 0.0 },
     spins: true,
     body: { std: b.build(), glow: g.build() },
-    steer: { std: s.build(), glow: new THREE.BufferGeometry() },
+    steer: { std: s.build(), glow: sg.build() },
     front: wheelGeometry(C, R, true),
     rear: wheelGeometry(C, R, true),
   };
 }
 
-/** A snowmobile: hull, windscreen, skis in front and a chunky track behind. */
+/** A snowmobile: a smooth hull, a curved windscreen, skis in front and a chunky track behind. */
 function snowmobile(C: Pal): Machine {
+  const paint = paintOf(C);
   const b = new GeoBuilder();
   const g = b.g;
-  b.groundAO = 0.15;
-  b.rbox(0.96, 0.5, 2.3, 0.22, 0, 0.62, 0.05, C.teal, { rseg: 2 });
-  b.rbox(0.74, 0.42, 0.9, 0.18, 0, 0.58, -1.2, C.tealDark, { rx: -0.22, rseg: 2 });
-  b.rbox(0.62, 0.5, 0.06, 0.03, 0, 1.02, -0.78, 0xbfe7ff, { rx: -0.55, ao: 0 });
-  b.rbox(0.52, 0.16, 0.9, 0.08, 0, 0.98, 0.5, C.seat);
+  b.groundAO = 0.12;
+  b.addPrebuilt(
+    shell(
+      stations(
+        -1.72,
+        1.45,
+        20,
+        [[-1.72, 0.15], [-1.55, 0.3], [-1.2, 0.42], [-0.8, 0.47], [0, 0.5], [0.9, 0.5], [1.45, 0.4]],
+        [[-1.72, 0.5], [-1.5, 0.62], [-1.1, 0.72], [-0.8, 0.8], [-0.55, 0.84], [-0.3, 0.8], [0.2, 0.84], [1, 0.86], [1.45, 0.78]],
+        [[-1.72, 0.46], [-1.2, 0.4], [0, 0.4], [1.45, 0.5]],
+      ),
+      paint,
+      { crown: 0.14, trimEdge: true },
+    ),
+  );
+  // Curved windscreen
+  b.addPrebuilt(shell(stations(-0.98, -0.6, 6, [[-0.98, 0.3], [-0.6, 0.27]], [[-0.98, 0.84], [-0.6, 1.3]], [[-0.98, 0.8], [-0.6, 1.27]]), { paint: 0xcfeaff, low: 0 }, { crown: 0.6 }));
+  // Seat, hood vents, side stripes
+  b.addPrebuilt(shell(stations(0.1, 1.05, 9, [[0.1, 0.2], [0.4, 0.26], [1.05, 0.2]], [[0.1, 0.95], [0.5, 1.0], [1.05, 0.96]], [[0.1, 0.85], [1.05, 0.86]]), { paint: C.seat, trim: C.seat, low: 0.1 }, { crown: 0.25 }));
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 3; i++) b.box(0.18, 0.02, 0.07, sx * 0.18, 0.87 - i * 0.012, -1.0 + i * 0.12, 0x1f232b, { ao: 0, noGround: true, rx: -0.12 });
+    b.rbox(0.05, 0.1, 1.5, 0.02, sx * 0.495, 0.64, 0.0, C.cream, { ao: 0, noGround: true });
+  }
   b.rbox(0.84, 0.3, 1.2, 0.12, 0, 0.46, 0.8, 0x3a4050);
-  b.rbox(0.9, 0.08, 1.2, 0.04, 0, 0.62, 0.8, C.cream, { ao: 0 });
-  // racing stripe along each flank
-  for (const sx of [-1, 1]) b.rbox(0.05, 0.1, 1.9, 0.02, sx * 0.49, 0.66, 0.05, C.cream, { ao: 0 });
   crate(b, C, 1.25, 0.95);
   g.rbox(0.2, 0.09, 0.05, 0.02, 0, 0.75, 1.9, C.tail);
-  for (const sx of [-1, 1]) g.sphere(0.1, sx * 0.26, 0.68, -1.62, C.light, { sz: 0.5, seg: 8 });
+  for (const sx of [-1, 1]) {
+    b.torus(0.105, 0.018, sx * 0.26, 0.68, -1.6, C.metal, { ao: 0, noGround: true, rx: 0.1 });
+    g.sphere(0.1, sx * 0.26, 0.68, -1.62, C.light, { sz: 0.5, seg: 8 });
+  }
 
   const s = new GeoBuilder();
   s.groundAO = 0.1;
@@ -352,22 +495,28 @@ function snowmobile(C: Pal): Machine {
   const pz = -0.6;
   s.cyl(0.05, 0.05, 0.3, 0, 0.02, 0, C.metal, { seg: 8 });
   s.cyl(0.035, 0.035, 0.84, 0, 0.2, 0, C.metal, { rz: Math.PI / 2, seg: 8 });
+  s.sphere(0.17, 0, 0.14, 0.04, C.tealDark, { sx: 1.4, sy: 0.6, sz: 0.9, seg: 10 });
   for (const sx of [-1, 1]) s.cyl(0.05, 0.05, 0.16, sx * 0.42, 0.2, 0, C.glove, { rz: Math.PI / 2, seg: 8 });
 
-  // Skis: flat runners with curled noses, joined to the hull by struts. Built around the front axle point.
+  // Skis: smooth runners with curled noses, joined to the hull by struts. Built around the front axle point.
   const ski = new GeoBuilder();
   ski.groundAO = 0.1;
+  const skiPaint: Paint = { paint: 0xd9433a, low: 0.2 };
   for (const sx of [-1, 1]) {
-    ski.rbox(0.18, 0.07, 0.95, 0.03, sx * 0.55, 0, 0.0, 0xd9433a);
-    ski.rbox(0.18, 0.07, 0.36, 0.03, sx * 0.55, 0.12, -0.55, 0xd9433a, { rx: 0.75 });
-    ski.limb(0.04, { x: sx * 0.55, y: 0.02, z: 0.25 }, { x: sx * 0.34, y: 0.52, z: 0.6 }, C.metal);
+    const zs = stations(-0.9, 0.5, 12, [[-0.9, 0.06], [-0.5, 0.09], [0.5, 0.09]], [[-0.9, 0.3], [-0.78, 0.22], [-0.55, 0.09], [-0.4, 0.07], [0.5, 0.07]], [[-0.9, 0.24], [-0.78, 0.16], [-0.55, 0.0], [-0.4, 0], [0.5, 0]]);
+    const geo = shell(zs, skiPaint, { crown: 0.3 });
+    geo.translate(sx * 0.55, 0, 0);
+    ski.addPrebuilt(geo);
+    ski.limb(0.04, { x: sx * 0.55, y: 0.06, z: 0.25 }, { x: sx * 0.34, y: 0.52, z: 0.6 }, C.metal);
+    ski.limb(0.03, { x: sx * 0.55, y: 0.06, z: -0.1 }, { x: sx * 0.3, y: 0.5, z: 0.45 }, C.metal);
   }
   // Track: two rubber belts with tread blocks, built around the rear axle point.
   const trk = new GeoBuilder();
   trk.groundAO = 0.1;
   for (const sx of [-1, 1]) {
     trk.rbox(0.3, 0.26, 1.35, 0.1, sx * 0.34, 0.0, 0.0, 0x262a33);
-    for (let i = 0; i < 7; i++) trk.box(0.32, 0.05, 0.09, sx * 0.34, -0.14, -0.55 + i * 0.18, 0x3a4050, { ao: 0 });
+    for (let i = 0; i < 9; i++) trk.box(0.32, 0.05, 0.09, sx * 0.34, -0.14, -0.6 + i * 0.15, 0x3a4050, { ao: 0 });
+    for (const dz of [-0.45, 0, 0.45]) trk.cyl(0.07, 0.07, 0.32, sx * 0.34, -0.02, dz, C.metal, { rz: Math.PI / 2, seg: 8, ao: 0 });
   }
   return {
     wheelR: 0.34,
@@ -411,13 +560,14 @@ export function createRider(look: RiderLook = {}): Rider {
   const lean = new THREE.Group();
   root.add(lean);
 
-  const mesh = (geo: THREE.BufferGeometry): THREE.Mesh => {
-    const mm = new THREE.Mesh(geo, mats.std);
+  const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material = mats.std): THREE.Mesh => {
+    const mm = new THREE.Mesh(geo, mat);
     mm.castShadow = true;
     return mm;
   };
 
-  lean.add(mesh(mergePair(m.body.std, m.body.glow)));
+  // Painted bodywork is glossy (the sky and the snow slide over it); cloth and rubber stay matte.
+  lean.add(mesh(mergePair(m.body.std, m.body.glow), mats.car));
 
   const frontWheel = new THREE.Group();
   frontWheel.position.set(0, m.spins ? m.wheelR : 0.1, m.frontZ);
@@ -429,7 +579,7 @@ export function createRider(look: RiderLook = {}): Rider {
 
   const steer = new THREE.Group();
   steer.position.copy(m.steerPivot);
-  steer.add(mesh(mergePair(m.steer.std, m.steer.glow)));
+  steer.add(mesh(mergePair(m.steer.std, m.steer.glow), mats.car));
   lean.add(steer);
 
   const body = new THREE.Group();

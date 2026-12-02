@@ -189,6 +189,12 @@ Key decisions:
 * **Look.** Toy-like rounded geometry, baked AO, image-based ambient light from a hand-made gradient dome, a
   single soft sun shadow that follows the rider, fake building shadows as alpha decals, matching sky/fog, wide
   portrait lens with a speed FOV-kick (the reference shots' low chase camera).
+* **The machines and the rider (`render/models/rider.ts`, `bikeloft.ts`).** Like the cars, the scooter, the dirt bike
+  and the snowmobile are smooth lofted shells (leg shield and engine cover in one piece, tank and seat, a hull with a
+  curved windscreen, skis with curled noses) with real mudguards, profiled tyres on rims with spokes, glossy paint
+  and a slatted, strapped delivery crate. The rider has a quilted puffer jacket lofted from the waist up, a helmet
+  with a stripe, neck guard and ear pads, padded sleeves with fur cuffs, mittens and cuffed boots. Every outfit stays
+  under 9 500 triangles (tests/budget.test.ts).
 * **The camera (`render/postfx.ts`).** The scene is drawn in high dynamic range into a packed 11/11/10-bit float
   buffer with 4× MSAA, and one last pass finishes it like a film camera does: bloom (a 5-level down/up chain at
   half resolution and below, so lamps, bulbs, tail lights and snow glints glow; sunlit snow stays below the
@@ -235,6 +241,7 @@ node e2e/features.mjs # settings, special orders, drone, daily challenge, upgrad
                       # zones and the mountain ramp, through the real UI (the clock is faked for the seasons)
 node e2e/clip.mjs     # records a highlight clip of a run in the browser, shares it, checks the replay is exact
 node e2e/zones.mjs, e2e/creatures.mjs, e2e/ui3.mjs   # screenshots of the new zones, creatures and screens
+node e2e/riders.mjs   # close-ups of the three machines and their riders from the quarter, side and behind
 node e2e/fx.mjs       # the post-processing camera on every rung of the ladder: WebGL errors, budgets, side-by-side PNGs
 node e2e/scenes.mjs   # hand-built situations → PNGs in e2e/out/scenes for visual review
 node e2e/audio.mjs    # runs every sound effect and all three carols in a real audio context
