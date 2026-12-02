@@ -85,6 +85,9 @@ export function withSparkle<T extends THREE.MeshStandardMaterial>(m: T, sparkle:
           float lit = clamp(dot(reflectedLight.directDiffuse, vec3(0.333)) * 1.4, 0.0, 1.0);
           float glint = sp.r * tw * lit * uSparkleK * (1.0 - 0.75 * uNightS);
           reflectedLight.directSpecular += vec3(1.0, 0.96, 0.9) * glint * 2.4;
+          // snow scatters light forwards: at grazing angles it takes on a soft, cool glow (sky light in the surface)
+          float graze = pow(1.0 - clamp(dot(geometryViewDir, geometryNormal), 0.0, 1.0), 3.0);
+          reflectedLight.indirectSpecular += vec3(0.62, 0.78, 1.0) * graze * 0.3 * (1.0 - 0.6 * uNightS);
         }
         #endif`,
       );

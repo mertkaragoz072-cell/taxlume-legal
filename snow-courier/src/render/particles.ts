@@ -201,7 +201,7 @@ export class Snowfall {
   readonly points: THREE.Points;
   private material: THREE.ShaderMaterial;
 
-  constructor(count = 1500) {
+  constructor(count = 2600) {
     const seeds = new Float32Array(count * 4);
     let s = 12345;
     const rnd = (): number => {

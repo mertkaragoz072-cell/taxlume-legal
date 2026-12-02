@@ -5,7 +5,7 @@ import { Rng } from '../core/rng';
 import { mergePair } from './geom';
 import { LAYOUT } from './layout';
 import { mats, withSparkle } from './materials';
-import { asphaltTexture, paverTexture, snowMaps, snowTexture, tireTrackTexture } from './textures';
+import { asphaltTexture, snowMaps, snowTexture, snowyPavementTexture, tireTrackTexture } from './textures';
 import { buildGroundPlanes, buildRoadParts, buildSide, type RoadParts, type SideGeo, type Theme } from './models/street';
 import { buildTunnel, type TunnelPiece } from './models/scenery';
 
@@ -49,8 +49,9 @@ export class Environment {
     const snowMat = (extra: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial =>
       withSparkle(new THREE.MeshStandardMaterial({ map: sm.map, normalMap: sm.normal, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.92, ...extra }), sm.sparkle);
     const asphalt = asphaltTexture();
-    const pavers = paverTexture();
-    const snowRoad = snowMat({ color: 0xffffff });
+    // the road's snow carries wheel ruts; the open ground does not
+    const roadMaps = snowMaps(11, 512, { ruts: true });
+    const snowRoad = withSparkle(new THREE.MeshStandardMaterial({ map: roadMaps.map, normalMap: roadMaps.normal, normalScale: new THREE.Vector2(1, 1), roughness: 0.92, color: 0xffffff }), roadMaps.sparkle);
     const asphaltRoad = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.9, color: 0xffffff });
     this.roadMat = { village: snowRoad, downtown: asphaltRoad, lake: snowRoad, harbor: asphaltRoad };
     this.groundMat = snowMat();
@@ -63,7 +64,8 @@ export class Environment {
     };
     // Black-ice blue and glossy: it mirrors the sky so an icy stretch reads at a glance.
     this.iceMat = new THREE.MeshStandardMaterial({ map: snow, color: 0x9fd0ff, roughness: 0.08, metalness: 0.2, envMapIntensity: 1.8 });
-    this.paverMat = new THREE.MeshStandardMaterial({ map: pavers, roughness: 0.85 });
+    // the pavement under snow: a shovelled strip, the rest covered, with the same relief and glints as the open ground
+    this.paverMat = withSparkle(new THREE.MeshStandardMaterial({ map: snowyPavementTexture(sm.map.image as HTMLCanvasElement), normalMap: sm.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.9 }), sm.sparkle, 0.8);
     this.tracksMat = new THREE.MeshBasicMaterial({
       map: tireTrackTexture(),
       transparent: true,
@@ -153,7 +155,7 @@ export class Environment {
     const piece = tunnelPiece(k, L);
     chunk.add(mesh(this.planes.road, iceAt(k * L + L / 2) ? this.iceMat : this.roadMat[piece ? 'downtown' : theme], true));
     chunk.add(mesh(this.planes.sidewalk, this.paverMat, true));
-    chunk.add(mesh(this.planes.ground, this.groundMats[theme], true));
+    chunk.add(mesh(theme === 'lake' || theme === 'harbor' ? this.planes.ground : this.planes.snowfield, this.groundMats[theme], true));
     if (piece) {
       // Inside the mountain: no sidewalks, no sky, just walls, ceiling lights and the road.
       const t = mesh(this.planes.tracks, this.tracksMat);
@@ -164,7 +166,9 @@ export class Environment {
       chunk.add(mesh(mergeCached(geo, 'side'), mats.std, true));
       return chunk;
     }
-    if (theme === 'village' || rng.chance(0.6)) {
+    // Snowy roads (village, lake) carry their wheel ruts in the texture itself; plain roads get faint track decals.
+    const wantTracks = rng.chance(0.6);
+    if (wantTracks && (theme === 'downtown' || theme === 'harbor')) {
       const t = mesh(this.planes.tracks, this.tracksMat);
       t.renderOrder = 1;
       chunk.add(t);

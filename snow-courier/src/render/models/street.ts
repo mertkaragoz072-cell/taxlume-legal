@@ -121,6 +121,68 @@ function shadowFor(d: GeoBuilder, x: number, zc: number, len: number, h: number)
   );
 }
 
+/**
+ * Height of the snowfield (m above the flat ground) at lateral position x and chunk position z. Rolling drifts that
+ * repeat every chunk length (so the chunks join without a seam), flat next to the pavement and growing outwards.
+ */
+export function snowRelief(x: number, z: number): number {
+  const T = Math.PI * 2;
+  const ax = Math.abs(x);
+  const env = Math.min(1, Math.max(0, (ax - LAYOUT.sidewalkOut - 0.4) / 7));
+  const e = env * env * (3 - 2 * env);
+  const u = z / L;
+  const h =
+    0.34 * Math.sin(T * (2 * u) + x * 0.11 + 1.3) +
+    0.24 * Math.sin(T * (3 * u + 0.31) - x * 0.17) +
+    0.13 * Math.sin(T * (5 * u + 0.12) + x * 0.29 + 2.1) +
+    0.08 * Math.sin(T * (8 * u) - x * 0.43);
+  return e * (h * 0.7 + 0.2);
+}
+
+/** One side's snowfield as a displaced grid with analytic normals (denser near the road, where it is seen closest). */
+function snowfieldSide(x0: number, x1: number, tile: number, y: number): THREE.BufferGeometry {
+  const nx = 22;
+  const nz = 20;
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  const dir = x1 > x0 ? 1 : -1;
+  for (let j = 0; j <= nz; j++) {
+    const z = -(j / nz) * L;
+    for (let i = 0; i <= nx; i++) {
+      const f = Math.pow(i / nx, 1.7);
+      const x = x0 + (x1 - x0) * f;
+      const h = snowRelief(x, z);
+      pos.push(x, y + h, z);
+      const e = 0.25;
+      const dhx = (snowRelief(x + e, z) - snowRelief(x - e, z)) / (2 * e);
+      const dhz = (snowRelief(x, z + e) - snowRelief(x, z - e)) / (2 * e);
+      const len = Math.hypot(dhx, 1, dhz);
+      nor.push(-dhx / len, 1 / len, -dhz / len);
+      uv.push(((x - x0) * dir) / tile + (x0 + 200) / tile, -z / tile);
+    }
+  }
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const a = j * (nx + 1) + i;
+      const b = a + 1;
+      const c = a + nx + 1;
+      const d = c + 1;
+      // wound so that the top faces up on either side of the road
+      if (dir > 0) idx.push(a, b, c, b, d, c);
+      else idx.push(a, c, b, b, c, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  return g;
+}
+
 export interface RoadParts {
   /** Curbs, snow lumps, garlands: lit geometry. */
   std: THREE.BufferGeometry;
@@ -156,11 +218,11 @@ export function buildRoadParts(theme: Theme | 'tunnel', seed: number): RoadParts
   const period = 5.2;
   for (const x of [-1.5, 1.5]) {
     for (let z = -0.4; z > -L; z -= period) {
-      p.plane(0.2, dashLen, x, 0.012, z - dashLen / 2, 0xffffff);
+      p.plane(0.2, dashLen, x, 0.012, z - dashLen / 2, 0xe8eff9); // paint dusted with snow, not pure white
     }
   }
   // Road edge lines
-  for (const x of [-4.62, 4.62]) p.plane(0.14, L, x, 0.012, -L / 2, 0xf3f6ff, { alpha: 1 });
+  for (const x of [-4.62, 4.62]) p.plane(0.14, L, x, 0.012, -L / 2, 0xe0e9f5, { alpha: 1 });
   // Overhead strand of lights across the street, hung between the facades
   const strands = theme === 'tunnel' ? 0 : 1;
   for (let i = 0; i < strands; i++) {
@@ -192,6 +254,8 @@ export function buildGroundPlanes(): {
   sidewalk: THREE.BufferGeometry;
   ground: THREE.BufferGeometry;
   tracks: THREE.BufferGeometry;
+  /** The open ground with rolling drifts (snowy zones); `ground` stays flat for the lake and the harbour. */
+  snowfield: THREE.BufferGeometry;
 } {
   // Road, UV scaled so one texture tile = 6m.
   const road = new THREE.PlaneGeometry(LAYOUT.road * 2, L);
@@ -219,7 +283,8 @@ export function buildGroundPlanes(): {
     scaleUV(geo, 1, L / 10);
     tr.push(geo);
   }
-  return { road, sidewalk: pavers, ground, tracks: mergeGeos(tr) };
+  const snowfield = mergeGeos([snowfieldSide(LAYOUT.sidewalkOut, 60, 8, 0.18), snowfieldSide(-LAYOUT.sidewalkOut, -60, 8, 0.18)]);
+  return { road, sidewalk: pavers, ground, tracks: mergeGeos(tr), snowfield };
 }
 
 function mergeGeos(list: THREE.BufferGeometry[]): THREE.BufferGeometry {

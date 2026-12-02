@@ -57,7 +57,7 @@ export class Atmosphere {
     // Fog follows the horizon so the road dissolves into the sky; a blizzard closes it in.
     const fog = scene.fog as THREE.Fog;
     fog.color.copy(this.hor).lerp(TUNNEL_FOG, tn * 0.9);
-    fog.near = 55 - st * 30 - tn * 8;
+    fog.near = 50 - st * 28 - tn * 8;
     fog.far = 200 - st * 80 - tn * 50;
     (scene.background as THREE.Color).copy(fog.color);
     this.stage.renderer.setClearColor(fog.color);

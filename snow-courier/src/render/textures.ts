@@ -294,7 +294,7 @@ export interface SnowMaps {
  * slightly warm, a fine grain, a normal map so the low sun rakes across the relief, and a sparse crystal map that the
  * material turns into glints. Everything tiles seamlessly.
  */
-export function snowMaps(seed = 7, size = 512): SnowMaps {
+export function snowMaps(seed = 7, size = 512, opts: { ruts?: boolean } = {}): SnowMaps {
   const rng = new Rng(seed);
   const n = size * size;
   const h = new Float32Array(n);
@@ -314,6 +314,36 @@ export function snowMaps(seed = 7, size = 512): SnowMaps {
   const grainN = tileNoise(size, size / 2, size / 2, rng);
   for (let i = 0; i < n; i++) h[i] += (grainN[i] - 0.5) * 0.045;
 
+  // The road: cars have pressed two wheel ruts into every lane, with a ridge of pushed-aside snow beside each. The
+  // texture is 6 m wide (two lanes), so the middle lane sits at u = 0.27 and the outer lanes at u = 0.77.
+  const rut = new Float32Array(n);
+  if (opts.ruts) {
+    const strength = tileNoise(size, 1, 7, rng); // ruts come and go along the road...
+    const wander = tileNoise(size, 1, 6, rng); // ...and wobble a little sideways
+    const broken = tileNoise(size, 3, 24, rng); // snow blown or thrown back into them in patches
+    for (let y = 0; y < size; y++) {
+      const str = 0.35 + 0.65 * Math.min(1, strength[y * size] * 1.5);
+      const shift = (wander[y * size] - 0.5) * 0.035;
+      for (let x = 0; x < size; x++) {
+        const u = x / size - shift;
+        let depth = 0;
+        let ridge = 0;
+        for (const lane of [0.27, 0.77]) {
+          for (const wheel of [-0.125, 0.125]) {
+            let d = Math.abs(u - (lane + wheel));
+            d = Math.min(d, 1 - d);
+            depth += Math.exp(-((d / 0.03) ** 2));
+            ridge += Math.exp(-(((d - 0.058) / 0.022) ** 2));
+          }
+        }
+        // the middle of the lane, between the ruts, is slightly pressed too
+        const i = y * size + x;
+        rut[i] = Math.min(1, depth) * str * (0.55 + 0.45 * Math.min(1, broken[i] * 1.8));
+        h[i] += -rut[i] * 0.2 + Math.min(1, ridge) * 0.04 * str;
+      }
+    }
+  }
+
   // colour
   const [cA, ctxA] = canvas(size, size);
   const img = ctxA.createImageData(size, size);
@@ -324,9 +354,11 @@ export function snowMaps(seed = 7, size = 512): SnowMaps {
     t = t * t * (3 - 2 * t);
     const g = (rng.next() - 0.5) * 5;
     // hollows: sky-blue shadow  ·  crests: bright, a breath of warmth from the sun
-    img.data[i * 4] = Math.min(255, 196 + t * 58 + g);
-    img.data[i * 4 + 1] = Math.min(255, 214 + t * 41 + g);
-    img.data[i * 4 + 2] = Math.min(255, 240 + t * 14 + g * 0.8);
+    // pressed, dirtier snow in a rut: darker and a little grey-blue
+    const dark = 1 - rut[i] * 0.14;
+    img.data[i * 4] = Math.min(255, (196 + t * 58 + g) * dark);
+    img.data[i * 4 + 1] = Math.min(255, (214 + t * 41 + g) * (1 - rut[i] * 0.16));
+    img.data[i * 4 + 2] = Math.min(255, (240 + t * 14 + g * 0.8) * (1 - rut[i] * 0.07));
     img.data[i * 4 + 3] = 255;
   }
   ctxA.putImageData(img, 0, 0);
@@ -377,4 +409,58 @@ export function snowMaps(seed = 7, size = 512): SnowMaps {
   sparkle.magFilter = THREE.NearestFilter;
   sparkle.anisotropy = 1;
   return { map, normal, sparkle };
+}
+
+
+/**
+ * A pavement under snow: the pavers show only along a shovelled strip and where the snow has thinned; everywhere
+ * else it is covered, with the same crisp grain as the open ground. `snow` is the albedo canvas of `snowMaps`.
+ */
+export function snowyPavementTexture(snow: HTMLCanvasElement): THREE.CanvasTexture {
+  const size = 512;
+  const [c, ctx] = canvas(size, size);
+  const rng = new Rng(33);
+  // the pavers underneath, darker and damp
+  ctx.fillStyle = '#9aa1ba';
+  ctx.fillRect(0, 0, size, size);
+  const n = 4;
+  const cell = size / n;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const t = rng.range(-9, 9);
+      ctx.fillStyle = `rgb(${160 + t},${166 + t},${188 + t})`;
+      ctx.fillRect(i * cell + 3, j * cell + 3, cell - 6, cell - 6);
+    }
+  }
+  ctx.strokeStyle = 'rgba(86,94,124,0.6)';
+  ctx.lineWidth = 4;
+  for (let i = 0; i <= n; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * cell, 0);
+    ctx.lineTo(i * cell, size);
+    ctx.moveTo(0, i * cell);
+    ctx.lineTo(size, i * cell);
+    ctx.stroke();
+  }
+  // the snow cover: the snow texture, masked by soft blobs and cut by a shovelled path
+  const [layer, lctx] = canvas(size, size);
+  lctx.drawImage(snow, 0, 0, size, size);
+  const [mask, mctx] = canvas(size, size);
+  for (let i = 0; i < 90; i++) wrapBlob(mctx, size, rng.range(0, size), rng.range(0, size), rng.range(40, 120), 'rgba(255,255,255,A)', rng.range(0.55, 1));
+  mctx.fillStyle = 'rgba(255,255,255,0.55)';
+  mctx.fillRect(0, 0, size, size);
+  // the path: a strip along the length of the pavement where only thin remnants of snow are left
+  mctx.globalCompositeOperation = 'destination-out';
+  const path = mctx.createLinearGradient(size * 0.1, 0, size * 0.5, 0);
+  path.addColorStop(0, 'rgba(0,0,0,0)');
+  path.addColorStop(0.25, 'rgba(0,0,0,0.92)');
+  path.addColorStop(0.75, 'rgba(0,0,0,0.92)');
+  path.addColorStop(1, 'rgba(0,0,0,0)');
+  mctx.fillStyle = path;
+  mctx.fillRect(size * 0.1, 0, size * 0.4, size);
+  lctx.globalCompositeOperation = 'destination-in';
+  lctx.drawImage(mask, 0, 0);
+  ctx.drawImage(layer, 0, 0);
+  grain(ctx, size, rng, 7);
+  return finish(c);
 }
