@@ -553,3 +553,30 @@ export function wallMaps(kind: 'brick' | 'siding', seed = 5, size = 512): WallMa
   ctxN.putImageData(nimg, 0, 0);
   return { map: finish(cA), normal: finish(cN, true, false) };
 }
+
+
+/**
+ * What a wet road looks like to a light: mostly the dry, rough asphalt, with irregular puddles and wet patches where
+ * it is smooth and mirrors the sky. A roughness map (read from the green channel); tiles seamlessly.
+ */
+export function wetRoadMap(seed = 21, size = 256): THREE.CanvasTexture {
+  const rng = new Rng(seed);
+  const [c, ctx] = canvas(size, size);
+  const img = ctx.createImageData(size, size);
+  const a = tileNoise(size, 3, 3, rng);
+  const b = tileNoise(size, 8, 8, rng);
+  for (let i = 0; i < size * size; i++) {
+    const n = a[i] * 0.72 + b[i] * 0.28;
+    const puddle = Math.min(1, Math.max(0, (n - 0.56) / 0.1));
+    const sm = puddle * puddle * (3 - 2 * puddle);
+    // a damp film everywhere (0.55), puddles nearly mirror-smooth (0.08)
+    const rough = 0.62 + (b[i] - 0.5) * 0.18;
+    const v = (rough * (1 - sm) + 0.08 * sm) * 255;
+    img.data[i * 4] = 255;
+    img.data[i * 4 + 1] = v;
+    img.data[i * 4 + 2] = 255;
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return finish(c, true, false);
+}

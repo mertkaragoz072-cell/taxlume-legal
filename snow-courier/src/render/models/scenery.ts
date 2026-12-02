@@ -301,8 +301,13 @@ export function buildTunnel(piece: TunnelPiece, seed: number): SideGeo {
   }
   // Ceiling slab with rows of long ceiling lights
   b.box(2 * wallX + 2.6, 0.9, L, 0, H + 0.45, -L / 2, CONCRETE, { ao: 0.2, noGround: true });
+  const pools = new GeoBuilder();
   for (let z = -2; z > -L; z -= 5) {
-    for (const x of [-4.3, 0, 4.3]) g.box(0.5, 0.12, 2.2, x, H - 0.1, z, 0xfff0c8);
+    // each row of ceiling lights drops a pool of light on the road under it
+    for (const x of [-4.3, 0, 4.3]) {
+      g.box(0.5, 0.12, 2.2, x, H - 0.1, z, 0xfff0c8);
+      pools.pool(x, z, 2.1, 3.0, 0xfff0c8, 0.26);
+    }
     b.box(2 * wallX, 0.18, 0.5, 0, H - 0.05, z - 1.6, 0x3a4458, flat);
   }
   // Christmas garland along the ceiling edge
@@ -336,5 +341,5 @@ export function buildTunnel(piece: TunnelPiece, seed: number): SideGeo {
   };
   if (piece === 'in') portal(-0.8, 1);
   if (piece === 'out') portal(-L + 0.8, -1);
-  return { std: b.build(), glow: g.build(), decal: d.build() };
+  return { std: b.build(), glow: g.build(), decal: d.build(), pool: pools.build() };
 }

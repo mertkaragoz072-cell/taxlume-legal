@@ -19,6 +19,8 @@ export interface SideGeo {
   decal: THREE.BufferGeometry;
   /** Wall surfaces drawn with a brick / clapboard texture (see Environment); absent on sides without buildings. */
   wall?: THREE.BufferGeometry;
+  /** Additive pools of light on the ground under lamps and shop windows. */
+  pool?: THREE.BufferGeometry;
 }
 
 const L = LAYOUT.chunk;
@@ -36,7 +38,8 @@ export function buildSide(theme: Theme, seed: number, shadows: boolean, kerb = f
   const d = new GeoBuilder();
   const w = new GeoBuilder();
   w.uvScale = 1 / WALL_TILE;
-  const B: Builders = { b, g, w };
+  const pl = new GeoBuilder();
+  const B: Builders = { b, g, w, p: pl };
 
   // --- Buildings along the block (and the soft shadows they throw across the street) ---
   let z = -rng.range(0, 1.5);
@@ -70,6 +73,8 @@ export function buildSide(theme: Theme, seed: number, shadows: boolean, kerb = f
   const lampZ = -rng.range(4, 12);
   b.place(curbX, 0, lampZ, 0, 1, () => lampPost(b, g, -1));
   b.place(curbX, 0, lampZ - 20, 0, 1, () => lampPost(b, g, -1));
+  // the light of the lamps lies on the pavement and the road edge below them (at night)
+  for (const lz of [lampZ, lampZ - 20]) pl.pool(curbX - 1.0, lz, 3.6, 3.9, 0xffe3a0, 0.34);
   if (theme === 'downtown') {
     b.place(curbX + 0.3, 0, -rng.range(14, 30), 0, 1, () => trafficLight(b, g, -1, rng.pick(['red', 'red', 'green'] as const)));
   }
@@ -111,7 +116,7 @@ export function buildSide(theme: Theme, seed: number, shadows: boolean, kerb = f
     const zz = -rng.range(0, L);
     b.sphere(rng.range(0.45, 0.9), LAYOUT.curbOut - 0.1 + rng.range(-0.1, 0.3), 0.0, zz, PAL.snow, { sy: 0.42, sx: 0.9, seg: 7, ao: 0.1, noGround: true });
   }
-  return { std: b.build(), glow: g.build(), decal: d.build(), wall: w.build() };
+  return { std: b.build(), glow: g.build(), decal: d.build(), wall: w.build(), pool: pl.build() };
 }
 
 function shadowFor(d: GeoBuilder, x: number, zc: number, len: number, h: number): void {

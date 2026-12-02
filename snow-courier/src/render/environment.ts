@@ -5,7 +5,7 @@ import { Rng } from '../core/rng';
 import { mergePair } from './geom';
 import { LAYOUT } from './layout';
 import { mats, withSparkle } from './materials';
-import { asphaltTexture, snowMaps, snowTexture, snowyPavementTexture, tireTrackTexture, wallMaps } from './textures';
+import { asphaltTexture, snowMaps, snowTexture, snowyPavementTexture, tireTrackTexture, wallMaps, wetRoadMap } from './textures';
 import { buildGroundPlanes, buildRoadParts, buildSide, type RoadParts, type SideGeo, type Theme } from './models/street';
 import { buildTunnel, type TunnelPiece } from './models/scenery';
 
@@ -62,7 +62,8 @@ export class Environment {
     // the road's snow carries wheel ruts; the open ground does not
     const roadMaps = snowMaps(11, 512, { ruts: true });
     const snowRoad = withSparkle(new THREE.MeshStandardMaterial({ map: roadMaps.map, normalMap: roadMaps.normal, normalScale: new THREE.Vector2(1, 1), roughness: 0.92, color: 0xffffff }), roadMaps.sparkle);
-    const asphaltRoad = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.9, color: 0xffffff });
+    // damp asphalt with puddles that mirror the sky (and, at night, the glow of the lamps and the windows)
+    const asphaltRoad = new THREE.MeshStandardMaterial({ map: asphalt, roughnessMap: wetRoadMap(), roughness: 1, metalness: 0.05, envMapIntensity: 1.5, color: 0xffffff });
     this.roadMat = { village: snowRoad, downtown: asphaltRoad, lake: snowRoad, harbor: asphaltRoad };
     this.groundMat = snowMat();
     this.groundMats = {
@@ -194,6 +195,11 @@ export class Environment {
       chunk.add(mesh(mergeCached(this.tunnelRoad[0], 'road'), mats.ground, true));
       const geo = rng.pick(this.tunnel[piece]);
       chunk.add(mesh(mergeCached(geo, 'side'), mats.std, true));
+      if (geo.pool && geo.pool.attributes.position && geo.pool.attributes.position.count > 0) {
+        const lp = mesh(geo.pool, mats.poolAlways);
+        lp.renderOrder = 3;
+        chunk.add(lp);
+      }
       return chunk;
     }
     // Snowy roads (village, lake) carry their wheel ruts in the texture itself; plain roads get faint track decals.
@@ -212,6 +218,11 @@ export class Environment {
       g.add(mesh(mergeCached(side, 'side'), mats.std, true));
       const wallMat = this.wallMats[theme];
       if (wallMat && side.wall && side.wall.attributes.position && side.wall.attributes.position.count > 0) g.add(mesh(side.wall, wallMat, true));
+      if (side.pool && side.pool.attributes.position && side.pool.attributes.position.count > 0) {
+        const lp = mesh(side.pool, mats.pool);
+        lp.renderOrder = 3;
+        g.add(lp);
+      }
       if (side.decal.attributes.position && side.decal.attributes.position.count > 0) {
         const d = mesh(side.decal, mats.decal);
         d.renderOrder = 2;

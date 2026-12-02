@@ -99,6 +99,8 @@ uniform float uNight;
 uniform float uGrain;
 uniform float uVignette;
 uniform float uSharp;
+/* the sun on the screen: xy in picture coordinates, z how strongly its glare shows (0 when it is out of view or dark) */
+uniform vec3 uSun;
 varying vec2 vUv;
 
 float hash(vec2 p) {
@@ -131,6 +133,20 @@ void main() {
     c += clamp((c - n * 0.25) * uSharp, -0.35, 0.35);
     c = max(c, vec3(0.0));
     c += texture2D(tBloom, vUv).rgb * uBloom;
+    if (uSun.z > 0.001) {
+      // lens flare: a warm glare round the sun, and two faint ghosts on the line through the middle of the picture
+      float asp = uTexel.y / uTexel.x;
+      vec2 dv = (vUv - uSun.xy) * vec2(asp, 1.0);
+      float rr = dot(dv, dv);
+      vec3 fl = vec3(1.0, 0.9, 0.7) * (0.05 / (rr * 40.0 + 0.05));
+      vec2 axis = vec2(0.5) - uSun.xy;
+      for (int i = 0; i < 2; i++) {
+        vec2 gp = uSun.xy + axis * (0.55 + float(i) * 0.75);
+        float gr = length((vUv - gp) * vec2(asp, 1.0));
+        fl += mix(vec3(0.5, 0.8, 1.0), vec3(1.0, 0.7, 0.4), float(i)) * smoothstep(0.075, 0.0, gr) * 0.05;
+      }
+      c += fl * uSun.z;
+    }
   #else
     c = texture2D(tScene, vUv).rgb;
   #endif
@@ -170,6 +186,8 @@ function target(w: number, h: number, samples: number, depth: boolean): THREE.We
 
 /** What the frame loop tells the pass every frame. */
 export interface FxFrame {
+  /** Where the sun is on the screen (picture coordinates) and how strong its glare is (0: none). */
+  sun?: THREE.Vector3;
   /** Seconds, for the grain. */
   time: number;
   /** 0..1: how fast the rider goes (drives the edge blur). */
@@ -225,6 +243,7 @@ export class PostFx {
         uGrain: { value: 0.03 },
         uVignette: { value: 1 },
         uSharp: { value: 0.32 },
+        uSun: { value: new THREE.Vector3(0.5, 0.5, 0) },
       },
       { toneMapped: true },
     );
@@ -334,6 +353,7 @@ export class PostFx {
     g.uBloom.value = 0.42 + 0.34 * night;
     this.blur += ((f.calm ? 0 : f.speed) - this.blur) * 0.12;
     g.uBlur.value = this.blur;
+    if (f.sun) (g.uSun.value as THREE.Vector3).copy(f.sun);
     g.uTime.value = f.time;
     g.uGrain.value = f.calm ? 0 : 0.028;
     g.uSharp.value = 0.3;

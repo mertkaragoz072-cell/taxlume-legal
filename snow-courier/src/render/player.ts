@@ -40,6 +40,7 @@ export class PlayerView {
   private duck = 0;
   private spin = 0;
   private sprayTimer = 0;
+  private breathT = 0;
   // Crash tumble state
   private crashed = false;
   private tumbleV = new THREE.Vector3();
@@ -254,6 +255,27 @@ export class PlayerView {
     this.updateScarf(speed, p.vx, p.vy, dt, time);
 
     this.updateEffects(game, time, fx, dt);
+
+    // Breath: a little white puff in the cold air every second or so, left hanging behind as the rider speeds on
+    this.breathT -= dt;
+    if (this.breathT <= 0 && game.state === 'playing') {
+      this.breathT = 0.7 + Math.random() * 0.4;
+      fx.emit({
+        x: p.x + (Math.random() - 0.5) * 0.06,
+        y: p.y + r.hip.y + 0.78 - this.duck * 0.3,
+        z: r.hip.z - 0.52 - this.duck * 0.1,
+        vx: (Math.random() - 0.5) * 0.3,
+        vy: 0.35 + Math.random() * 0.25,
+        vz: -0.2,
+        max: 1.0 + Math.random() * 0.4,
+        size: 0.11,
+        grow: 1.5,
+        gravity: -0.45,
+        drag: 1.2,
+        a: 0.34,
+        color: 0xf4f9ff,
+      });
+    }
 
     // Snow spray from the rear wheel
     if (p.grounded && speed > 4 && game.state === 'playing') {

@@ -15,7 +15,9 @@ export class Stage {
   readonly sky = new Sky();
   readonly fx: PostFx;
   /** What the frame loop tells the post-processing camera (speed, grain time, reduced motion). */
-  readonly frame: FxFrame = { time: 0, speed: 0, calm: false };
+  readonly frame: FxFrame = { time: 0, speed: 0, calm: false, sun: new THREE.Vector3(0.5, 0.5, 0) };
+  /** 0..1 how bright the day is for the sun's glare (set by the atmosphere). */
+  sunGlare = 0;
   /** Draw calls / triangles of the scene pass of the last frame (the budget the tests watch). */
   drawCalls = 0;
   triangles = 0;
@@ -151,6 +153,13 @@ export class Stage {
     const r = this.renderer;
     r.info.reset();
     if (this.fx.active) {
+      // the sun's place on the screen, for the lens flare (only while it is in front of the camera and not far outside the frame)
+      const sun = this.frame.sun!;
+      const v = SUN_DIR.clone().multiplyScalar(100).add(this.camera.position).project(this.camera);
+      const inFront = v.z < 1;
+      const out = Math.max(Math.abs(v.x), Math.abs(v.y));
+      const edge = 1 - Math.min(1, Math.max(0, (out - 0.9) / 0.5));
+      sun.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, inFront ? this.sunGlare * edge : 0);
       this.fx.render(this.scene, this.camera, this.frame);
       this.drawCalls = this.fx.sceneCalls;
       this.triangles = this.fx.sceneTriangles;

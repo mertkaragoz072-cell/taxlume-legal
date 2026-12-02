@@ -24,6 +24,7 @@ import { Environment } from './render/environment';
 import { GroundDrift, Particles, Snowfall } from './render/particles';
 import { PlayerView } from './render/player';
 import type { FxMode } from './render/postfx';
+import { Headlight } from './render/headlight';
 import { Stage } from './render/stage';
 import { CoinView, prewarmTraffic, TrafficView } from './render/traffic';
 import { CUSTOMER_X, StopsView } from './render/stops';
@@ -65,6 +66,8 @@ export class App {
   readonly env = new Environment();
   readonly traffic = new TrafficView();
   readonly stops = new StopsView();
+  /** The bike's headlight beam at night and in the tunnel. */
+  readonly headlight = new Headlight();
   readonly powerups = new PowerupView();
   readonly coins = new CoinView();
   readonly player = new PlayerView();
@@ -108,7 +111,7 @@ export class App {
     this.stage.setFx(QUALITY[0].fx);
     this.cam = new CameraRig(this.stage.camera);
     this.atmosphere = new Atmosphere(this.stage, this.snow, this.drift);
-    this.stage.scene.add(this.env.group, this.traffic.group, this.stops.group, this.powerups.group, this.coins.mesh, this.trail.mesh, this.player.root, this.companion.root, this.drone.root, this.hazards.group, this.fx.points, this.snow.points, this.drift.points);
+    this.stage.scene.add(this.headlight.group, this.env.group, this.traffic.group, this.stops.group, this.powerups.group, this.coins.mesh, this.trail.mesh, this.player.root, this.companion.root, this.drone.root, this.hazards.group, this.fx.points, this.snow.points, this.drift.points);
 
     this.audio.setMuted(this.profile.muted);
     const lang: Lang = this.profile.lang ?? detectLang();
@@ -1136,6 +1139,7 @@ export class App {
     this.cam.biasTarget = this.kerbLean(g);
     this.cam.update(g, this.phase === 'paused' ? 0 : dt, this.stage.baseFov, this.player.anchor.position);
     this.atmosphere.update(g.p.s);
+    this.headlight.update(this.player.anchor, Math.max(this.atmosphere.night * 0.95, this.atmosphere.tunnel * 0.9) * (this.phase === 'menu' ? 0 : 1));
     this.stage.followSun(g.p.x * 0.5, -6);
     this.stage.sky.update(this.phase === 'paused' ? 0 : dt, this.stage.camera.position);
     this.snow.update(this.time, g.p.s);

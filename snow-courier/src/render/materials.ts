@@ -38,6 +38,18 @@ function withGlow<T extends THREE.MeshStandardMaterial>(m: T): T {
   return m;
 }
 
+/** Makes a material's alpha follow the night: nothing by day, full at night. */
+function nightPool<T extends THREE.MeshBasicMaterial>(m: T): T {
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uNightP = nightUniform;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uNightP;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= smoothstep(0.1, 0.8, uNightP);');
+  };
+  m.customProgramCacheKey = () => 'pool-night';
+  return m;
+}
+
 /**
  * A tiny, shared material set. Nearly everything in the game is one of these
  * with baked vertex colours, so the GPU state barely changes between draws.
@@ -57,6 +69,28 @@ export const mats = {
       polygonOffsetUnits: -1,
     }),
   ),
+  /** Pools of lamp light on the ground: additive, so they only add light; they show up at night (see `nightPool`). */
+  pool: nightPool(
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }),
+  ),
+  /** The same, always on (inside the tunnel). */
+  poolAlways: new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  }),
   /** Soft translucent ground decals (building shadows). */
   decal: new THREE.MeshBasicMaterial({
     vertexColors: true,

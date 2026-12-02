@@ -12,6 +12,7 @@ export interface Builders {
   b: GeoBuilder; // lit
   g: GeoBuilder; // glowing
   w: GeoBuilder; // walls: drawn with a brick / clapboard texture
+  p: GeoBuilder; // pools of light on the ground (at night)
 }
 
 function icicles(b: GeoBuilder, x: number, y: number, z0: number, z1: number, rng: Rng): void {
@@ -237,12 +238,15 @@ export function cityBuilding(B: Builders, rng: Rng, zc: number, len: number): { 
   const shopTrim = rng.pick(SHOP_TRIM);
   for (const z of shopWindows) {
     b.box(0.2, 2.3, ww + 0.3, F - 0.08, 1.2 + 0.55, z, shopTrim, flat);
-    g.box(0.07, 2.0, ww, F - 0.16, 1.2 + 0.55, z, rng.chance(0.7) ? 0xffe0a0 : 0xbfe4ff);
+    const warm = rng.chance(0.7);
+    g.box(0.07, 2.0, ww, F - 0.16, 1.2 + 0.55, z, warm ? 0xffe0a0 : 0xbfe4ff);
+    B.p.pool(F - 1.6, z, 1.9, ww * 0.8 + 0.6, warm ? 0xffd890 : 0xa8d8ff, 0.3);
     for (const f of [-1 / 6, 1 / 6]) b.box(0.07, 2.0, 0.07, F - 0.2, 1.75, z + ww * f * 3 * 0.5, shopTrim, flat);
     b.box(0.07, 0.07, ww, F - 0.2, 2.3, z, shopTrim, flat);
   }
   b.box(0.18, 2.55, 1.5, F - 0.08, 1.38, doorZ, shopTrim, { ao: 0.1 });
   g.box(0.06, 2.2, 1.05, F - 0.17, 1.28, doorZ, 0xffe0a0);
+  B.p.pool(F - 1.2, doorZ, 1.5, 1.6, 0xffd890, 0.26);
   b.box(0.07, 2.2, 0.06, F - 0.2, 1.28, doorZ, shopTrim, flat);
   b.box(0.08, 0.06, 0.06, F - 0.22, 1.1, doorZ + 0.45, 0xd9b45a, flat);
   // The sign board with a glowing edge, above the shop windows

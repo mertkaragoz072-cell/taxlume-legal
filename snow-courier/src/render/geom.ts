@@ -227,6 +227,18 @@ export class GeoBuilder {
     return this.add(g, color, x, y, z, o);
   }
 
+  /** A soft pool of light on the ground: an ellipse that is `alpha` at its centre and fades to nothing at the edge. */
+  pool(x: number, z: number, rx: number, rz: number, color: Col, alpha: number, y = 0.06, segs = 12): this {
+    const pts: [number, number][] = [[x, z]];
+    const al = [alpha];
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      pts.push([x + Math.cos(a) * rx, z + Math.sin(a) * rz]);
+      al.push(0);
+    }
+    return this.decal(pts, y, color, al);
+  }
+
   /** Arbitrary convex quad / polygon on the ground with per-vertex alpha. */
   decal(points: [number, number][], y: number, color: Col, alphas: number[]): this {
     const n = points.length;
