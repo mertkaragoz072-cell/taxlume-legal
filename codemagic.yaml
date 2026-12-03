@@ -274,7 +274,7 @@ workflows:
       groups:
         - ios_signing # supplies CERTIFICATE_PRIVATE_KEY
       node: 22
-      xcode: latest
+      xcode: 26.6 # latest (27.x) builds crash at launch on the phone (seen with Cats & Bakery)
       cocoapods: default
       vars:
         BUNDLE_ID: com.karagozstudios.snowcourier
