@@ -20,7 +20,7 @@ const BASE = {
   skin: 0xffcba0,
   jeans: 0x3d5a99,
   boot: 0x6a4330,
-  glove: 0x3a3f4d,
+  glove: 0x433840,
   crate: 0xf08a3c,
   crateRim: 0xffc27a,
   gift1: 0xd9433a,
@@ -240,6 +240,16 @@ function hatShapes(b: GeoBuilder, C: Pal, hat: Hat, at: (x: number, y: number, z
   }
 }
 
+/** A quilted puffer sleeve: a chain of overlapping pillows from `a` to `b`, in two shades that alternate like the quilting bands. */
+function puffs(b: GeoBuilder, a: THREE.Vector3, to: THREE.Vector3, r: number, c1: number, c2: number): void {
+  const n = Math.max(2, Math.ceil(a.distanceTo(to) / (r * 1.15)));
+  const p = new THREE.Vector3();
+  for (let k = 0; k < n; k++) {
+    p.lerpVectors(a, to, (k + 0.5) / n);
+    b.sphere(r * (k % 2 ? 0.96 : 1.04), p.x, p.y, p.z, k % 2 ? c2 : c1, { ao: 0, seg: 12, fine: true });
+  }
+}
+
 /** The arms to the grips and the legs to the footrests (the same for the built-in rider and the Tripo courier). */
 function limbs(b: GeoBuilder, C: Pal, seat: Seat, at: (x: number, y: number, z: number) => THREE.Vector3, H: THREE.Vector3): void {
   // Arms to the grips: padded sleeves with fur cuffs, and mittens with a thumb
@@ -248,9 +258,9 @@ function limbs(b: GeoBuilder, C: Pal, seat: Seat, at: (x: number, y: number, z: 
     const elbow = at(sx * 0.44, H.y + 0.34, H.z - 0.38);
     const hand = at(sx * seat.grip.x, seat.grip.y, seat.grip.z + 0.02);
     b.sphere(0.125, shoulder.x, shoulder.y, shoulder.z, C.jacket, { ao: 0, seg: 16, fine: true });
-    b.limb(0.105, shoulder, elbow, C.jacket, { ao: 0, seg: 14 });
+    puffs(b, shoulder, elbow, 0.105, C.jacket, C.jacketShade);
     b.sphere(0.112, elbow.x, elbow.y, elbow.z, C.jacketShade, { ao: 0, seg: 16, fine: true });
-    b.limb(0.095, elbow, hand, C.jacketShade, { ao: 0, seg: 14 });
+    puffs(b, elbow, hand, 0.097, C.jacketShade, C.jacket);
     const wrist = new THREE.Vector3().lerpVectors(elbow, hand, 0.82);
     b.sphere(0.1, wrist.x, wrist.y, wrist.z, C.fur, { ao: 0, seg: 16, sy: 0.7, fine: true });
     // the mitten: a rounded fist, a longer back of the hand and a thumb
