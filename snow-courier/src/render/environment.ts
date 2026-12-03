@@ -5,7 +5,7 @@ import { Rng } from '../core/rng';
 import { mergePair } from './geom';
 import { LAYOUT } from './layout';
 import { mats, nightUniform, withSparkle } from './materials';
-import { asphaltTexture, snowMaps, snowTexture, snowyPavementTexture, tireTrackTexture, wallMaps, wetRoadMap } from './textures';
+import { asphaltMaps, snowMaps, snowTexture, snowyPavementTexture, tireTrackTexture, wallMaps, wetRoadMap } from './textures';
 import { buildGroundPlanes, buildRoadParts, buildSide, type RoadParts, type SideGeo, type Theme } from './models/street';
 import { buildTunnel, type TunnelPiece } from './models/scenery';
 import { PlacedLayer, type Placement } from './placed';
@@ -63,12 +63,12 @@ export class Environment {
     // Snow with relief and glints for the road and the open ground; the old soft texture stays for ice.
     const snowMat = (extra: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial =>
       withSparkle(new THREE.MeshStandardMaterial({ map: sm.map, normalMap: sm.normal, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.92, ...extra }), sm.sparkle);
-    const asphalt = asphaltTexture();
+    const asphalt = asphaltMaps();
     // the road's snow carries wheel ruts; the open ground does not
-    const roadMaps = snowMaps(11, 512, { ruts: true });
+    const roadMaps = snowMaps(11, 1024, { ruts: true });
     const snowRoad = withSparkle(new THREE.MeshStandardMaterial({ map: roadMaps.map, normalMap: roadMaps.normal, normalScale: new THREE.Vector2(1, 1), roughness: 0.92, color: 0xffffff }), roadMaps.sparkle);
     // damp asphalt with puddles that mirror the sky (and, at night, the glow of the lamps and the windows)
-    const asphaltRoad = new THREE.MeshStandardMaterial({ map: asphalt, roughnessMap: wetRoadMap(), roughness: 1, metalness: 0.05, envMapIntensity: 1.5, color: 0xffffff });
+    const asphaltRoad = new THREE.MeshStandardMaterial({ map: asphalt.map, normalMap: asphalt.normal, normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: wetRoadMap(), roughness: 1, metalness: 0.05, envMapIntensity: 1.5, color: 0xffffff });
     this.roadMat = { village: snowRoad, downtown: asphaltRoad, lake: snowRoad, harbor: asphaltRoad };
     this.groundMat = snowMat();
     this.groundMats = {

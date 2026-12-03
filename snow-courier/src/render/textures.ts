@@ -97,6 +97,102 @@ export function asphaltTexture(seed = 5): THREE.CanvasTexture {
   return finish(c);
 }
 
+/**
+ * Tileable worn asphalt with its relief: coarse aggregate, hairline cracks, tar seams, patched repairs, oil, a dusting of
+ * road salt and slush. The normal map is made from the same drawing (cracks and seams are low, grit is high), so what
+ * you see is what catches the light.
+ */
+export function asphaltMaps(seed = 5, size = 1024): { map: THREE.CanvasTexture; normal: THREE.CanvasTexture } {
+  const [c, ctx] = canvas(size, size);
+  const rng = new Rng(seed);
+  const s = size / 512;
+  ctx.fillStyle = '#69728a';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 90; i++) wrapBlob(ctx, size, rng.range(0, size), rng.range(0, size), rng.range(30, 130) * s, 'rgba(80,88,108,A)', rng.range(0.25, 0.6));
+  for (let i = 0; i < 40; i++) wrapBlob(ctx, size, rng.range(0, size), rng.range(0, size), rng.range(20, 80) * s, 'rgba(150,160,182,A)', rng.range(0.12, 0.3));
+  // patched repairs: a rectangle of fresher, darker asphalt with a seam of tar round it
+  for (let i = 0; i < 5; i++) {
+    const w = rng.range(50, 150) * s;
+    const h = rng.range(40, 120) * s;
+    const x = rng.range(0, size - w);
+    const y = rng.range(0, size - h);
+    ctx.fillStyle = 'rgba(52,58,74,0.55)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(30,34,46,0.8)';
+    ctx.lineWidth = 2.2 * s;
+    ctx.strokeRect(x, y, w, h);
+  }
+  // oil and slush stains
+  for (let i = 0; i < 14; i++) wrapBlob(ctx, size, rng.range(0, size), rng.range(0, size), rng.range(12, 34) * s, 'rgba(34,38,52,A)', rng.range(0.25, 0.5));
+  grain(ctx, size, rng, 30);
+  // aggregate: pale and dark stones
+  for (let i = 0; i < 2600 * s * s; i++) {
+    const light = rng.chance(0.55);
+    ctx.fillStyle = light ? `rgba(196,206,226,${rng.range(0.18, 0.5)})` : `rgba(30,34,46,${rng.range(0.2, 0.5)})`;
+    const r = rng.range(0.7, 2.0) * s;
+    ctx.fillRect(rng.range(0, size), rng.range(0, size), r, r);
+  }
+  // hairline cracks: wandering lines, drawn at every wrap offset so the tile still joins
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 16; i++) {
+    let x = rng.range(0, size);
+    let y = rng.range(0, size);
+    let a = rng.range(0, Math.PI * 2);
+    const segs = Math.floor(rng.range(14, 40));
+    const pts: [number, number][] = [[x, y]];
+    for (let k = 0; k < segs; k++) {
+      a += rng.range(-0.7, 0.7);
+      x += Math.cos(a) * rng.range(4, 11) * s;
+      y += Math.sin(a) * rng.range(4, 11) * s;
+      pts.push([x, y]);
+    }
+    for (const ox of [-size, 0, size]) {
+      for (const oy of [-size, 0, size]) {
+        ctx.beginPath();
+        pts.forEach(([px, py], k) => (k ? ctx.lineTo(px + ox, py + oy) : ctx.moveTo(px + ox, py + oy)));
+        ctx.strokeStyle = 'rgba(22,26,38,0.75)';
+        ctx.lineWidth = rng.range(0.9, 1.7) * s;
+        ctx.stroke();
+      }
+    }
+  }
+  // long tar seams across the lane
+  for (let i = 0; i < 3; i++) {
+    const y = rng.range(0, size);
+    ctx.fillStyle = 'rgba(26,30,42,0.6)';
+    ctx.fillRect(0, y, size, 2.4 * s);
+  }
+  // road salt: white dust that gathers in the wheel paths
+  for (let i = 0; i < 1100 * s * s; i++) {
+    ctx.fillStyle = `rgba(240,246,255,${rng.range(0.12, 0.55)})`;
+    const r = rng.range(0.6, 1.8) * s;
+    ctx.fillRect(rng.range(0, size), rng.range(0, size), r, r);
+  }
+  for (let i = 0; i < 26; i++) wrapBlob(ctx, size, rng.range(0, size), rng.range(0, size), rng.range(24, 70) * s, 'rgba(226,236,250,A)', rng.range(0.08, 0.22));
+
+  // relief from the drawing: brightness is height
+  const img = ctx.getImageData(0, 0, size, size);
+  const h = new Float32Array(size * size);
+  for (let i = 0; i < h.length; i++) h[i] = (img.data[i * 4] * 0.3 + img.data[i * 4 + 1] * 0.59 + img.data[i * 4 + 2] * 0.11) / 255;
+  const [cN, ctxN] = canvas(size, size);
+  const nimg = ctxN.createImageData(size, size);
+  const k = 5.5;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const nx = (h[y * size + ((x + size - 1) % size)] - h[y * size + ((x + 1) % size)]) * k;
+      const ny = (h[((y + 1) % size) * size + x] - h[((y + size - 1) % size) * size + x]) * k;
+      const len = Math.hypot(nx, ny, 1);
+      const i = (y * size + x) * 4;
+      nimg.data[i] = (nx / len * 0.5 + 0.5) * 255;
+      nimg.data[i + 1] = (ny / len * 0.5 + 0.5) * 255;
+      nimg.data[i + 2] = (1 / len * 0.5 + 0.5) * 255;
+      nimg.data[i + 3] = 255;
+    }
+  }
+  ctxN.putImageData(nimg, 0, 0);
+  return { map: finish(c), normal: finish(cN, true, false) };
+}
+
 /** Soft, irregular double groove: tyre tracks pressed into the snow. Alpha-blended decal. */
 export function tireTrackTexture(): THREE.CanvasTexture {
   const w = 128;

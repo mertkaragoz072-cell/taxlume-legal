@@ -280,6 +280,32 @@ export function buildRoadParts(theme: Theme | 'tunnel', seed: number): RoadParts
       p.plane(0.2, dashLen, x, 0.012, z - dashLen / 2, 0xe8eff9); // paint dusted with snow, not pure white
     }
   }
+  // Asphalt streets: manhole covers, kerb drains and a patched repair or two (the snowy roads are covered)
+  if (theme === 'downtown' || theme === 'harbor' || theme === 'tunnel') {
+    const flatOpts = { ao: 0, noGround: true, seg: 10 } as const;
+    const manholes = theme === 'tunnel' ? 1 : rng.int(1, 2);
+    for (let i = 0; i < manholes; i++) {
+      const mx = rng.pick([-3.1, -1.6, 0.1, 1.6, 3.1]) + rng.range(-0.3, 0.3);
+      const mz = -rng.range(3, L - 3);
+      b.cyl(0.56, 0.56, 0.02, mx, 0.012, mz, 0x4a5164, flatOpts); // the rim
+      b.cyl(0.46, 0.46, 0.03, mx, 0.016, mz, 0x2c313e, flatOpts); // the cover
+      for (const dz of [-0.16, 0.16]) b.box(0.62, 0.012, 0.045, mx, 0.034, mz + dz, 0x1d212b, { ao: 0, noGround: true });
+    }
+    if (theme !== 'tunnel') {
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 1; i++) {
+          const gz = -rng.range(2, L - 2);
+          const gx = side * (LAYOUT.road - 0.32);
+          b.box(0.5, 0.02, 1.0, gx, 0.012, gz, 0x2a2f3b, { ao: 0, noGround: true });
+          for (let k = -1; k <= 1; k++) b.box(0.42, 0.012, 0.05, gx, 0.026, gz + k * 0.28, 0x6c7488, { ao: 0, noGround: true });
+        }
+      }
+      // a repair: a darker, fresher rectangle of asphalt
+      const pw = rng.range(1.4, 3.2);
+      const pd = rng.range(2.2, 4.5);
+      p.plane(pw, pd, rng.range(-3.6, 3.6), 0.009, -rng.range(4, L - 4), 0x4a5164);
+    }
+  }
   // Road edge lines
   for (const x of [-4.62, 4.62]) p.plane(0.14, L, x, 0.012, -L / 2, 0xe0e9f5, { alpha: 1 });
   // Overhead strand of lights across the street, hung between the facades
