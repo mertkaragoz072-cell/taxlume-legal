@@ -298,14 +298,14 @@ The e2e scripts use software WebGL (SwiftShader) so they run on CI machines and 
 
 ```bash
 cd snow-courier
-npm run build && node scripts/embed-for-app.mjs      # dist/index.html → app/src/gameHtml.ts
+npm run build && node scripts/embed-for-app.mjs      # dist/index.html → app/assets/game.html (a bundled asset)
 cd app && npm ci
 npx expo start                                       # Expo Go / dev client on a device
 npx eas build --platform all --profile preview       # store builds (bundle id com.karagozstudios.snowcourier)
 ```
 
-The shell (`app/src/App.tsx`) is deliberately thin: full-screen `react-native-webview` loading the embedded
-HTML, native haptics, keep-awake, auto-pause on background and Android back, and AsyncStorage as the
+The shell (`app/src/App.tsx`) is deliberately thin: full-screen `react-native-webview` loading the game from disk
+(`app/assets/game.html`, ~50 MB, an Expo asset: never passed as a string), native haptics, keep-awake, auto-pause on background and Android back, and AsyncStorage as the
 copy of record for the player profile (injected before the page starts). It is checked on CI by bundling for
 both platforms; see "Known limits" below.
 

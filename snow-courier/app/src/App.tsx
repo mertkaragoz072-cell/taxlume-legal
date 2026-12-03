@@ -8,7 +8,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import mobileAds, { AdEventType, AdsConsent, AdsConsentPrivacyOptionsRequirementStatus, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import { GAME_HTML } from './gameHtml';
+import { Asset } from 'expo-asset';
+
+// The game: one HTML file bundled as an asset (scripts/embed-for-app.mjs copies dist/index.html to assets/game.html).
+// It is loaded from disk, never passed as a string over the bridge (it is tens of megabytes).
+const GAME_ASSET = require('../assets/game.html') as number;
 
 /** Keys the game persists through the shell (the WebView's own storage can be wiped by the OS). */
 const STORAGE_PREFIX = 'snowcourier.native.';
@@ -105,6 +109,14 @@ export default function App() {
   useKeepAwake(); // a run is a continuous session: do not let the screen dim mid-game
   const web = useRef<WebView>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const [gameUri, setGameUri] = useState<string | null>(null);
+  useEffect(() => {
+    (async () => {
+      const asset = Asset.fromModule(GAME_ASSET);
+      await asset.downloadAsync(); // copies the bundled file to the cache the first time
+      setGameUri(asset.localUri ?? asset.uri);
+    })().catch((err) => console.warn('game asset failed to load', err));
+  }, []);
 
   // Ads: first Google's consent step (shows the form to players in the EEA / UK when one is set up in AdMob under
   // "Privacy & messaging", does nothing elsewhere), then the ad SDK. Without consent no ad is requested at all.
@@ -195,11 +207,15 @@ export default function App() {
   return (
     <View style={styles.root}>
       <StatusBar hidden style="light" />
-      {saved !== null && (
+      {saved !== null && gameUri !== null && (
         <WebView
           ref={web}
           style={styles.web}
-          source={{ html: GAME_HTML, baseUrl: 'https://snow-courier.karagoz.invalid/' }}
+          source={{ uri: gameUri }}
+          allowFileAccess
+          allowFileAccessFromFileURLs
+          allowUniversalAccessFromFileURLs
+          allowingReadAccessToURL={gameUri}
           originWhitelist={['*']}
           injectedJavaScriptBeforeContentLoaded={saved}
           onMessage={onMessage}
@@ -221,7 +237,7 @@ export default function App() {
           textZoom={100}
           cacheEnabled
           // The game is fully offline: refuse to navigate anywhere else.
-          onShouldStartLoadWithRequest={(r) => r.url.startsWith('about:') || r.url.startsWith('https://snow-courier.karagoz.invalid')}
+          onShouldStartLoadWithRequest={(r) => r.url.startsWith('about:') || r.url.startsWith('file:') || r.url === gameUri}
         />
       )}
     </View>

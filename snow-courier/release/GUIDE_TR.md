@@ -104,11 +104,7 @@ eas build --platform ios --profile production
 eas submit --platform android    # ve ios
 ```
 
-* Oyun, kabuğa `app/src/gameHtml.ts` olarak gömülür; bu dosya **üretilir ve git'te yoktur**. Bulut derlemesi için `app/package.json`
-  içine `eas-build-post-install` komutu eklendi: bulutta önce web bağımlılıklarını kurar, oyunu derler ve gömer. **Bu bulut akışını
-  burada deneyemedim** (EAS hesabım yok); ilk derleme "gameHtml" bulunamadı gibi bir hata verirse iki çıkış yolu var: yerelde
-  `cd app && npm run embed && eas build --local`, ya da deponun kökünde bir `.easignore` oluşturup `snow-courier/app/src/gameHtml.ts`'yi
-  yok sayılanlardan çıkarmak (önce yerelde `npm run embed`).
+* Oyun (yaklaşık 50 MB) kabuğa **dosya olarak** girer: `npm run embed` `dist/index.html`'yi `app/assets/game.html`'ye kopyalar (üretilir, git'te yoktur) ve uygulama WebView'a diskten yükler (metin olarak köprüden geçirilmez). Bulut derlemesi için `app/package.json` içindeki `eas-build-post-install` komutu önce web bağımlılıklarını kurar, oyunu derler ve kopyalar. Yerelde de `cd app && npm run embed && eas build --local` çalışır. `npx expo export --platform ios` ile paketleme denendi (1,8 MB JS + 53 MB varlık); gerçek cihazda ve bulut derlemesinde denenmedi.
 * İlk iOS derlemesinde EAS Apple hesabınızı ve imzalama sertifikalarını sorar; `eas.json` sürüm numarasını otomatik artırır.
 * **Mağazaya göndermeden önce** iç test (Play) ve TestFlight (Apple) ile gerçek bir telefonda deneyin: (1) akıcılık — Ayarlar'da
   Grafik: Otomatik / Yüksek / Düşük / 30 fps'i deneyin; (2) ses; (3) çentikli ekranda arayüz; (4) arka plana atınca duraklama;
