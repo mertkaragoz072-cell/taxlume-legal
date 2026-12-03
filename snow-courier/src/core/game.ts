@@ -2,7 +2,7 @@ import { CFG, laneX } from './config';
 import { Rng, clamp } from './rng';
 import { emptyStats, type RunStats } from '../missions';
 import { rampLaunchVy, targetSpeed } from './speed';
-import { iceAt, stormAt } from './world';
+import { clearOfTunnel, iceAt, stormAt } from './world';
 import { TrackGenerator } from './track';
 import { tuneFor, type GameOptions, type Tune } from './progression';
 import { SPECS, isRamp, type Command, type GameEvent, type Obstacle, type Order, type Pickup, type PowerKind, type Stop } from './types';
@@ -753,7 +753,8 @@ export class Game {
     const kind = stop.order ?? 'normal';
     const drops = kind === 'bundle' ? o.bundleDrops : 1;
     const far = kind === 'bundle' ? o.bundleDistMul : 1;
-    const dist = clamp(this.speed * o.deliverySeconds * far, o.minDistance, o.maxDistance * far);
+    // no houses inside the mountain tunnel: a customer there waits just past its exit (the time limit follows)
+    const dist = clearOfTunnel(p.s + clamp(this.speed * o.deliverySeconds * far, o.minDistance, o.maxDistance * far)) - p.s;
     const timeMul = (kind === 'hot' ? o.hotTime : 1) * this.tune.orderTimeMul;
     this.order = {
       item: stop.item,
@@ -767,7 +768,7 @@ export class Game {
     };
     for (let d = 0; d < drops; d++) {
       const side: -1 | 1 = this.sideRng.chance(0.5) ? -1 : 1;
-      const s = d < drops - 1 ? p.s + dist * o.bundleFirstAt : this.order.endS;
+      const s = d < drops - 1 ? clearOfTunnel(p.s + dist * o.bundleFirstAt) : this.order.endS;
       this.stops.push({ id: ++Game.stopSeq + 4_000_000_000, kind: 'customer', s, lane: 1, side, item: stop.item, done: false });
     }
     this.events.push({ type: 'pickup', stop, order: this.order });

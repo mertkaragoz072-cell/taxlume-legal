@@ -83,3 +83,14 @@ export function touchesTunnel(s0: number, s1: number): boolean {
   // the stretch may wrap the end of a cycle
   return (a < to && a + len > from) || (a + len > WORLD.cycle + from);
 }
+
+/**
+ * Moves a point out of the mountain tunnel (with a margin): there are no houses or shops inside it, so a customer
+ * or a shop standing there would hang in the dark. A point inside is moved to just past the exit.
+ */
+export function clearOfTunnel(s: number, margin = 14): number {
+  const t = phase(s);
+  const from = WORLD.tunnelFrom - margin;
+  const to = WORLD.tunnelTo + margin;
+  return t > from && t < to ? s - t + to : s;
+}

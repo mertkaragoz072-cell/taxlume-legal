@@ -534,7 +534,7 @@ export class TrackGenerator {
   }
 
   private makeRow(s: number, v: number, d: number): Row {
-    if (s >= this.shopDueS) {
+    if (s >= this.shopDueS && !touchesTunnel(s - 6, s + CFG.orders.shopRowLength + 6)) {
       const open = ORDER_KINDS.filter((k) => s >= k.from);
       const orderKind = this.orderRng.weighted(open.map((k) => k.kind), open.map((k) => k.weight));
       const row = shopRow({ rng: this.rng, s, lane: this.lane, v, d, orderKind });

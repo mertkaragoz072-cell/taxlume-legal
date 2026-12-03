@@ -5,7 +5,7 @@ import { Autopilot, recordBotRun, simulate } from '../src/core/bot';
 import { CFG, laneX } from '../src/core/config';
 import { COMPANIONS, UPGRADES, cleanUpgrades, noUpgrades, tuneFor, upgradeCost, type Upgrades } from '../src/core/progression';
 import { MAX_STEPS, SIM_VERSION, logOf, runReplay, sanitizeLog, verifyReplay, type ReplayLog } from '../src/core/replay';
-import { touchesTunnel } from '../src/core/world';
+import { WORLD, clearOfTunnel, touchesTunnel } from '../src/core/world';
 import { dailySeed } from '../src/daily';
 import { SPECS, type GameEvent, type Obstacle, type OrderKind, type Pickup, type Stop } from '../src/core/types';
 
@@ -515,6 +515,25 @@ describe('regressions found in review', () => {
       }
     }
     expect(seen).toBeGreaterThan(40);
+  });
+
+  it('shops and customers never stand inside the mountain tunnel', () => {
+    const inside = (s: number): boolean => {
+      const t = ((s % WORLD.cycle) + WORLD.cycle) % WORLD.cycle;
+      return t > WORLD.tunnelFrom - 10 && t < WORLD.tunnelTo + 10;
+    };
+    let shops = 0;
+    for (let seed = 1; seed <= 120; seed++) {
+      for (const st of new TrackGenerator(seed).fill(12_000, 28).stops) {
+        shops++;
+        expect(inside(st.s), `shop, seed ${seed} at ${Math.round(st.s)} m`).toBe(false);
+      }
+    }
+    expect(shops).toBeGreaterThan(200);
+    // a customer whose house would fall in the tunnel waits just past its exit
+    expect(clearOfTunnel(WORLD.tunnelFrom + 80)).toBeGreaterThan(WORLD.tunnelTo);
+    expect(clearOfTunnel(WORLD.cycle + WORLD.tunnelFrom + 80)).toBeGreaterThan(WORLD.cycle + WORLD.tunnelTo);
+    expect(clearOfTunnel(WORLD.tunnelFrom - 100)).toBe(WORLD.tunnelFrom - 100);
   });
 
   it('hot orders can be delivered on time at the speed the rider actually rides', () => {
