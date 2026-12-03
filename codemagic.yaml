@@ -251,3 +251,84 @@ workflows:
         # forms in front of you, not a thing a green build should trigger.
         submit_to_testflight: false
         submit_to_app_store: false
+
+  # Snow Courier lives in snow-courier/ (the game, built with Vite) and snow-courier/app/ (the Expo shell that wraps the
+  # single-file game in a WebView). Same signing set-up as ios-release: the App Store Connect key `taxlume-admin` and the
+  # ios_signing group. One thing Codemagic cannot do is create the app record: make "Snow Courier" once in App Store
+  # Connect (bundle id com.karagozstudios.snowcourier) before the first upload.
+  snow-courier-ios:
+    name: Snow Courier — iOS (IPA for TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    working_directory: snow-courier/app
+
+    cache:
+      cache_paths:
+        - ~/.npm
+        - ~/Library/Caches/CocoaPods
+
+    integrations:
+      app_store_connect: taxlume-admin
+
+    environment:
+      groups:
+        - ios_signing # supplies CERTIFICATE_PRIVATE_KEY
+      node: 22
+      xcode: latest
+      cocoapods: default
+      vars:
+        BUNDLE_ID: com.karagozstudios.snowcourier
+
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+
+      # Builds the game (npm run build in snow-courier/) and copies dist/index.html to app/assets/game.html.
+      - name: Build the game and embed it
+        script: |
+          npm --prefix .. ci
+          npm run embed
+
+      - name: Stamp the build number
+        script: |
+          node -e "const f=require('fs');const c=JSON.parse(f.readFileSync('app.json','utf8'));c.expo.ios.buildNumber=String(process.env.BUILD_NUMBER||1);f.writeFileSync('app.json',JSON.stringify(c,null,2)+'\n')"
+
+      - name: Generate the native project
+        script: npx expo prebuild --platform ios --no-install --clean
+
+      - name: Install pods
+        script: cd ios && pod install
+
+      - name: Set up code signing
+        script: |
+          set -e
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY \
+            --create
+          keychain add-certificates
+          xcode-project use-profiles
+          if ! grep -q "$BUNDLE_ID" "$HOME/export_options.plist" 2>/dev/null; then
+            echo "No provisioning profile for $BUNDLE_ID reached the export options." >&2
+            exit 1
+          fi
+          echo "signing ready for $BUNDLE_ID"
+
+      - name: Archive and export
+        script: |
+          WS=$(ls -d ios/*.xcworkspace | head -n 1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "workspace $WS scheme $SCHEME"
+          xcode-project build-ipa --workspace "$WS" --scheme "$SCHEME"
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Internal TestFlight only (no beta review): the build is installable by the account's own testers once processed.
+        submit_to_testflight: false
+        submit_to_app_store: false
