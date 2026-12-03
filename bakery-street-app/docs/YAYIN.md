@@ -25,6 +25,6 @@
 ## Yayından önce senin yapacakların
 1. **Telefonda tam bir deneme:** yeni kurulumla öğreticiyi baştan sona oyna; Market'i aç; birkaç gün oyna. (Bu oturumda her şey web önizlemesinde denendi, gerçek telefonda değil.)
 2. **Gizlilik sayfası:** https://karagozstudios.com/ altında gizlilik metnini yayınla (metin: `docs/MAGAZA.md` › Gizlilik politikası). Ayarlar'daki "Gizlilik" düğmesi şimdilik ana sayfayı açıyor; sayfanın adresi belli olunca söyle, bağlantıyı değiştireyim.
-3. **App Store Connect:** `docs/MAGAZA.md`'deki metinler, kategori, yaş (4+), "Data Not Collected".
-4. **Ekran görüntüleri:** 6,9" iPhone (1320×2868) ve 13" iPad (2064×2752). İstersen web önizlemesinden hazırlarım.
+3. **App Store Connect:** `docs/MAGAZA.md`deki metinler, kategori, yaş (4+, "Contains Ads"), App Privacy (reklam verisi, takip yok).
+4. **Ekran görüntüleri:** hazır (`docs/appstore/`, `docs/CatsBakery_AppStore_Gorselleri.zip`).
 5. TestFlight'ta son derlemeyi "Submit for Review" ile incelemeye gönder.
