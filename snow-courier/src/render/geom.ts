@@ -179,9 +179,10 @@ export class GeoBuilder {
     return this.add(new THREE.ConeGeometry(r, h, o?.seg ?? 9, 1), color, x, y, z, o);
   }
 
-  sphere(r: number, x: number, y: number, z: number, color: Col, o?: PartOpts & { seg?: number }): this {
+  sphere(r: number, x: number, y: number, z: number, color: Col, o?: PartOpts & { seg?: number; fine?: boolean }): this {
     const want = o?.seg ?? 12;
-    const s = Math.min(want, Math.max(5, Math.round(5 + r * 14)));
+    // small spheres get fewer segments unless `fine` (a mitten seen from a hand's length away must not be an octagon)
+    const s = o?.fine ? want : Math.min(want, Math.max(5, Math.round(5 + r * 14)));
     return this.add(new THREE.SphereGeometry(r, s, Math.max(4, Math.round(s * 0.65))), color, x, y, z, o);
   }
 
@@ -279,7 +280,7 @@ export class GeoBuilder {
   }
 
   /** Capsule limb between two points (arms, legs, cane...). */
-  limb(r: number, a: THREE.Vector3Like, b: THREE.Vector3Like, color: Col, o?: PartOpts): this {
+  limb(r: number, a: THREE.Vector3Like, b: THREE.Vector3Like, color: Col, o?: PartOpts & { seg?: number }): this {
     const A = new THREE.Vector3(a.x, a.y, a.z);
     const B = new THREE.Vector3(b.x, b.y, b.z);
     const dir = B.clone().sub(A);
@@ -287,7 +288,7 @@ export class GeoBuilder {
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
     const e = new THREE.Euler().setFromQuaternion(q);
     const mid = A.add(B).multiplyScalar(0.5);
-    return this.add(new THREE.CapsuleGeometry(r, Math.max(0.001, len - 2 * r), 2, 6), color, mid.x, mid.y, mid.z, {
+    return this.add(new THREE.CapsuleGeometry(r, Math.max(0.001, len - 2 * r), o?.seg ? 4 : 2, o?.seg ?? 6), color, mid.x, mid.y, mid.z, {
       ...o,
       rx: e.x,
       ry: e.y,

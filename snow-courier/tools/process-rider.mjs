@@ -17,6 +17,7 @@ const SCALE = 1.7;
 const HIP = [0, 0.3, -0.15]; // the pelvis in the raw file
 // TRIS=<n> (env): triangle target (the raw Tripo export has ~19 000)
 const TARGET_TRIS = Number(process.env.TRIS ?? 4800);
+const FACE = [-0.041, 0.818, -0.038, 0.2]; // head centre and radius in the raw file
 const GREY = 0.85; // brightness of the greyed regions (so a tint of 1.0 is near the original brightness)
 
 const io = new NodeIO();
@@ -60,16 +61,20 @@ for (let t = 0; t < I.length; t += 3) {
   const ids = [I[t], I[t + 1], I[t + 2]];
   let u = 0;
   let v = 0;
-  let y = 0;
+  let y = 0, x = 0, z = 0;
   for (const i of ids) {
     u += T[i * 2] / 3;
     v += T[i * 2 + 1] / 3;
+    x += P[i * 3] / 3;
     y += P[i * 3 + 1] / 3;
+    z += P[i * 3 + 2] / 3;
   }
+  // the face is skin-yellow like the jacket: whatever lies inside the head sphere (raw units) stays 'body' so its lower edge is not ragged
+  const inFace = Math.hypot(x - FACE[0], y - FACE[1], z - FACE[2]) < FACE[3];
   const [h, s] = hsv(px(u, v));
   let g = 'body';
   if ((h < 14 || h > 340) && s > 0.6 && y > 0.6) g = 'helmet';
-  else if (h >= 14 && h < 70 && s > 0.75 && y > 0.2 && y < 0.64) g = 'jacket';
+  else if (!inFace && h >= 14 && h < 70 && s > 0.75 && y > 0.2 && y < 0.58) g = 'jacket';
   groups[g].push(ids);
 }
 console.log('jacket', groups.jacket.length, 'helmet', groups.helmet.length, 'body', groups.body.length);
@@ -96,6 +101,28 @@ for (const name of ['jacket', 'helmet']) {
         if (l1 >= -0.02 && l2 >= -0.02 && l3 >= -0.02) mask[name][y * W + x] = 1;
       }
     }
+  }
+}
+// Grow each mask over the pixels around it that look like the same cloth: the triangles are classified by one pixel at
+// their centre, so hairlines (seams, bleed between islands, thin triangles) were left in their old colour and showed as
+// scratches once the outfit tinted the rest.
+const likes = {
+  helmet: ([h, s]) => (h < 18 || h > 335) && s > 0.4,
+  jacket: ([h, s]) => h >= 14 && h < 75 && s > 0.5,
+};
+for (const name of ['jacket', 'helmet']) {
+  for (let pass = 0; pass < 4; pass++) {
+    const add = [];
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const k = y * W + x;
+        if (mask[name][k]) continue;
+        if (!(mask[name][k - 1] || mask[name][k + 1] || mask[name][k - W] || mask[name][k + W])) continue;
+        const o = k * 3;
+        if (likes[name](hsv([data[o], data[o + 1], data[o + 2]]))) add.push(k);
+      }
+    }
+    for (const k of add) mask[name][k] = 1;
   }
 }
 for (const name of ['jacket', 'helmet']) {

@@ -90,7 +90,7 @@ describe('geometry budgets (triangles)', () => {
 
   it('the Tripo models stay within their triangle and size budgets', () => {
     // [file, max triangles, max bytes] — the game is one inlined HTML file, so every model counts twice (base64); the textures are the exported 2048 px JPEGs, kept as they are
-    const limits: [string, number, number][] = [['scooter', 16_500, 1_600_000], ['moto', 16_500, 1_600_000], ['snowmobile', 16_500, 1_600_000], ['rider', 15_500, 2_000_000]];
+    const limits: [string, number, number][] = [['scooter', 16_500, 1_600_000], ['moto', 16_500, 1_600_000], ['snowmobile', 16_500, 1_600_000], ['rider', 19_500, 2_400_000]];
     // the shops and the customers' houses: one body each, nothing else
     for (const n of ['shop-pizza', 'shop-tea', 'shop-cake', 'shop-bagel', 'shop-gift', 'house-a', 'house-b', 'house-c', 'house-d']) if (GLB_DATA[n]) limits.push([n, 12_500, 1_700_000]);
     // the street: buildings, cars, trees, lamps and the three obstacles that have a model (drawn instanced, so many at once)

@@ -119,5 +119,5 @@ const pr = out.createPrimitive()
 sceneN.addChild(out.createNode('body').setMesh(out.createMesh('body').addPrimitive(pr)));
 // texturePx >= 2048 (and no BRIGHT): keep the exported JPEG bytes as they are (no second lossy pass)
 const keepTex = Number(texArg) >= 2048;
-await out.transform(...(keepTex ? [] : [textureCompress({ encoder: sharp, targetFormat: 'jpeg', resize: [Number(texArg), Number(texArg)], quality: 93 })]), prune(), dedup());
+await out.transform(...(keepTex ? [] : [textureCompress({ encoder: sharp, targetFormat: 'jpeg', resize: [Number(texArg), Number(texArg)], quality: 93 })]), prune({ keepAttributes: !!process.env.NOTEX }), dedup());
 await io.write(outp, out);
