@@ -9,6 +9,8 @@ import { NodeIO, Document } from '@gltf-transform/core';
 import { weld, simplify, prune, dedup } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
+// texture size in pixels (TEX=2048 for a sharper model, a bigger file)
+const TEX = Number(process.env.TEX ?? 1024);
 
 const [inp, outp] = process.argv.slice(2);
 const SCALE = 1.7;
@@ -113,7 +115,7 @@ for (const name of ['jacket', 'helmet']) {
     data[k * 3] = data[k * 3 + 1] = data[k * 3 + 2] = v;
   }
 }
-const jpg = await sharp(data, { raw: { width: W, height: H, channels: 3 } }).resize(1024, 1024).jpeg({ quality: 85 }).toBuffer();
+const jpg = await sharp(data, { raw: { width: W, height: H, channels: 3 } }).resize(TEX, TEX).jpeg({ quality: 85 }).toBuffer();
 
 // raw -> game space: face -Z (rotate 180 deg about Y), scale, origin at the hip
 const HR = [-HIP[0], HIP[1], -HIP[2]];

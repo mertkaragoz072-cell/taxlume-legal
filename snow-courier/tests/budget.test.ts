@@ -90,11 +90,11 @@ describe('geometry budgets (triangles)', () => {
 
   it('the Tripo models stay within their triangle and size budgets', () => {
     // [file, max triangles, max bytes] — the game is one inlined HTML file, so every model counts twice (base64)
-    const limits: [string, number, number][] = [['scooter', 6000, 600_000], ['moto', 6000, 600_000], ['snowmobile', 6000, 600_000], ['rider', 5000, 600_000]];
+    const limits: [string, number, number][] = [['scooter', 6000, 900_000], ['moto', 6000, 900_000], ['snowmobile', 6000, 900_000], ['rider', 5000, 900_000]];
     // the shops and the customers' houses: one body each, nothing else
-    for (const n of ['shop-pizza', 'shop-tea', 'shop-cake', 'shop-bagel', 'shop-gift', 'house-a', 'house-b', 'house-c', 'house-d']) if (GLB_DATA[n]) limits.push([n, 6000, 600_000]);
+    for (const n of ['shop-pizza', 'shop-tea', 'shop-cake', 'shop-bagel', 'shop-gift', 'house-a', 'house-b', 'house-c', 'house-d']) if (GLB_DATA[n]) limits.push([n, 6000, 900_000]);
     // the street: buildings, cars, trees, lamps and the three obstacles that have a model (drawn instanced, so many at once)
-    for (const n of Object.keys(GLB_DATA)) if (/^(street|car|prop|obs)-/.test(n)) limits.push([n, 6000, 600_000]);
+    for (const n of Object.keys(GLB_DATA)) if (/^(street|car|prop|obs)-/.test(n)) limits.push([n, 6000, 900_000]);
     for (const [name, maxTris, maxBytes] of limits) {
       // the embedded copy (npm run models writes it from public/models), so this also checks that it is there
       const bin = Uint8Array.from(atob(GLB_DATA[name]), (c) => c.charCodeAt(0));

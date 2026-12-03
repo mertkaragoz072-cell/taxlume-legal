@@ -53,9 +53,10 @@ const CRASH_TAIL = 80;
 /** Render quality ladder: the loop steps down (never back up) when frames take too long. */
 const QUALITY: { scale: number; shadows: boolean; shadowSize: number; fx: FxMode }[] = [
   { scale: 1, shadows: true, shadowSize: 2048, fx: 'full' },
-  { scale: 0.85, shadows: true, shadowSize: 1024, fx: 'lite' },
-  { scale: 0.72, shadows: false, shadowSize: 1024, fx: 'off' },
-  { scale: 0.6, shadows: false, shadowSize: 1024, fx: 'off' },
+  { scale: 0.92, shadows: true, shadowSize: 1024, fx: 'lite' },
+  // the last rungs give up shadows and effects, never the sharpness of the picture: it never goes below 85 %
+  { scale: 0.85, shadows: false, shadowSize: 1024, fx: 'off' },
+  { scale: 0.85, shadows: false, shadowSize: 1024, fx: 'off' },
 ];
 
 /** Wires the simulation to the 3D scene, UI, audio and input, and runs the frame loop. */

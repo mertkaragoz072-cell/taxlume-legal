@@ -6,6 +6,8 @@ import { NodeIO, Document } from '@gltf-transform/core';
 import { weld, simplify, textureCompress, prune, dedup } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
+// texture size in pixels (TEX=2048 for a sharper model, a bigger file)
+const TEX = Number(process.env.TEX ?? 1024);
 
 const CONFIGS = {
   // SCALE: file units -> metres. Axles are (x, y) in file space; TYRE_R / TYRE_HALF pick the triangles that spin with a wheel.
@@ -84,7 +86,7 @@ for (const [gname, tris] of Object.entries(groups)) {
   sceneN.addChild(node);
 }
 await out.transform(
-  textureCompress({ encoder: sharp, targetFormat: 'jpeg', resize: [1024, 1024], quality: 82 }),
+  textureCompress({ encoder: sharp, targetFormat: 'jpeg', resize: [TEX, TEX], quality: 82 }),
   prune(), dedup(),
 );
 await io.write(outp, out);
