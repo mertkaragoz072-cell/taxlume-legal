@@ -66,9 +66,12 @@ const out = new Document();
 const buffer = out.createBuffer();
 const sceneN = out.createScene('building');
 const mat = out.createMaterial('building').setRoughnessFactor(0.8).setMetallicFactor(0);
-const srcTex = root.listMaterials()[0].getBaseColorTexture();
-const tex = out.createTexture('building_color').setImage(srcTex.getImage()).setMimeType(srcTex.getMimeType());
-mat.setBaseColorTexture(tex);
+// NOTEX=1: geometry only, for the far version of a model (the game puts the near version's texture on it)
+if (!process.env.NOTEX) {
+  const srcTex = root.listMaterials()[0].getBaseColorTexture();
+  const tex = out.createTexture('building_color').setImage(srcTex.getImage()).setMimeType(srcTex.getMimeType());
+  mat.setBaseColorTexture(tex);
+}
 const mk = (arr, type, Ctor) => out.createAccessor().setType(type).setArray(new Ctor(arr)).setBuffer(buffer);
 const pr = out.createPrimitive()
   .setAttribute('POSITION', mk(pos, 'VEC3', Float32Array))
