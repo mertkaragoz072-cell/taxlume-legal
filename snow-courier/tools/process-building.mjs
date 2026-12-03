@@ -103,7 +103,7 @@ if (!process.env.NOTEX) {
   let img = srcTex.getImage(), mime = srcTex.getMimeType();
   // BRIGHT=1.5 (env): a texture that came out too dark (the grey containers)
   if (process.env.BRIGHT) {
-    img = await sharp(img).modulate({ brightness: Number(process.env.BRIGHT), saturation: 1.15 }).jpeg({ quality: 92 }).toBuffer();
+    img = await sharp(img).modulate({ brightness: Number(process.env.BRIGHT), saturation: 1.15 }).jpeg({ quality: 95 }).toBuffer();
     mime = 'image/jpeg';
   }
   const tex = out.createTexture('building_color').setImage(img).setMimeType(mime);
@@ -117,8 +117,7 @@ const pr = out.createPrimitive()
   .setIndices(mk(Array.from(I), 'SCALAR', Uint32Array))
   .setMaterial(mat);
 sceneN.addChild(out.createNode('body').setMesh(out.createMesh('body').addPrimitive(pr)));
-await out.transform(
-  textureCompress({ encoder: sharp, targetFormat: 'jpeg', resize: [Number(texArg), Number(texArg)], quality: 72 }),
-  prune(), dedup(),
-);
+// texturePx >= 2048 (and no BRIGHT): keep the exported JPEG bytes as they are (no second lossy pass)
+const keepTex = Number(texArg) >= 2048;
+await out.transform(...(keepTex ? [] : [textureCompress({ encoder: sharp, targetFormat: 'jpeg', resize: [Number(texArg), Number(texArg)], quality: 93 })]), prune(), dedup());
 await io.write(outp, out);

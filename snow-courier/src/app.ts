@@ -539,7 +539,7 @@ export class App {
   resize(): void {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * QUALITY[this.quality].scale;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3) * QUALITY[this.quality].scale;
     this.stage.resize(w, h, dpr);
     this.fx.setScale(h * dpr, this.stage.camera.fov);
     this.snow.setScale(h * dpr, this.stage.camera.fov);

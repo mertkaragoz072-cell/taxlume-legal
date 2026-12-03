@@ -39,7 +39,7 @@ for (const q of [0, 1, 2]) {
     const gl = await page.evaluate(() => window.app.stage.renderer.getContext().getError());
     check(gl === 0, `q${q} ${name}: no WebGL error (code ${gl})`);
     const st = await page.evaluate(() => ({ calls: window.app.stats.drawCalls, tris: window.app.stats.triangles }));
-    check(st.calls > 0 && st.calls < 150 && st.tris < 380000, `q${q} ${name}: ${st.calls} draw calls, ${st.tris} triangles`);
+    check(st.calls > 0 && st.calls < 150 && st.tris < 420000, `q${q} ${name}: ${st.calls} draw calls, ${st.tris} triangles`);
   }
   // The picture card and the clip read the canvas right after a frame: that must give the finished picture, not black.
   const px = await page.evaluate(() => {

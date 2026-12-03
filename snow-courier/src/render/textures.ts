@@ -17,7 +17,7 @@ function finish(c: HTMLCanvasElement, repeat = true, srgb = true): THREE.CanvasT
     t.wrapT = THREE.RepeatWrapping;
   }
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = 16;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;

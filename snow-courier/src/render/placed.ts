@@ -27,7 +27,7 @@ const CAPACITY = 96;
 /** Beyond this the model is behind the camera. */
 const BEHIND = 24;
 /** Further ahead than this a model is drawn with its light version (`<key>-lo`, the same texture), when there is one. */
-const NEAR = 60;
+const NEAR = 48;
 
 /**
  * Every placed model in the scene, one InstancedMesh per kind: a whole street of buildings costs a handful of draw

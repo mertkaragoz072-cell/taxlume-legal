@@ -15,7 +15,8 @@ const TEX = Number(process.env.TEX ?? 1024);
 const [inp, outp] = process.argv.slice(2);
 const SCALE = 1.7;
 const HIP = [0, 0.3, -0.15]; // the pelvis in the raw file
-const TARGET_TRIS = 4800;
+// TRIS=<n> (env): triangle target (the raw Tripo export has ~19 000)
+const TARGET_TRIS = Number(process.env.TRIS ?? 4800);
 const GREY = 0.85; // brightness of the greyed regions (so a tint of 1.0 is near the original brightness)
 
 const io = new NodeIO();
@@ -115,7 +116,7 @@ for (const name of ['jacket', 'helmet']) {
     data[k * 3] = data[k * 3 + 1] = data[k * 3 + 2] = v;
   }
 }
-const jpg = await sharp(data, { raw: { width: W, height: H, channels: 3 } }).resize(TEX, TEX).jpeg({ quality: 85 }).toBuffer();
+const jpg = await sharp(data, { raw: { width: W, height: H, channels: 3 } }).resize(TEX, TEX).jpeg({ quality: 95, chromaSubsampling: '4:4:4' }).toBuffer();
 
 // raw -> game space: face -Z (rotate 180 deg about Y), scale, origin at the hip
 const HR = [-HIP[0], HIP[1], -HIP[2]];

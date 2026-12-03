@@ -45,7 +45,7 @@ async function load(key: string, b64: string): Promise<void> {
   const front = find('wheel_front');
   const rear = find('wheel_rear');
   const map = ((body.material as THREE.MeshStandardMaterial).map ?? null) as THREE.Texture | null;
-  if (map) map.anisotropy = 8;
+  if (map) map.anisotropy = 16;
   const head = gltf.scene.getObjectByName('head');
   cache.set(key, {
     body: body.geometry,

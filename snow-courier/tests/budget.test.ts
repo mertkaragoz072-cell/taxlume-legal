@@ -71,7 +71,7 @@ describe('geometry budgets (triangles)', () => {
         const m = o as THREE.Mesh;
         if (m.geometry) n += tris(m.geometry);
       });
-      expect(n, `${k.id} (#${i})`).toBeLessThan(9500);
+      expect(n, `${k.id} (#${i})`).toBeLessThan(19_000);
       expect(r.wheelR).toBeGreaterThan(0.2);
     }
   });
@@ -84,17 +84,17 @@ describe('geometry budgets (triangles)', () => {
       if (m.geometry) n += tris(m.geometry);
     });
     console.info(`rider: ${n}`);
-    expect(n).toBeLessThan(9000);
+    expect(n).toBeLessThan(18_000);
     // the wardrobe is built lazily and only one is ever drawn
   });
 
   it('the Tripo models stay within their triangle and size budgets', () => {
-    // [file, max triangles, max bytes] — the game is one inlined HTML file, so every model counts twice (base64)
-    const limits: [string, number, number][] = [['scooter', 6000, 900_000], ['moto', 6000, 900_000], ['snowmobile', 6000, 900_000], ['rider', 5000, 900_000]];
+    // [file, max triangles, max bytes] — the game is one inlined HTML file, so every model counts twice (base64); the textures are the exported 2048 px JPEGs, kept as they are
+    const limits: [string, number, number][] = [['scooter', 16_500, 1_600_000], ['moto', 16_500, 1_600_000], ['snowmobile', 16_500, 1_600_000], ['rider', 15_500, 2_000_000]];
     // the shops and the customers' houses: one body each, nothing else
-    for (const n of ['shop-pizza', 'shop-tea', 'shop-cake', 'shop-bagel', 'shop-gift', 'house-a', 'house-b', 'house-c', 'house-d']) if (GLB_DATA[n]) limits.push([n, 6000, 900_000]);
+    for (const n of ['shop-pizza', 'shop-tea', 'shop-cake', 'shop-bagel', 'shop-gift', 'house-a', 'house-b', 'house-c', 'house-d']) if (GLB_DATA[n]) limits.push([n, 12_500, 1_700_000]);
     // the street: buildings, cars, trees, lamps and the three obstacles that have a model (drawn instanced, so many at once)
-    for (const n of Object.keys(GLB_DATA)) if (/^(street|car|prop|obs)-/.test(n)) limits.push([n, 6000, 900_000]);
+    for (const n of Object.keys(GLB_DATA)) if (/^(street|car|prop|obs)-/.test(n)) limits.push([n, 10_000, 1_700_000]);
     for (const [name, maxTris, maxBytes] of limits) {
       // the embedded copy (npm run models writes it from public/models), so this also checks that it is there
       const bin = Uint8Array.from(atob(GLB_DATA[name]), (c) => c.charCodeAt(0));
@@ -113,7 +113,7 @@ describe('geometry budgets (triangles)', () => {
       else if (/^(shop|house|street|car|prop|obs)-/.test(name)) expect(names, name).toEqual(['body']);
       else if (name !== 'snowmobile') expect(names, name).toEqual(expect.arrayContaining(['wheel_front', 'wheel_rear']));
     }
-  });
+  }, 60_000); // the embedded models are tens of megabytes of base64
 
   it('an empty builder does not crash', () => {
     expect(new GeoBuilder().build().attributes.position).toBeUndefined();

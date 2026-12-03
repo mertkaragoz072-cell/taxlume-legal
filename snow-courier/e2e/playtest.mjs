@@ -310,7 +310,7 @@ check('speed increases gradually', speeds[speeds.length - 1] > speeds[0] + 4 && 
 check('coins are collected', s.coins > 100, `${s.coins}`);
 check('the autopilot completes several deliveries', s.deliveries >= 4, `${s.deliveries} deliveries, bonus ${s.bonus}`);
 check('draw calls stay mobile-friendly', s.calls < 150, `${s.calls}`);
-check('triangle count stays mobile-friendly', s.tris < 380000, `${s.tris}`);
+check('triangle count stays mobile-friendly', s.tris < 420000, `${s.tris}`);
 await page.evaluate(() => { window.app.ui.hideHint(); });
 await advance(0.1);
 await page.screenshot({ path: `${out}/07-run-late.png` });

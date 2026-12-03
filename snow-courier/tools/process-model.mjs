@@ -19,7 +19,8 @@ const CONFIGS = {
 };
 const [name, inp, outp] = process.argv.slice(2);
 const { SCALE, FRONT_AXLE, REAR_AXLE, TYRE_R, TYRE_HALF, FRONT_Z_TARGET, SPLIT = true, DZ } = CONFIGS[name];
-const TARGET_TRIS = 5800;
+// TRIS=<n> (env): triangle target (the raw Tripo export has ~19 000)
+const TARGET_TRIS = Number(process.env.TRIS ?? 5800);
 
 const io = new NodeIO();
 const doc = await io.read(inp);
@@ -85,9 +86,7 @@ for (const [gname, tris] of Object.entries(groups)) {
   const node = out.createNode(gname).setMesh(out.createMesh(gname).addPrimitive(pr)).setTranslation(origin);
   sceneN.addChild(node);
 }
-await out.transform(
-  textureCompress({ encoder: sharp, targetFormat: 'jpeg', resize: [TEX, TEX], quality: 82 }),
-  prune(), dedup(),
-);
+// TEX >= 2048: keep the exported JPEG bytes as they are (no second lossy pass)
+await out.transform(...(TEX >= 2048 ? [] : [textureCompress({ encoder: sharp, targetFormat: 'jpeg', resize: [TEX, TEX], quality: 90 })]), prune(), dedup());
 await io.write(outp, out);
 console.log('written', outp);
