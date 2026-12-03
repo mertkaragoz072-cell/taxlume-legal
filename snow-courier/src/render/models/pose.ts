@@ -14,8 +14,12 @@ export interface CourierGeos {
 export interface CourierPose {
   /** Turn of everything below the shoulders about the vertical axis (radians). */
   twist: number;
-  /** Sideways shift of the whole lower body after the twist. */
+  /** Sideways shift of the whole courier after the turns (puts the head on the machine's middle line). */
   shiftX: number;
+  /** Turn of the whole courier, head included, about the vertical axis through `pivot` (radians): points the face straight ahead. */
+  yaw?: number;
+  /** The vertical axis the turns happen about: the head's x and z. Defaults to the origin. */
+  pivot?: [number, number];
   /** Below this height (hip-relative) the legs are cut away. */
   cutY: number;
   /** The torso's half width and its front face: what is wider or reaches further forward is an arm. */
@@ -28,20 +32,22 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-function twistGeometry(src: THREE.BufferGeometry, twist: number, shiftX: number): THREE.BufferGeometry {
+function twistGeometry(src: THREE.BufferGeometry, pose: CourierPose): THREE.BufferGeometry {
   const g = src.clone();
   const p = g.getAttribute('position') as THREE.BufferAttribute;
   const n = g.getAttribute('normal') as THREE.BufferAttribute | undefined;
+  const [px, pz] = pose.pivot ?? [0, 0];
+  const yaw = pose.yaw ?? 0;
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i);
+    const x = p.getX(i) - px;
     const y = p.getY(i);
-    const z = p.getZ(i);
-    // full twist below the chest, none above the shoulders (the head keeps looking ahead)
+    const z = p.getZ(i) - pz;
+    // full twist below the chest, none above the shoulders; the yaw turns everything, so the face looks ahead
     const k = 1 - smooth(0.28, 0.6, y);
-    const a = twist * k;
+    const a = pose.twist * k + yaw;
     const c = Math.cos(a);
     const s = Math.sin(a);
-    p.setXYZ(i, x * c + z * s + shiftX * k, y, -x * s + z * c);
+    p.setXYZ(i, x * c + z * s + px + pose.shiftX, y, -x * s + z * c + pz);
     if (n) {
       const nx = n.getX(i);
       const nz = n.getZ(i);
@@ -79,9 +85,9 @@ function trim(src: THREE.BufferGeometry, keep: (x: number, y: number, z: number)
  * torso with the jacket, the head and the helmet. Returns new geometries; the loaded ones are left alone.
  */
 export function poseCourier(src: CourierGeos, pose: CourierPose): CourierGeos {
-  const body = twistGeometry(src.body, pose.twist, pose.shiftX);
-  const jacket = twistGeometry(src.jacket, pose.twist, pose.shiftX);
-  const helmet = twistGeometry(src.helmet, pose.twist, pose.shiftX);
+  const body = twistGeometry(src.body, pose);
+  const jacket = twistGeometry(src.jacket, pose);
+  const helmet = twistGeometry(src.helmet, pose);
   const torso = (x: number, y: number, z: number): boolean => {
     if (y < pose.cutY) return false; // legs and pelvis
     if (y > 0.66) return true; // neck, head

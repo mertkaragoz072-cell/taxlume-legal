@@ -344,7 +344,7 @@ function riderGeometry(C: Pal, seat: Seat, hat: Hat): THREE.BufferGeometry {
 }
 
 /** The hats for the Tripo courier: the same shapes, moved onto the model's helmet. */
-function modelHat(C: Pal, hat: Hat, model: GlbModel): THREE.BufferGeometry {
+function modelHat(C: Pal, hat: Hat, model: GlbModel, pose?: CourierPose): THREE.BufferGeometry {
   const b = new GeoBuilder();
   b.groundAO = 0;
   hatShapes(b, C, hat, (x, y, z) => new THREE.Vector3(x, y, z), new THREE.Vector3());
@@ -354,6 +354,13 @@ function modelHat(C: Pal, hat: Hat, model: GlbModel): THREE.BufferGeometry {
   g.translate(0, -1.06, -0.04);
   g.scale(model.headScale, model.headScale, model.headScale);
   g.translate(head.x, head.y, head.z);
+  if (pose) {
+    // the courier is turned to face ahead and moved onto the middle line: the hat goes with the head
+    const [px, pz] = pose.pivot ?? [0, 0];
+    g.translate(-px, 0, -pz);
+    g.rotateY(pose.yaw ?? 0);
+    g.translate(px + pose.shiftX, 0, pz);
+  }
   return g;
 }
 
@@ -633,7 +640,7 @@ export interface RiderLook {
 }
 
 /** How the Tripo courier is re-posed (see pose.ts): untwisted, arms and legs cut away (they are built in code). */
-const COURIER_POSE: CourierPose = { twist: 0.45, shiftX: 0, cutY: -0.1, halfW: 0.3, frontZ: -0.4 };
+const COURIER_POSE: CourierPose = { twist: 0.45, shiftX: -0.073, yaw: -0.34, pivot: [0.073, -0.189], cutY: -0.1, halfW: 0.3, frontZ: -0.4 };
 
 /** Builds the rider on their machine, facing -Z, standing on the road at the origin. */
 export function createRider(look: RiderLook = {}): Rider {
@@ -691,7 +698,7 @@ export function createRider(look: RiderLook = {}): Rider {
     lb.groundAO = 0;
     const H = m.seat.hip;
     limbs(lb, C, m.seat, (x, y, z) => new THREE.Vector3(x, y - H.y, z - H.z), H);
-    body.add(part(posed.body, 0xffffff), part(posed.jacket, C.jacket), part(posed.helmet, C.helmet), mesh(modelHat(C, hat, courier)), mesh(lb.build()));
+    body.add(part(posed.body, 0xffffff), part(posed.jacket, C.jacket), part(posed.helmet, C.helmet), mesh(modelHat(C, hat, courier, COURIER_POSE)), mesh(lb.build()));
   } else {
     body.add(mesh(riderGeometry(C, m.seat, hat)));
   }

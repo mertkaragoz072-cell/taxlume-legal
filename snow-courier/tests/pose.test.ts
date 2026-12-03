@@ -35,6 +35,19 @@ describe('the Tripo courier is re-posed for each machine', () => {
     expect(body.getIndex()!.count / 3).toBe(5);
   });
 
+  it('turns the whole courier about the pivot and moves it onto the middle line', () => {
+    const body = tri([[0.5, 1.0, -0.3]]); // a head point, 0.4 right of the pivot and 0.3 ahead of it
+    const empty = tri([]);
+    const posed = poseCourier(
+      { body, jacket: empty, helmet: empty },
+      { ...POSE, yaw: Math.PI / 2, pivot: [0.1, 0], shiftX: -0.1, cutY: -1, frontZ: -2 },
+    );
+    const p = posed.body.getAttribute('position');
+    // a quarter turn about (0.1, 0): (0.4, -0.3) becomes (-0.3, -0.4); then the pivot's x goes to 0
+    expect(Math.abs(p.getX(0) - -0.3)).toBeLessThan(1e-4);
+    expect(Math.abs(p.getZ(0) - -0.4)).toBeLessThan(1e-4);
+  });
+
   it('untwists the body below the shoulders but not the head', () => {
     const body = tri([
       [0, 0.0, -0.3],
