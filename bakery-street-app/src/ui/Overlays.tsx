@@ -29,45 +29,77 @@ function InfoPill({ text }: { text: string }) {
   const u = useU();
   return <View style={{ paddingHorizontal: u * 1.2, paddingVertical: u * 0.4, borderRadius: 99, backgroundColor: "rgba(201,154,97,.18)", borderWidth: u * 0.25, borderColor: "rgba(201,154,97,.45)" }}><Text allowFontScaling={false} style={{ color: C.brown, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{text}</Text></View>;
 }
-/** A section heading inside a panel: title, a fine line, a note on the right. */
-function Section({ title, note }: { title: string; note?: string }) {
+/** A section heading inside a panel: a coloured dot, the title and a soft note. */
+function Section({ title, note, dot = "#F5B841" }: { title: string; note?: string; dot?: string }) {
   const u = useU();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: u, marginTop: u * 0.6, paddingRight: u * 1.2 }}>
-      <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body) }}>{title}</Text>
-      <View style={{ flex: 1, height: u * 0.3, borderRadius: 99, backgroundColor: "rgba(201,154,97,.4)" }} />
-      {note ? <Text allowFontScaling={false} style={{ color: C.brown, fontFamily: FONT.regular, fontSize: fs(u, TYPE.small) }}>{note}</Text> : null}
+    <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1, marginTop: u * 1.2, paddingHorizontal: u * 0.4 }}>
+      <View style={{ width: u * 1.6, height: u * 1.6, borderRadius: 99, backgroundColor: dot }} />
+      <Text allowFontScaling={false} style={{ flex: 1, color: "#4B3020", fontFamily: FONT.bold, fontSize: fs(u, TYPE.heading) }}>{title}</Text>
+      {note ? <Text allowFontScaling={false} style={{ color: "#B08A66", fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{note}</Text> : null}
     </View>
   );
 }
-/** A goal or quest as a compact row: a round icon, the name with its reward, what to do and a slim progress bar; a big button only when it can be collected. */
+const TINTS = ["#FFF1C2", "#E3F3FF", "#FFE3EC", "#E2F6E7", "#F2E8FF", "#FFEFD9", "#E6F7F6"];
+const FILLS = ["#FFC94D", "#6CB8F0", "#F58AA8", "#6FCB8A", "#A98BE8", "#F5A35C", "#4FC2B8"];
+const tintIndex = (s: string) => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % TINTS.length; };
+
+/**
+ * A goal or quest as a bright card: a coloured icon tile, the name in big letters and what to do, a thick progress pill with the
+ * numbers inside, the rewards as separate chips, and a big button when it can be collected. A collected one folds into one quiet line.
+ */
 function GoalRow({ icon, name, text, progress, target, reward, complete, claimed, onClaim, big }: { icon: string; name: string; text: string; progress: number; target: number; reward: string; complete: boolean; claimed: boolean; onClaim: () => void; big?: boolean }) {
-  const u = useU(), f = Math.max(0, Math.min(1, progress / target)), ready = complete && !claimed;
+  const u = useU(), f = Math.max(0, Math.min(1, progress / target)), ready = complete && !claimed, k = tintIndex(name);
+  const chips = reward.split(" · ").filter(Boolean);
+  if (claimed) return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1.2, paddingVertical: u * 1, paddingHorizontal: u * 1.4, borderRadius: u * 2.6, backgroundColor: "rgba(255,255,255,0.6)" }}>
+      <View style={{ width: u * 6, height: u * 6, borderRadius: u * 1.8, alignItems: "center", justifyContent: "center", backgroundColor: "#E2F6E7" }}><Text allowFontScaling={false} style={{ fontSize: fs(u, TYPE.body) }}>✓</Text></View>
+      <Text allowFontScaling={false} numberOfLines={1} style={{ flex: 1, color: "#A07E60", fontFamily: FONT.bold, fontSize: fs(u, TYPE.body) }}>{name}</Text>
+      <Text allowFontScaling={false} style={{ color: "#6FB383", fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>Alındı</Text>
+    </View>
+  );
   return (
-    <View style={{ padding: u * 1.3, gap: u * 0.9, borderRadius: u * 2.2, backgroundColor: ready ? "#F4F8E8" : claimed ? "rgba(255,248,234,.6)" : "#FFFCF5", borderWidth: u * (ready ? 0.45 : 0.3), borderColor: ready ? C.green : big ? C.honey : "#EAD9B8", opacity: claimed ? 0.65 : 1,
-      shadowColor: "#5E3A20", shadowOpacity: claimed ? 0 : 0.12, shadowRadius: u * 0.8, shadowOffset: { width: 0, height: u * 0.4 } }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1.2 }}>
-        <View style={{ width: u * 9, height: u * 9, borderRadius: 99, alignItems: "center", justifyContent: "center", backgroundColor: ready ? C.greenPale : "#F6E8CC", borderWidth: u * 0.3, borderColor: ready ? C.green : "#E2C69B" }}>
-          <EmojiIcon emoji={icon} size={u * 5.6} />
+    <View style={{ padding: u * 1.8, gap: u * 1.3, borderRadius: u * 3.6, backgroundColor: ready ? "#ECF9EF" : "#FFFFFF", borderWidth: ready ? u * 0.45 : big ? u * 0.4 : 0, borderColor: ready ? "#7DD596" : "#FFD066",
+      shadowColor: "#C08850", shadowOpacity: 0.13, shadowRadius: u * 1.8, shadowOffset: { width: 0, height: u * 0.6 }, elevation: 2 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: u * 1.6 }}>
+        <View style={{ width: u * 12, height: u * 12, borderRadius: u * 3.2, alignItems: "center", justifyContent: "center", backgroundColor: ready ? "#CDEFD6" : TINTS[k] }}>
+          <EmojiIcon emoji={icon} size={u * 7.4} />
+          {ready ? <View style={{ position: "absolute", right: -u * 0.8, top: -u * 0.8, width: u * 4.2, height: u * 4.2, borderRadius: 99, backgroundColor: "#55BD74", alignItems: "center", justifyContent: "center", borderWidth: u * 0.4, borderColor: "#FFFFFF" }}><Text allowFontScaling={false} style={{ color: "#FFF", fontFamily: FONT.bold, fontSize: fs(u, TYPE.tiny) }}>✓</Text></View> : null}
         </View>
         <View style={{ flex: 1, gap: u * 0.4 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: u * 0.8 }}>
-            <Text allowFontScaling={false} numberOfLines={1} style={{ flex: 1, color: C.brownDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.heading) }}>{name}</Text>
-            <View style={{ paddingHorizontal: u * 1, paddingVertical: u * 0.25, borderRadius: 99, backgroundColor: claimed ? C.greenPale : "#FBEFD6", borderWidth: u * 0.25, borderColor: claimed ? C.greenLight : "#E8C98E" }}>
-              <Rich text={claimed ? "✓ Alındı" : reward} size={fs(u, TYPE.small)} style={{ color: claimed ? C.greenDark : C.honeyDark, fontFamily: FONT.bold }} />
-            </View>
-          </View>
-          <Text allowFontScaling={false} style={{ color: C.brown, fontFamily: FONT.regular, fontSize: fs(u, TYPE.small) }}>{text}</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: u * 0.8 }}>
-            <View style={{ flex: 1, height: u * 1.6, borderRadius: 99, backgroundColor: "#EFE1C6", overflow: "hidden" }}>
-              <View style={{ width: `${f * 100}%`, height: "100%", borderRadius: 99, backgroundColor: complete ? C.green : C.honey }} />
-            </View>
-            <Text allowFontScaling={false} style={{ minWidth: u * 9, textAlign: "right", color: complete ? C.greenDark : C.brown, fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{fmt(Math.min(progress, target))}/{fmt(target)}</Text>
-          </View>
+          <Text allowFontScaling={false} numberOfLines={2} style={{ color: "#4B3020", fontFamily: FONT.bold, fontSize: fs(u, 3.6), lineHeight: fs(u, 3.6) * 1.15 }}>{name}</Text>
+          <Text allowFontScaling={false} style={{ color: "#8A6A4E", fontFamily: FONT.regular, fontSize: fs(u, TYPE.body) }}>{text}</Text>
         </View>
+      </View>
+      <View style={{ height: u * 4.4, borderRadius: 99, backgroundColor: "#F3E9DC", overflow: "hidden", justifyContent: "center" }}>
+        <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.max(f > 0 ? 6 : 0, f * 100)}%`, borderRadius: 99, backgroundColor: complete ? "#7DD596" : FILLS[k] }} />
+        <Text allowFontScaling={false} style={{ textAlign: "center", color: "#4B3020", fontFamily: FONT.bold, fontSize: fs(u, TYPE.body) }}>{complete ? "Tamamlandı! 🎉" : `${fmt(Math.min(progress, target))} / ${fmt(target)}`}</Text>
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: u * 0.8 }}>
+        <Text allowFontScaling={false} style={{ color: "#B08A66", fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>Ödül</Text>
+        {chips.map((c, i) => (
+          <View key={i} style={{ paddingHorizontal: u * 1.4, paddingVertical: u * 0.6, borderRadius: 99, backgroundColor: "#FFF6DC" }}>
+            <Rich text={c} size={fs(u, TYPE.body)} style={{ color: "#7A4E1E", fontFamily: FONT.bold }} />
+          </View>
+        ))}
       </View>
       {ready ? <Btn label="🎁 Ödülü Al" onPress={onClaim} /> : null}
     </View>
+  );
+}
+/** The collected ones, folded under one line that opens them. */
+function DoneList({ items, render }: { items: any[]; render: (x: any) => React.ReactNode }) {
+  const u = useU();
+  const [open, setOpen] = useState(false);
+  if (!items.length) return null;
+  return (
+    <>
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityLabel={open ? "Tamamlananları gizle" : "Tamamlananları göster"}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: u, paddingVertical: u * 1.4, borderRadius: 99, backgroundColor: pressed ? "#F1E6D6" : "#F7EFE4", marginTop: u * 0.6 })}>
+        <Text allowFontScaling={false} style={{ color: "#8A6A4E", fontFamily: FONT.bold, fontSize: fs(u, TYPE.body) }}>{`✓ Tamamlananlar (${items.length}) ${open ? "▲" : "▼"}`}</Text>
+      </Pressable>
+      {open ? items.map(render) : null}
+    </>
   );
 }
 export function QuestPanel() {
@@ -129,19 +161,26 @@ export function QuestPanel() {
       <AdOffersCard />
       </> : null}
       {tab === "goals" ? <>
-      <Section title="Bugünün hedefleri" note={`${todays.filter((g) => g.claimed).length}/${todays.length} alındı`} />
+      <Section title="Bugünün hedefleri" note={`${todays.filter((g) => g.claimed).length}/${todays.length} alındı`} dot="#6CB8F0" />
       {todays.map((g) => <GoalRow key={g.id} icon={g.icon} name={g.name} text={`Bugün ${g.text}`} progress={g.progress} target={g.target} reward={`💰 ${fmt(g.gold)}`} complete={g.complete} claimed={g.claimed}
         onClaim={() => { const r = goals.claim(g.id); if (r.ok) act.toast(`🎁 ${g.name}: +${fmt(r.gold)} altın`, 2200); else act.warn(r.message); }} />)}
       {week ? <>
-        <Section title="Haftanın hedefi" note="Pazartesi yenilenir" />
+        <Section title="Haftanın hedefi" note="Pazartesi yenilenir" dot="#A98BE8" />
         <GoalRow icon={week.icon} name={week.name} text={`Bu hafta ${week.text}`} progress={week.progress} target={week.target} reward={`💰 ${fmt(week.gold)}`} complete={week.complete} claimed={week.claimed} big
           onClaim={() => { const r = goals.claimWeekly(); if (r.ok) act.toast(`🎁 ${week.name}: +${fmt(r.gold)} altın`, 2400); else act.warn(r.message); }} />
       </> : null}
       </> : null}
       {tab === "quests" ? <>
-      <Section title="Görevler" note={`${done}/${list.length} tamamlandı`} />
-      {list.map((s) => <GoalRow key={s.def.id} icon={s.def.icon} name={s.def.name} text={s.def.condition} progress={s.progress} target={s.def.target} reward={rewardText(s.def.reward)} complete={s.complete} claimed={s.claimed}
-        onClaim={() => { const r = quests.claim(s.def.id); if (r.ok) act.toast(`🎁 ${s.def.name}: ödül alındı${r.reward.gold ? ` · +${fmt(r.reward.gold)} altın` : ""}`, 2200); else act.warn(r.message); }} />)}
+      {(() => {
+        const row = (q: any) => <GoalRow key={q.def.id} icon={q.def.icon} name={q.def.name} text={q.def.condition} progress={q.progress} target={q.def.target} reward={rewardText(q.def.reward)} complete={q.complete} claimed={q.claimed}
+          onClaim={() => { const r = quests.claim(q.def.id); if (r.ok) act.toast(`🎁 ${q.def.name}: ödül alındı${r.reward.gold ? ` · +${fmt(r.reward.gold)} altın` : ""}`, 2200); else act.warn(r.message); }} />;
+        const ready = list.filter((q) => q.complete && !q.claimed), going = list.filter((q) => !q.complete), gone = list.filter((q) => q.claimed);
+        return <>
+          {ready.length ? <><Section title="Ödülü hazır" note={`${ready.length}`} dot="#55BD74" />{ready.map(row)}</> : null}
+          {going.length ? <><Section title="Devam eden" note={`${done}/${list.length} tamamlandı`} dot="#F5B841" />{going.map(row)}</> : null}
+          <DoneList items={gone} render={row} />
+        </>;
+      })()}
       <BranchCard />
       </> : null}
     </Sheet>
