@@ -9,7 +9,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 await page.goto('http://localhost:5173/?q=0');
 await page.waitForFunction(() => window.ready === true, null, { timeout: 90000 });
 await page.addStyleTag({ content: '#ui, #vignette, #speedfx { display: none !important; }' });
-for (let i = 0; i < 10; i++) {
+for (let i = 0; i < 16; i++) {
   await page.evaluate((i) => {
     const a = window.app;
     a.player.setSkin(i);

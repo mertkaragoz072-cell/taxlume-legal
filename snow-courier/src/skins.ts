@@ -26,4 +26,10 @@ export const SKINS: readonly Skin[] = [
   { id: 'frost', price: 2400, vehicle: 'snowmobile', hat: 'antlers', bike: 0x7fd0ff, bikeDark: 0x4ba3e0, jacket: 0xf4f6ff, jacketShade: 0xc9d9f0, helmet: 0x4ba3e0 },
   { id: 'santa', price: 1500, vehicle: 'scooter', hat: 'santa', bike: 0xd9433a, bikeDark: 0xa82d27, jacket: 0xe0443c, jacketShade: 0xb02a25, helmet: 0xf4f6ff, event: 'christmas' },
   { id: 'fireworks', price: 1500, vehicle: 'snowmobile', hat: 'crown', bike: 0x7a4cf0, bikeDark: 0x5230b8, jacket: 0xffc93c, jacketShade: 0xe0a21a, helmet: 0xff5d9a, event: 'newyear' },
+  { id: 'sunset', price: 700, vehicle: 'scooter', hat: 'pompom', bike: 0xff7a45, bikeDark: 0xd9552a, jacket: 0x5b3aa0, jacketShade: 0x452a80, helmet: 0xffd34d },
+  { id: 'forest', price: 1000, vehicle: 'moto', hat: 'antlers', bike: 0x2f7d4f, bikeDark: 0x1f5a37, jacket: 0xc9a36a, jacketShade: 0xa8824d, helmet: 0x2f7d4f },
+  { id: 'arctic', price: 1600, vehicle: 'snowmobile', hat: 'pompom', bike: 0xe8f4ff, bikeDark: 0xb7d3ea, jacket: 0x2a6fd0, jacketShade: 0x1f55a8, helmet: 0xffffff },
+  { id: 'berry', price: 550, vehicle: 'scooter', hat: 'santa', bike: 0x8a2a6a, bikeDark: 0x631c4c, jacket: 0xff9ec7, jacketShade: 0xe27aa8, helmet: 0x631c4c },
+  { id: 'midnight', price: 2200, vehicle: 'moto', hat: 'crown', bike: 0x1c2233, bikeDark: 0x0f1320, jacket: 0x00e0c0, jacketShade: 0x00a890, helmet: 0x1c2233 },
+  { id: 'aurora', price: 3000, vehicle: 'snowmobile', hat: 'crown', bike: 0x35e0a1, bikeDark: 0x1b9f78, jacket: 0x8a5cff, jacketShade: 0x6a3fd8, helmet: 0x35e0a1 },
 ];

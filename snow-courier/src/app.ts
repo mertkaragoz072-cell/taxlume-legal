@@ -36,6 +36,7 @@ import { CFG, laneX } from './core/config';
 import { PowerupView } from './render/powerups';
 import { POWER_COLORS } from './render/models/powerups';
 import { SKINS } from './skins';
+import { deliveryStars, starString } from './rating';
 import { ACHIEVEMENTS, applyRun, dayKey, emptyState, fixTotals, missionById, missionValue, rollDay, type MissionState } from './missions';
 
 export type Phase = 'loading' | 'menu' | 'playing' | 'paused' | 'dead' | 'replay';
@@ -1293,7 +1294,7 @@ export class App {
           break;
         case 'deliver':
           this.audio.deliver();
-          this.ui.toast(e.kind === 'hot' && e.late ? 'popCold' : 'delivered', [`+${e.reward}`, e.tip > 0 ? `+${e.tip} ${t(this.ui.lang, 'tip')}` : '', e.extra > 0 ? `+${e.extra} ${t(this.ui.lang, 'careful')}` : ''].filter(Boolean).join('  ·  '));
+          this.ui.toast(e.kind === 'hot' && e.late ? 'popCold' : 'delivered', [starString(deliveryStars(e)), `+${e.reward}`, e.tip > 0 ? `+${e.tip} ${t(this.ui.lang, 'tip')}` : '', e.extra > 0 ? `+${e.extra} ${t(this.ui.lang, 'careful')}` : ''].filter(Boolean).join('  ·  '));
           haptic('success');
           this.confetti(e.stop.side * CUSTOMER_X, 2.2, -(e.stop.s - g.p.s));
           break;
