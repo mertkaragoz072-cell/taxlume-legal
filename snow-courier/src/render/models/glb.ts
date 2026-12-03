@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // The files in public/models are embedded as base64 (npm run models), so the production build stays one offline HTML file.
 import { GLB_DATA } from './glb-data';
+import { nightUniform } from '../materials';
 
 /**
  * A machine made by Tripo: the body and (when the file has them) the two wheels as separate pieces. Facing -Z, standing
@@ -77,4 +78,37 @@ export async function preloadModels(): Promise<void> {
 /** The loaded model for a machine, or undefined when there is none (not loaded yet, in tests, or the file is missing). */
 export function glbModel(key: string): GlbModel | undefined {
   return cache.get(key);
+}
+
+const buildingMats = new Map<string, THREE.MeshStandardMaterial>();
+
+/**
+ * The material of a shop or a house made by Tripo: its own texture, lit by the scene. At night the bright warm parts of
+ * the texture (the lit windows, the string lights) glow, like the windows of the buildings built in code.
+ */
+export function buildingMaterial(key: string): THREE.MeshStandardMaterial | undefined {
+  const model = cache.get(key);
+  if (!model) return undefined;
+  let m = buildingMats.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ map: model.map, roughness: 0.85, metalness: 0 });
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uNight = nightUniform;
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+          #ifdef USE_MAP
+            vec3 tc = texture2D( map, vMapUv ).rgb;
+            float mx = max(tc.r, max(tc.g, tc.b));
+            float sat = mx - min(tc.r, min(tc.g, tc.b));
+            // bright and warm: a lit window or a bulb (snow is bright but hardly saturated)
+            float lit = smoothstep(0.62, 0.9, mx) * smoothstep(0.28, 0.5, sat) * step(tc.b, tc.r * 0.75);
+            totalEmissiveRadiance += tc * lit * uNight * 1.3;
+          #endif`,
+      );
+    };
+    m.customProgramCacheKey = () => 'building-glow';
+    buildingMats.set(key, m);
+  }
+  return m;
 }

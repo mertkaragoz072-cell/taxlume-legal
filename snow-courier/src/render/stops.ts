@@ -3,6 +3,7 @@ import { laneX } from '../core/config';
 import type { Game } from '../core/game';
 import type { Stop } from '../core/types';
 import { mats } from './materials';
+import { buildingMaterial, glbModel } from './models/glb';
 import { SHOULDER, RAISED_HAND } from './models/people';
 import { beamGeometry, beamMaterial, customerGeometry, deliveryStripGeometry, itemGeometry, padGeometry, parcelGeometry, stallGeometry, vendorGeometry } from './models/shop';
 
@@ -10,6 +11,12 @@ const SHOP_COLOR = 0xffb12e;
 const CUSTOMER_COLOR = 0x35e08a;
 /** Pavement position of stalls and customers (m from the centre line). */
 const STALL_X = 7.2;
+/** The shop made by Tripo for each kind of order (the order's item): its front stands at this distance from the centre line. */
+const SHOP_MODELS = ['shop-pizza', 'shop-tea', 'shop-cake', 'shop-bagel', 'shop-gift'];
+const SHOP_FRONT_X = 6.9;
+/** The customers' houses (one of four, by the stop's number) stand a little further back, behind the customer. */
+const HOUSE_MODELS = ['house-a', 'house-b', 'house-c', 'house-d'];
+const HOUSE_FRONT_X = 7.5;
 /** Where the customer stands, in the parking strip right beside the edge lane (exported: the confetti goes there). */
 export const CUSTOMER_X = 6.2;
 /** The shopkeeper waits in front of the counter, at the kerb, so the order is handed over right beside the lane. */
@@ -35,6 +42,8 @@ interface StopObj {
   tossAt?: number;
   thrown?: boolean;
   born: number;
+  /** Height of the floating icon above the ground (it rides above the building). */
+  bubbleY: number;
 }
 
 /** A parcel in the air: from one hand to another, both of which may be moving with the road. */
@@ -85,6 +94,22 @@ export class StopsView {
       this.customers.set(i, customerGeometry(i));
       this.vendors.set(i, vendorGeometry(i));
     }
+  }
+
+  /** A shop or a house made by Tripo, its front on the pavement side `frontX` m from the centre line, facing the road. */
+  private building(key: string, side: -1 | 1, frontX: number): { mesh: THREE.Mesh; height: number } | null {
+    const model = glbModel(key);
+    const mat = buildingMaterial(key);
+    if (!model || !mat) return null;
+    const geo = model.body;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const box = geo.boundingBox!;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.position.x = side * (frontX + (box.max.x - box.min.x) / 2);
+    mesh.rotation.y = side > 0 ? 0 : Math.PI;
+    return { mesh, height: box.max.y };
   }
 
   /** Sends the parcel through the air from `a` to `b` in `dur` seconds, rising by `arc` metres on the way. */
@@ -139,18 +164,26 @@ export class StopsView {
     bubble.scale.setScalar(stop.kind === 'shop' ? 2.4 : 2.0);
     bubble.castShadow = false;
     root.add(bubble);
-    const obj: StopObj = { root, bubble, beam: new THREE.Mesh(), born: time };
+    const obj: StopObj = { root, bubble, beam: new THREE.Mesh(), born: time, bubbleY: stop.kind === 'shop' ? 5.6 : 4.7 };
 
     if (stop.kind === 'shop') {
-      let sg = this.stalls.get(stop.id % 5);
-      if (!sg) this.stalls.set(stop.id % 5, (sg = stallGeometry(stop.id % 5)));
-      const stall = new THREE.Mesh(sg, mats.std);
-      stall.castShadow = true;
-      stall.scale.setScalar(1.2);
-      stall.position.x = stop.side * STALL_X;
-      stall.rotation.y = stop.side > 0 ? 0 : Math.PI;
-      root.add(stall);
-      bubble.position.set(stop.side * (STALL_X - 0.4), 5.6, 0);
+      const shopKey = SHOP_MODELS[stop.item % SHOP_MODELS.length];
+      const shop = this.building(shopKey, stop.side, SHOP_FRONT_X);
+      if (shop) {
+        root.add(shop.mesh);
+        obj.bubbleY = Math.max(5.6, shop.height + 1.4);
+      } else {
+        // no model for this shop: the market stall built in code
+        let sg = this.stalls.get(stop.id % 5);
+        if (!sg) this.stalls.set(stop.id % 5, (sg = stallGeometry(stop.id % 5)));
+        const stall = new THREE.Mesh(sg, mats.std);
+        stall.castShadow = true;
+        stall.scale.setScalar(1.2);
+        stall.position.x = stop.side * STALL_X;
+        stall.rotation.y = stop.side > 0 ? 0 : Math.PI;
+        root.add(stall);
+      }
+      bubble.position.set(stop.side * (STALL_X - 0.4), obj.bubbleY, 0);
       // Someone waits at the counter with the order in their hand.
       const v = stop.id % 4;
       let vg = this.vendors.get(v);
@@ -192,7 +225,10 @@ export class StopsView {
       figure.scale.setScalar(FIG);
       figure.position.x = stop.side * CUSTOMER_X;
       root.add(figure);
-      bubble.position.set(stop.side * (CUSTOMER_X - 0.2), 4.7, 0);
+      // the customer's house stands right behind them
+      const house = this.building(HOUSE_MODELS[stop.id % HOUSE_MODELS.length], stop.side, HOUSE_FRONT_X);
+      if (house) root.add(house.mesh);
+      bubble.position.set(stop.side * (CUSTOMER_X - 0.2), obj.bubbleY, 0);
       const strip = new THREE.Mesh(this.strip, mats.decal);
       strip.renderOrder = 2;
       root.add(strip);
@@ -233,7 +269,7 @@ export class StopsView {
       if (o.strip) o.strip.visible = !stop.done;
       if (active) {
         o.bubble.rotation.y = t * 1.6;
-        o.bubble.position.y = (stop.kind === 'shop' ? 5.6 : 4.7) + Math.sin(t * 2.4) * 0.22;
+        o.bubble.position.y = o.bubbleY + Math.sin(t * 2.4) * 0.22;
         const pulse = 1 + Math.sin(t * 4) * 0.04;
         o.beam.scale.set(pulse, 1, pulse);
       }
