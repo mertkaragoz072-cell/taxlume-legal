@@ -19,9 +19,9 @@
 | Copyright | 2026 Karagöz Studios |
 | Routing App Coverage File | boş |
 | Kategori | Oyunlar › Simülasyon, ikinci: Oyunlar › Gündelik |
-| Fiyat | Ücretsiz, uygulama içi satın alma yok |
-| Yaş | Tüm sorular "Yok" → 4+ |
-| Gizlilik | Data Not Collected |
+| Fiyat | Ücretsiz, uygulama içi satın alma yok; isteğe bağlı ödüllü reklam (AdMob) |
+| Yaş | Tüm sorular "Yok" → 4+ (reklam içerir: "Contains Ads" işaretlenir) |
+| Gizlilik (App Privacy) | Data Used to Track You: **Hayır**. Data Not Linked to You: **Identifiers › Device ID**, **Usage Data › Product Interaction**, **Diagnostics › Crash Data**; amaç: **Third-Party Advertising** (Google AdMob SDK'sı). Reklamlar kişiselleştirilmemiş istenir, takip izni sorulmaz. |
 
 ## Türkçe
 - Alt başlık: `Sevimli Kedi Kafesi Yönetimi`
@@ -47,7 +47,7 @@ Sık sorulanlar
 • Oyunu baştan başlatmak istiyorum: Oyun içinde Menü › Ayarlar › İlerlemeyi sıfırla.
 
 Gizlilik
-Cats & Bakery hiçbir kişisel veri toplamaz. Reklam, analiz aracı ya da hesap yoktur; oyun kaydın yalnızca telefonunda tutulur.
+Cats & Bakery'de hesap yoktur; oyun kaydın yalnızca telefonunda tutulur. Oyunda yalnızca senin istediğinde izlenen ödüllü reklamlar vardır (Google AdMob); reklamlar kişiselleştirilmemiştir.
 
 © 2026 Karagöz Studios
 ```
@@ -59,11 +59,13 @@ Karagöz Studios · Son güncelleme: 2026
 
 Cats & Bakery, Karagöz Studios tarafından geliştirilen bir mobil oyundur.
 
-Toplanan veriler: Hiçbir kişisel veri toplanmaz. Oyunda hesap, reklam, analiz ya da takip aracı yoktur.
+Toplanan veriler: Karagöz Studios hiçbir kişisel veri toplamaz; oyunda hesap ve analiz aracı yoktur.
+Reklamlar: Oyunda yalnızca oyuncunun kendi isteğiyle izlediği ödüllü reklamlar vardır; hiçbir reklam kendiliğinden açılmaz. Reklamlar Google AdMob tarafından, kişiselleştirilmemiş olarak gösterilir. AdMob reklamı göstermek ve sahtekârlığı önlemek için cihaz tanımlayıcısı, yaklaşık konum (IP adresinden) ve reklamla etkileşim gibi bilgileri işleyebilir. Avrupa Ekonomik Alanı ve Birleşik Krallık'ta oyun açılırken Google'ın onay formu gösterilir. Ayrıntılar: https://policies.google.com/technologies/ads
+Takip: Uygulama seni başka şirketlerin uygulama ve sitelerinde takip etmez; bu yüzden takip izni istenmez.
 Oyun kaydı: İlerlemen yalnızca kendi cihazında saklanır ve hiçbir sunucuya gönderilmez.
 Bildirimler: Hatırlatmalar cihazında yerel olarak oluşturulur; izin vermek isteğe bağlıdır ve Ayarlar'dan kapatılabilir.
 Paylaşım: Kafe kartpostalını yalnızca sen paylaşmayı seçersen, telefonunun paylaşım menüsüyle gönderilir.
-Çocuklar: Oyun her yaşa uygundur ve çocuklardan veri toplamaz.
+Çocuklar: Oyun her yaşa uygundur. Reklamlar kişiselleştirilmemiş ve aileye uygun içerikle sınırlı istenir.
 
 İletişim: support@karagozstudios.com
 Web: https://karagozstudios.com/

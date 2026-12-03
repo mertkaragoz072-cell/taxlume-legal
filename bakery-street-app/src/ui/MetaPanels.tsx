@@ -5,6 +5,7 @@ import { Animated, Easing, Image, Platform, Pressable, ScrollView, Text, useWind
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ASSET_MODULES } from "../generated/assetModules";
 import { NINE, RESCUE_GIFT, TOUR_DONE } from "../game/rescue.js";
+import { watchRewarded } from "../runtime/ads";
 import { INGREDIENTS } from "../data/economy.js";
 import { useRefresh, useWorld } from "../runtime/context";
 import { Bar, Btn, Card, Meta, Sheet, Title } from "./kit";
@@ -123,6 +124,7 @@ export function GemShopPanel() {
       {GEM_SHOP.filter((d) => d.kind === "perk").map(item)}
       <Text allowFontScaling={false} style={{ color: C.terracottaDark, fontFamily: FONT.bold, fontSize: fs(u, TYPE.body), marginTop: u }}>Yardımcılar</Text>
       {GEM_SHOP.filter((d) => d.kind === "use").map(item)}
+      <AdOffersCard only={["gems"]} />
     </Sheet>
   );
 }
@@ -524,5 +526,44 @@ export function GuideCard() {
         </View>
       </View>
     </Animated.View>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------- rewarded ads
+/** "Reklam izle, ödül kazan": only ever by the player's own tap; each offer says what it pays and how many are left today. */
+export function AdOffersCard({ only }: { only?: string[] }) {
+  const { world, act } = useWorld();
+  const { ads } = world, u = useU();
+  const [busy, setBusy] = React.useState<string | null>(null);
+  useRefresh();
+  if (!ads) return null;
+  const list = (ads.list() as any[]).filter((o) => !only || only.includes(o.def.id));
+  const watch = async (id: string) => {
+    if (busy) return;
+    setBusy(id); act.sfx("tap");
+    const r = await watchRewarded();
+    setBusy(null);
+    if (r === "earned") {
+      const g = ads.grant(id);
+      if (g.ok) { act.sfx("claim"); act.buzz([30, 40, 30]); act.toast(g.gold ? `💰 +${fmt(g.gold)} altın, teşekkürler!` : g.gems ? `💎 +${g.gems} elmas, teşekkürler!` : g.rush ? "⚡ Makinelerdeki her şey hazır!" : "🎁 Bir sürpriz kutusu daha açabilirsin!", 2600); }
+      else act.warn(g.message);
+    } else if (r === "closed") act.toast("Reklam sonuna kadar izlenmedi, ödül verilmedi.", 2400);
+    else act.toast("Şu an gösterilecek reklam yok. Biraz sonra tekrar dene.", 2600);
+  };
+  return (
+    <Card left={<EmojiIcon emoji="🎬" size={u * 7} />}>
+      <Title name="Reklam izle, ödül kazan" note="isteğe bağlı" />
+      <Meta tone="muted" text="Kısa bir reklamı sonuna kadar izlersen ödülü hemen alırsın. Hiçbir reklam kendiliğinden açılmaz." />
+      {list.map((o) => (
+        <View key={o.def.id} style={{ flexDirection: "row", alignItems: "center", gap: u * 1.2, paddingVertical: u * 0.6, borderTopWidth: 1, borderTopColor: "rgba(170,130,90,0.14)" }}>
+          <Text allowFontScaling={false} style={{ fontSize: fs(u, TYPE.heading) }}>{o.def.icon}</Text>
+          <View style={{ flex: 1 }}>
+            <Text allowFontScaling={false} style={{ color: "#4B3020", fontFamily: FONT.bold, fontSize: fs(u, TYPE.small) }}>{o.def.desc(world.game)}</Text>
+            <Text allowFontScaling={false} style={{ color: "#B08A66", fontFamily: FONT.regular, fontSize: fs(u, TYPE.tiny) }}>{o.ok ? `bugün ${o.left} kez daha` : o.reason}</Text>
+          </View>
+          <Btn small variant={o.ok ? "alt" : "plain"} disabled={!o.ok || !!busy} label={busy === o.def.id ? "…" : "🎬 İzle"} onPress={() => watch(o.def.id)} />
+        </View>
+      ))}
+    </Card>
   );
 }

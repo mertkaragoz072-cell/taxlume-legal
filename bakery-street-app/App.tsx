@@ -15,6 +15,7 @@ import { Feedback } from "./src/runtime/feedback";
 import { WorldProvider, useRefresh, type Actions } from "./src/runtime/context";
 import { GameView } from "./src/runtime/GameView";
 import { NativeStorage } from "./src/runtime/storage";
+import { initAds } from "./src/runtime/ads";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { mark } from "./src/runtime/startup";
 import { createWorld, type SceneId, type World } from "./src/runtime/world";
@@ -115,6 +116,7 @@ function App() {
         if (Platform.OS === "web") (window as any).__world = w;   // development screenshots only
         mark("oyun kuruluyor");
         setWorld(w);
+        setTimeout(() => { void initAds(); }, 3000);           // the ad SDK starts after the game is on screen (never slows the start)
       } catch (e) { setError(String(e)); }
       finally { SplashScreen.hideAsync().catch(() => {}); }
     })();

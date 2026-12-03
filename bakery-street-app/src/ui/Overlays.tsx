@@ -12,7 +12,7 @@ import { useRefresh, useWorld } from "../runtime/context";
 import { Bar, Btn, Card, Chip, Meta, Pips, Sheet, Title } from "./kit";
 import { EmojiIcon, GameIcon, Rich } from "./icons";
 import { C, FONT, fmt, fs, useU, TYPE } from "./theme";
-import { CalendarCard, HintBar, ProjectsSection, RescueCard, TownVitalityCard, SeasonCard, StoryCard, metaClaimable } from "./MetaPanels";
+import { AdOffersCard, CalendarCard, HintBar, ProjectsSection, RescueCard, TownVitalityCard, SeasonCard, StoryCard, metaClaimable } from "./MetaPanels";
 import { BranchCard, CollectAll, DeliveryCard, LuckCard, PopularityCard, DishCard, SpecialOrderCard, ThemeCard, WeekendCard } from "./LifePanels";
 import { askPermission } from "../runtime/notify";
 
@@ -126,6 +126,7 @@ export function QuestPanel() {
       <DeliveryCard />
       <WeekendCard />
       <SeasonCard />
+      <AdOffersCard />
       </> : null}
       {tab === "goals" ? <>
       <Section title="Bugünün hedefleri" note={`${todays.filter((g) => g.claimed).length}/${todays.length} alındı`} />

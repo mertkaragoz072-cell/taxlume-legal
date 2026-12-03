@@ -17,6 +17,7 @@ import { validateBranch } from './branch.js';
 import { validateMeta } from './meta.js';
 import { validateRescue } from './rescue.js';
 import { validateTownLife } from './townlife.js';
+import { validateAds } from './ads.js';
 
 // Persistent save: validation, versioning, backup of unreadable saves and failure reporting. DOM-free (storage is injected).
 // Saved: gold, ingredient stock, product stock, upgrade levels and running production jobs
@@ -83,6 +84,7 @@ export function validate(raw, game) {
   const meta = game.meta ? validateMeta(raw.meta) : undefined;
   const rescue = game.rescue ? validateRescue(raw.rescue) : undefined;
   const townLife = game.townLife ? validateTownLife(raw.townLife) : undefined;
+  const ads = game.ads ? validateAds(raw.ads) : undefined;
   const quests = game.quests ? validateQuests(raw.quests, game.quests.defs) : undefined;
   const upgrades = {};
   for (const [id, def] of Object.entries(game.upgradesDef)) {
@@ -114,7 +116,7 @@ export function validate(raw, game) {
   }
   const queueMax = game.cafe ? game.cafe.cfg.queueMax + (shop ? game.shop.queueBonusFor(shop.owned) : 0) : 0;     // the waiting area the SAVED shop state has bought, not the one in memory now
   const cafe = game.cafe ? validateCafe(raw.cafe, game, game.cafe.cfg, game.cafe.looks, queueMax) : null;
-  return { gold: raw.gold, gems, profile, ingredients, products, jobs, queue, chefOn: raw.chefOn !== false, upgrades, stats, quests, daily, progression, town, research, exploration, shop, album, till, goals, life, achievements, branch, meta, rescue, townLife, cafe: cafe?.state, cafeRepaired: cafe?.repaired ?? 0 };
+  return { gold: raw.gold, gems, profile, ingredients, products, jobs, queue, chefOn: raw.chefOn !== false, upgrades, stats, quests, daily, progression, town, research, exploration, shop, album, till, goals, life, achievements, branch, meta, rescue, townLife, ads, cafe: cafe?.state, cafeRepaired: cafe?.repaired ?? 0 };
 }
 
 export class SaveManager {

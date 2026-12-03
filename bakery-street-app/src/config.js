@@ -21,9 +21,19 @@ export const TEXT = {
 // Starting values of a new game (saves replace them). energy / maxEnergy are not used by any system and are hidden in the HUD.
 export const PLAYER = {
   gold: 0,
-  gems: 865,
+  gems: 0,
   energy: 120,
   maxEnergy: 120,
+};
+
+/**
+ * Rewarded ads (AdMob). Only Google's TEST units until the real ones are set: test ads show "Test Ad" and pay nobody.
+ * Replace with the ad unit ids from the AdMob console (Apps › Cats & Bakery › Ad units › Rewarded) before the release build,
+ * and the app ids in app.json (react-native-google-mobile-ads plugin).
+ */
+export const ADS = {
+  rewardedIos: 'ca-app-pub-3940256099942544/1712485313',
+  rewardedAndroid: 'ca-app-pub-3940256099942544/5224354917',
 };
 
 export const NAV = [
