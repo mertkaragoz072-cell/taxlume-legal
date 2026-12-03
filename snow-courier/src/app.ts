@@ -110,6 +110,7 @@ export class App {
     this.stage.setShadows(true, QUALITY[0].shadowSize);
     this.stage.setFx(QUALITY[0].fx);
     this.cam = new CameraRig(this.stage.camera);
+    this.env.camera = this.stage.camera;
     this.atmosphere = new Atmosphere(this.stage, this.snow, this.drift);
     this.stage.scene.add(this.headlight.group, this.env.group, this.traffic.group, this.stops.group, this.powerups.group, this.coins.mesh, this.trail.mesh, this.player.root, this.companion.root, this.drone.root, this.hazards.group, this.fx.points, this.snow.points, this.drift.points);
 

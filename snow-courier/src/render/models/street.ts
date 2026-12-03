@@ -9,7 +9,9 @@ import { CFG } from '../../core/config';
 import { cityBuilding, pineGroup, skyscraper, villageHouse, type Builders } from './buildings';
 import { stampCar } from './vehicles';
 import { buildHarborSide, buildLakeSide } from './scenery';
-import { bench, cone, giftBox, hydrant, lampPost, mailbox, newsStand, pineTree, snowPile, trafficLight, trashBin } from './props';
+import { glbModel, modelSize } from './glb';
+import type { Placement } from '../placed';
+import { bench, cone, fence, giftBox, hydrant, lampPost, mailbox, newsStand, pineTree, snowPile, trafficLight, trashBin } from './props';
 
 export type Theme = 'village' | 'downtown' | 'lake' | 'harbor';
 
@@ -21,6 +23,8 @@ export interface SideGeo {
   wall?: THREE.BufferGeometry;
   /** Additive pools of light on the ground under lamps and shop windows. */
   pool?: THREE.BufferGeometry;
+  /** Tripo models (buildings, parked cars, trees, lamps) standing on this side: drawn instanced by the Environment. */
+  placed?: Placement[];
 }
 
 const L = LAYOUT.chunk;
@@ -42,10 +46,14 @@ export function buildSide(theme: Theme, seed: number, shadows: boolean, kerb = f
   const B: Builders = { b, g, w, p: pl };
 
   // --- Buildings along the block (and the soft shadows they throw across the street) ---
+  const placed: Placement[] = [];
+  const keys = theme === 'village' ? VILLAGE_MODELS : CITY_MODELS;
+  const modelled = keys.every((k) => glbModel(k));
+  if (modelled) streetModels(theme, keys, rng, b, d, shadows, placed);
   let z = -rng.range(0, 1.5);
   const minLen = theme === 'village' ? 11 : 8;
   const maxLen = theme === 'village' ? 14 : 13;
-  while (z > -L + 6) {
+  while (!modelled && z > -L + 6) {
     let len = rng.range(minLen, maxLen);
     if (z - len < -L - 2) len = -L - z + rng.range(0, 1.5);
     const zc = z - len / 2;
@@ -71,8 +79,11 @@ export function buildSide(theme: Theme, seed: number, shadows: boolean, kerb = f
   // --- Sidewalk furniture --------------------------------------------------
   const curbX = LAYOUT.curbOut + 0.55;
   const lampZ = -rng.range(4, 12);
-  b.place(curbX, 0, lampZ, 0, 1, () => lampPost(b, g, -1));
-  b.place(curbX, 0, lampZ - 20, 0, 1, () => lampPost(b, g, -1));
+  const lampModel = !!glbModel('prop-lamp');
+  for (const lz of [lampZ, lampZ - 20]) {
+    if (lampModel) placed.push({ key: 'prop-lamp', x: curbX, z: lz, facade: true });
+    else b.place(curbX, 0, lz, 0, 1, () => lampPost(b, g, -1));
+  }
   // the light of the lamps lies on the pavement and the road edge below them (at night)
   for (const lz of [lampZ, lampZ - 20]) pl.pool(curbX - 1.0, lz, 3.6, 3.9, 0xffe3a0, 0.34);
   if (theme === 'downtown') {
@@ -97,7 +108,9 @@ export function buildSide(theme: Theme, seed: number, shadows: boolean, kerb = f
   // Street trees in the downtown, decorated pines in the village
   for (let i = 0; i < (theme === 'downtown' ? 2 : 1); i++) {
     const zz = -rng.range(3, L - 3);
-    b.place(LAYOUT.sidewalkOut - 0.9, 0, zz, 0, 0.62, () => pineTree(b, g, 1, true, rng.next()));
+    const tilt = rng.next();
+    if (glbModel('prop-tree')) placed.push({ key: 'prop-tree', x: LAYOUT.sidewalkOut - 0.9, z: zz, scale: 0.7 + tilt * 0.12, yaw: tilt * 6 });
+    else b.place(LAYOUT.sidewalkOut - 0.9, 0, zz, 0, 0.62, () => pineTree(b, g, 1, true, tilt));
   }
 
   // --- Parked, snowed-in cars in the parking strip -----------------------
@@ -108,7 +121,10 @@ export function buildSide(theme: Theme, seed: number, shadows: boolean, kerb = f
     if (!want || kerb) continue;
     const zz = -(i + 0.5) * 6.4 - rng.range(-0.4, 0.4);
     const kind = rng.chance(0.6) ? 'sedan' : 'suv';
-    stampCar(b, g, kind, rng.pick(PAL.carBodies), 6.15, zz, rng.range(-0.04, 0.04), 1);
+    const paint = rng.pick(PAL.carBodies);
+    const yaw = rng.range(-0.04, 0.04);
+    if (glbModel(`car-${kind}`)) placed.push({ key: `car-${kind}`, x: 6.15, z: zz, yaw, color: paint });
+    else stampCar(b, g, kind, paint, 6.15, zz, yaw, 1);
   }
 
   // --- Snow banks along the curb ---------------------------------------
@@ -116,7 +132,35 @@ export function buildSide(theme: Theme, seed: number, shadows: boolean, kerb = f
     const zz = -rng.range(0, L);
     b.sphere(rng.range(0.45, 0.9), LAYOUT.curbOut - 0.1 + rng.range(-0.1, 0.3), 0.0, zz, PAL.snow, { sy: 0.42, sx: 0.9, seg: 7, ao: 0.1, noGround: true });
   }
-  return { std: b.build(), glow: g.build(), decal: d.build(), wall: w.build(), pool: pl.build() };
+  return { std: b.build(), glow: g.build(), decal: d.build(), wall: w.build(), pool: pl.build(), placed };
+}
+
+const VILLAGE_MODELS = ['street-vil1', 'street-vil2', 'street-vil3'];
+const CITY_MODELS = ['street-city1', 'street-city2', 'street-city3'];
+
+/**
+ * The buildings of one block made by Tripo, side by side along the chunk: each one a placed model (drawn instanced), with
+ * its soft shadow across the street and, in the village, a fence along the pavement and drifts in the yard.
+ */
+function streetModels(theme: Theme, keys: string[], rng: Rng, b: GeoBuilder, d: GeoBuilder, shadows: boolean, placed: Placement[]): void {
+  let z = -rng.range(0, 1.5);
+  for (;;) {
+    const fits = keys.filter((k) => z - modelSize(k)!.w * 0.92 >= -L);
+    if (!fits.length) break;
+    const key = rng.pick(fits);
+    const size = modelSize(key)!;
+    const s = Math.min(rng.range(0.92, 1.08), (z + L) / size.w);
+    const len = size.w * s;
+    const zc = z - len / 2;
+    const F = LAYOUT.facade + (theme === 'village' ? rng.range(0.6, 2.2) : 0.1);
+    placed.push({ key, x: F + (size.d * s) / 2, z: zc, scale: s, facade: true });
+    if (shadows) shadowFor(d, F, zc, len, size.h * s);
+    if (theme === 'village') {
+      b.place(LAYOUT.sidewalkOut + 0.5, 0, zc, 0, 1, () => fence(b, len + 1));
+      for (let i = 0; i < 3; i++) b.sphere(rng.range(0.4, 0.8), F - rng.range(0.4, 1.6), 0, zc + rng.range(-len / 2, len / 2), PAL.snow, { sy: 0.45, seg: 7, ao: 0.1, noGround: true });
+    }
+    z -= len + (theme === 'village' ? rng.range(0.8, 2.6) : rng.range(0, 1.0));
+  }
 }
 
 function shadowFor(d: GeoBuilder, x: number, zc: number, len: number, h: number): void {

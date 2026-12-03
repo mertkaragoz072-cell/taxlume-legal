@@ -3,11 +3,28 @@ import type { Game } from '../core/game';
 import type { Obstacle, Pickup } from '../core/types';
 import { mergePair } from './geom';
 import { mats } from './materials';
+import { PAL } from './palette';
+import { glbModel, modelMaterial } from './models/glb';
 import { vehicleGeometry, type CarKind } from './models/vehicles';
 import { obstacleGeo } from './models/props';
 import { coinFaceTexture } from './textures';
 
 const CAR_KINDS = new Set(['sedan', 'suv', 'van', 'truck', 'crosscar', 'plow']);
+
+/** The Tripo model that stands in for an obstacle, with its material, when there is one (the built-in shape is the fallback). */
+function modelFor(o: Obstacle): { geometry: THREE.BufferGeometry; material: THREE.Material } | undefined {
+  let key: string | undefined;
+  let color = 0xffffff;
+  if (o.kind === 'crosscar') key = o.variant % 2 ? 'car-suv' : 'car-sedan';
+  else if (CAR_KINDS.has(o.kind) && o.kind !== 'plow') key = `car-${o.kind}`;
+  else if (o.kind === 'snowman') key = 'obs-snowman';
+  else if (o.kind === 'grandma') key = 'obs-grandma';
+  else if (o.kind === 'dog') key = 'obs-dog';
+  if (key?.startsWith('car-')) color = PAL.carBodies[o.variant % PAL.carBodies.length];
+  const model = key ? glbModel(key) : undefined;
+  const material = key ? modelMaterial(key, color) : undefined;
+  return model && material ? { geometry: model.body, material } : undefined;
+}
 
 function geometryFor(o: Obstacle): THREE.BufferGeometry {
   if (o.kind === 'crosscar') {
@@ -120,8 +137,9 @@ export class TrafficView {
         m = this.pool.pop() ?? new THREE.Mesh(undefined, mats.std);
         m.userData.sig = sig;
         m.rotation.set(0, 0, 0); // pooled meshes must not inherit a snowman's / grandma's pose
-        m.geometry = geometryFor(o);
-        m.material = CAR_KINDS.has(o.kind) ? mats.car : mats.std;
+        const model = modelFor(o);
+        m.geometry = model?.geometry ?? geometryFor(o);
+        m.material = model?.material ?? (CAR_KINDS.has(o.kind) ? mats.car : mats.std);
         m.castShadow = o.kind !== 'crosswalk' && o.kind !== 'ramp' && o.kind !== 'megaramp';
         m.receiveShadow = o.kind !== 'crosswalk';
         this.live.set(o.id, m);

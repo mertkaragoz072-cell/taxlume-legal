@@ -93,6 +93,8 @@ describe('geometry budgets (triangles)', () => {
     const limits: [string, number, number][] = [['scooter', 6000, 600_000], ['moto', 6000, 600_000], ['snowmobile', 6000, 600_000], ['rider', 5000, 600_000]];
     // the shops and the customers' houses: one body each, nothing else
     for (const n of ['shop-pizza', 'shop-tea', 'shop-cake', 'shop-bagel', 'shop-gift', 'house-a', 'house-b', 'house-c', 'house-d']) if (GLB_DATA[n]) limits.push([n, 6000, 600_000]);
+    // the street: buildings, cars, trees, lamps and the three obstacles that have a model (drawn instanced, so many at once)
+    for (const n of Object.keys(GLB_DATA)) if (/^(street|car|prop|obs)-/.test(n)) limits.push([n, 6000, 600_000]);
     for (const [name, maxTris, maxBytes] of limits) {
       // the embedded copy (npm run models writes it from public/models), so this also checks that it is there
       const bin = Uint8Array.from(atob(GLB_DATA[name]), (c) => c.charCodeAt(0));
@@ -108,7 +110,7 @@ describe('geometry budgets (triangles)', () => {
       const names = json.nodes.map((x: { name: string }) => x.name);
       expect(names, name).toContain('body');
       if (name === 'rider') expect(names, name).toEqual(expect.arrayContaining(['jacket', 'helmet', 'head']));
-      else if (name.startsWith('shop-') || name.startsWith('house-')) expect(names, name).toEqual(['body']);
+      else if (/^(shop|house|street|car|prop|obs)-/.test(name)) expect(names, name).toEqual(['body']);
       else if (name !== 'snowmobile') expect(names, name).toEqual(expect.arrayContaining(['wheel_front', 'wheel_rear']));
     }
   });

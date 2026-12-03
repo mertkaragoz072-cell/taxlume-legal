@@ -112,3 +112,30 @@ export function buildingMaterial(key: string): THREE.MeshStandardMaterial | unde
   }
   return m;
 }
+
+const plainMats = new Map<string, THREE.MeshStandardMaterial>();
+
+/**
+ * A plain lit material with the model's own texture, for the cars, the obstacles and anything else that does not glow.
+ * `color` multiplies the texture: the cars are painted white in the model, so it is their paint.
+ */
+export function modelMaterial(key: string, color = 0xffffff): THREE.MeshStandardMaterial | undefined {
+  const model = cache.get(key);
+  if (!model) return undefined;
+  const id = `${key}:${color}`;
+  let m = plainMats.get(id);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ map: model.map, color, roughness: 0.7, metalness: 0.05 });
+    plainMats.set(id, m);
+  }
+  return m;
+}
+
+/** Width (z), depth (x) and height (y) of a street model in metres, as it stands in the game (front towards -x). */
+export function modelSize(key: string): { w: number; d: number; h: number } | undefined {
+  const model = cache.get(key);
+  if (!model) return undefined;
+  if (!model.body.boundingBox) model.body.computeBoundingBox();
+  const b = model.body.boundingBox!;
+  return { w: b.max.z - b.min.z, d: b.max.x - b.min.x, h: b.max.y - b.min.y };
+}

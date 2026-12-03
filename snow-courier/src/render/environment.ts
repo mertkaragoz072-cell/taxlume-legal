@@ -8,6 +8,7 @@ import { mats, nightUniform, withSparkle } from './materials';
 import { asphaltTexture, snowMaps, snowTexture, snowyPavementTexture, tireTrackTexture, wallMaps, wetRoadMap } from './textures';
 import { buildGroundPlanes, buildRoadParts, buildSide, type RoadParts, type SideGeo, type Theme } from './models/street';
 import { buildTunnel, type TunnelPiece } from './models/scenery';
+import { PlacedLayer, type Placement } from './placed';
 
 const L = LAYOUT.chunk;
 const SIDE_VARIANTS = 4;
@@ -32,6 +33,10 @@ const ZONES: readonly Theme[] = ['village', 'downtown', 'lake', 'harbor'];
 /** The endless street: recycles a ring of pre-built chunks, swapping themes every zone. */
 export class Environment {
   readonly group = new THREE.Group();
+  /** The Tripo buildings, cars, trees and lamps of every chunk, instanced. */
+  private placed = new PlacedLayer();
+  /** The camera that looks at the street: the placed models it cannot see are not drawn. */
+  camera?: THREE.Camera;
   private chunks = new Map<number, THREE.Group>();
   /** Which kerb of each chunk is kept clear (bit 1: left, bit 2: right). */
   private masks = new Map<number, number>();
@@ -80,6 +85,7 @@ export class Environment {
     const wallMaterial = (m: ReturnType<typeof wallMaps>): THREE.MeshStandardMaterial =>
       new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normal, normalScale: new THREE.Vector2(0.9, 0.9), vertexColors: true, roughness: 0.9, metalness: 0 });
     this.wallMats = { village: wallMaterial(wallMaps('siding', 9)), downtown: wallMaterial(wallMaps('brick', 5)), harbor: wallMaterial(wallMaps('metal', 13)) };
+    this.group.add(this.placed.group);
     this.tracksMat = new THREE.MeshBasicMaterial({
       map: tireTrackTexture(),
       transparent: true,
@@ -161,6 +167,13 @@ export class Environment {
       c.position.z = -(k * L - playerS);
       for (const m of (c.userData.poolMeshes as THREE.Mesh[] | undefined) ?? []) m.visible = night;
     }
+    this.placed.begin(this.camera);
+    for (const c of this.chunks.values()) {
+      for (const side of (c.userData.placed as { list: Placement[]; mirror: boolean }[] | undefined) ?? []) {
+        for (const p of side.list) this.placed.add(p, side.mirror, c.position.z);
+      }
+    }
+    this.placed.end();
     for (const [k, c] of this.chunks) {
       if (k < k0 - BEHIND || k > k0 + AHEAD) {
         this.group.remove(c);
@@ -218,6 +231,8 @@ export class Environment {
     // the pools of lamp light only count at night: they are not drawn at all by day (see update)
     const poolMeshes: THREE.Mesh[] = [];
     chunk.userData.poolMeshes = poolMeshes;
+    const placedSides: { list: Placement[]; mirror: boolean }[] = [];
+    chunk.userData.placed = placedSides;
     const addSide = (side: SideGeo, mirror: boolean): void => {
       const g = new THREE.Group();
       g.add(mesh(mergeCached(side, 'side'), mats.std, true));
@@ -234,6 +249,7 @@ export class Environment {
         d.renderOrder = 2;
         g.add(d);
       }
+      if (side.placed?.length) placedSides.push({ list: side.placed, mirror });
       if (mirror) g.scale.x = -1;
       chunk.add(g);
     };
