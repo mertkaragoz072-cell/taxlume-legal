@@ -69,8 +69,16 @@ export function buildSide(theme: Theme, seed: number, shadows: boolean, kerb = f
 
   // --- Backdrop: skyline or forest ---------------------------------------
   if (theme === 'downtown') {
-    skyscraper(B, rng, rng.range(26, 34), -rng.range(5, L - 5));
-    if (rng.chance(0.6)) skyscraper(B, rng, rng.range(40, 54), -rng.range(5, L - 5));
+    // Tripo towers (instanced, lit windows at night) when they are loaded, boxes built in code otherwise
+    const towers = ['street-sky1', 'street-sky2', 'street-sky3'].filter((k) => glbModel(k));
+    const tower = (x: number, z: number): void => {
+      if (!towers.length) return skyscraper(B, rng, x, z);
+      const key = rng.pick(towers);
+      const sc = rng.range(26, 54) / 40;
+      placed.push({ key, x: x + ((modelSize(key)?.d ?? 15) * sc) / 2 - 4, z, scale: sc, facade: true });
+    };
+    tower(rng.range(26, 34), -rng.range(5, L - 5));
+    if (rng.chance(0.6)) tower(rng.range(40, 54), -rng.range(5, L - 5));
   } else {
     pineGroup(B, rng, 26, -rng.range(6, L - 6), 4);
     pineGroup(B, rng, 34, -rng.range(6, L - 6), 4);

@@ -12,17 +12,22 @@ export interface Placement {
   /** Turn about the vertical axis (on the right-hand side). */
   yaw?: number;
   scale?: number;
+  /** Height of the model's foot above the ground (m): ice, a quay, a tunnel floor. */
+  y?: number;
   /** Paint: multiplies the texture (the cars are white in the model). */
   color?: number;
   /** Faces the road: turned half way round on the left-hand side instead of mirrored. */
   facade?: boolean;
 }
 
+/** Models that do not glow at night (cars, containers, the crane, boats, skaters, the ship): the plain lit material. */
+const PLAIN = /^(car-|prop-(container|crane|boat|skater|ship))/;
+
 const CAPACITY = 96;
 /** Beyond this the model is behind the camera. */
 const BEHIND = 24;
 /** Further ahead than this a model is drawn with its light version (`<key>-lo`, the same texture), when there is one. */
-const NEAR = 42;
+const NEAR = 60;
 
 /**
  * Every placed model in the scene, one InstancedMesh per kind: a whole street of buildings costs a handful of draw
@@ -59,7 +64,7 @@ export class PlacedLayer {
       const bs = model0.body.boundingSphere!;
       const k = p.scale ?? 1;
       // a margin for the camera having moved since its matrices were last updated
-      this.sphere.set(this.dummy.position.set(mirror ? -p.x : p.x, bs.center.y * k, z), bs.radius * k * 1.1 + 1.5);
+      this.sphere.set(this.dummy.position.set(mirror ? -p.x : p.x, (p.y ?? 0) + bs.center.y * k, z), bs.radius * k * 1.1 + 1.5);
       if (!this.frustum.intersectsSphere(this.sphere)) return;
     }
     const far = z < -NEAR ? glbModel(`${p.key}-lo`) : undefined;
@@ -67,7 +72,7 @@ export class PlacedLayer {
     let im = this.meshes.get(id);
     if (!im) {
       const model = far ?? model0;
-      const mat = p.key.startsWith('car-') ? modelMaterial(p.key) : buildingMaterial(p.key);
+      const mat = PLAIN.test(p.key) ? modelMaterial(p.key) : buildingMaterial(p.key);
       if (!model || !mat) return;
       im = new THREE.InstancedMesh(model.body, mat, CAPACITY);
       im.frustumCulled = false;
@@ -81,7 +86,7 @@ export class PlacedLayer {
     if (n >= CAPACITY) return;
     const yaw = p.yaw ?? 0;
     const d = this.dummy;
-    d.position.set(mirror ? -p.x : p.x, 0, z);
+    d.position.set(mirror ? -p.x : p.x, p.y ?? 0, z);
     d.rotation.set(0, mirror ? (p.facade ? Math.PI - yaw : -yaw) : yaw, 0);
     d.scale.setScalar(p.scale ?? 1);
     d.updateMatrix();

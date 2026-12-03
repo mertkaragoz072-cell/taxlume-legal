@@ -358,7 +358,7 @@ check('claiming the daily bonus pays gold and closes the calendar', (await page.
 await page.evaluate(() => { const a = window.app; a.profile.totalCoins = 800; a.profile.spent = 0; a.profile.owned = [0]; a.profile.skin = 0; a.toMenu(); });
 await tapSelector('#btnGarage');
 await page.waitForTimeout(300);
-check('the garage opens and lists the outfits', (await page.locator('#skinGrid .skin').count()) === 10 && (await page.locator('#walletAmt').textContent()) === '800');
+check('the garage opens and lists the outfits', (await page.locator('#skinGrid .skin').count()) === 16 && (await page.locator('#walletAmt').textContent()) === '800');
 await page.locator('#skinGrid .skin').nth(2).tap();
 await page.waitForTimeout(200);
 let prof = await page.evaluate(() => ({ skin: window.app.profile.skin, owned: window.app.profile.owned, wallet: window.app.wallet }));

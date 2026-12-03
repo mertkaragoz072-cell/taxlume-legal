@@ -7,6 +7,8 @@ import { shell, stations } from './bikeloft';
 import { WALL_TILE } from '../textures';
 import { fence, giftBox, lampPost, lightString, pineTree, snowPile } from './props';
 import { pineGroup } from './buildings';
+import { glbModel, modelSize } from './glb';
+import type { Placement } from '../placed';
 import type { SideGeo } from './street';
 
 const L = LAYOUT.chunk;
@@ -63,6 +65,13 @@ export function buildLakeSide(seed: number): SideGeo {
   const b = new GeoBuilder();
   const g = b.g;
   const d = new GeoBuilder();
+  const placed: Placement[] = [];
+  // Tripo models for the huts, the skaters and the boat when they are loaded, the shapes built in code otherwise
+  const hutModels = !!glbModel('prop-hut-a') && !!glbModel('prop-hut-b');
+  const addSkater = (x: number, z: number, ry: number): void => {
+    if (glbModel('prop-skater')) placed.push({ key: 'prop-skater', x, z, y: 0.2, yaw: ry });
+    else skater(b, rng, x, z, ry);
+  };
   curbSide(b, g, rng);
   b.place(LAYOUT.sidewalkOut + 0.4, 0, -L / 2, 0, 1, () => fence(b, L));
   // Dark fishing holes and jagged cracks in the ice (each a zigzag of thin pale strips, some branching)
@@ -102,13 +111,16 @@ export function buildLakeSide(seed: number): SideGeo {
   if (rng.chance(0.7)) {
     const jz = -rng.range(10, L - 10);
     jetty(b, g, 13.4, 19, jz, 0.35);
-    rowBoat(b, 17, 0.12, jz + 2.8, Math.PI / 2 + rng.range(-0.3, 0.3), rng.pick([0x2c5f8e, 0x9b3a2e, 0xc9822f]));
+    const by = Math.PI / 2 + rng.range(-0.3, 0.3);
+    if (glbModel('prop-boat')) placed.push({ key: 'prop-boat', x: 17, z: jz + 2.8, y: 0.12, yaw: by });
+    else rowBoat(b, 17, 0.12, jz + 2.8, by, rng.pick([0x2c5f8e, 0x9b3a2e, 0xc9822f]));
   }
   // Two huts on the ice with a fishing hole in front, a pine, and sometimes a lit Christmas tree
   for (let i = 0; i < 2; i++) {
     const hz = -((i + 0.5) * (L / 2)) + rng.range(-4, 4);
     const hx = rng.range(17, 27);
-    b.place(hx, 0.1, hz, rng.range(-0.2, 0.2), 1, () => iceHut(b, g, rng));
+    if (hutModels) placed.push({ key: i % 2 ? 'prop-hut-a' : 'prop-hut-b', x: hx, z: hz, y: 0.1, yaw: rng.range(-0.2, 0.2), facade: true });
+    else b.place(hx, 0.1, hz, rng.range(-0.2, 0.2), 1, () => iceHut(b, g, rng));
     b.cyl(0.5, 0.5, 0.02, hx - 3, 0.2, hz + 1, 0x27517f, { seg: 10, ...flat });
     giftBox(b, hx - 2.4, hz - 1.4, 0.5, rng.pick([PAL.red, 0x2f8fd0, 0xf0a030]), PAL.frame);
   }
@@ -129,12 +141,12 @@ export function buildLakeSide(seed: number): SideGeo {
       }
       lightString(g, b, { x: rx + sx * 5.1, y: 3.6, z: rz - 7.4 }, { x: rx + sx * 5.1, y: 3.6, z: rz + 7.4 }, 0.5, seed + sx);
     }
-    for (let i = 0; i < 2; i++) skater(b, rng, rx + rng.range(-3.5, 3.5), rz + rng.range(-5, 5), rng.range(0, 6.28));
+    for (let i = 0; i < 2; i++) addSkater(rx + rng.range(-3.5, 3.5), rz + rng.range(-5, 5), rng.range(0, 6.28));
   }
   // Little pines along the shore road
   for (let i = 0; i < 4; i++) b.place(rng.range(12.4, 15.5), 0.1, -rng.range(2, L - 2), 0, rng.range(0.6, 0.95), () => pineTree(b, g, 1, rng.chance(0.4), rng.next()));
   // Skaters, a snowman, snow lumps
-  for (let i = 0; i < 3; i++) skater(b, rng, rng.range(13, 32), -rng.range(2, L - 2), rng.range(0, 6.28));
+  for (let i = 0; i < 3; i++) addSkater(rng.range(13, 32), -rng.range(2, L - 2), rng.range(0, 6.28));
   b.place(rng.range(12, 15), 0.1, -rng.range(3, L - 3), 0, 1, () => {
     b.sphere(0.6, 0, 0.55, 0, SNOW, { seg: 9, ao: 0.1 });
     b.sphere(0.44, 0, 1.4, 0, SNOW, { seg: 9, ao: 0.05 });
@@ -147,12 +159,18 @@ export function buildLakeSide(seed: number): SideGeo {
   b.sphere(20, 58, -4, -rng.range(8, L - 8), SNOW, { sy: 0.5, sx: 1.1, seg: 9, ao: 0.1, noGround: true });
   // String lights between the lamps, as if along a skating rink
   lightString(g, b, { x: LAYOUT.curbOut + 0.55, y: 5.6, z: -3 }, { x: LAYOUT.curbOut + 0.55, y: 5.6, z: -L + 3 }, 0.9, seed);
-  return { std: b.build(), glow: g.build(), decal: d.build() };
+  return { std: b.build(), glow: g.build(), decal: d.build(), placed };
 }
 
 // ---------------------------------------------------------------------------
 // The harbour
 // ---------------------------------------------------------------------------
+
+/** The model's container is grey: the paint is a lighter tint of the stock colour so the texture still reads. */
+function tintOf(c: number): number {
+  const mix = (v: number): number => Math.min(255, Math.round(v + (255 - v) * 0.5));
+  return (mix((c >> 16) & 255) << 16) | (mix((c >> 8) & 255) << 8) | mix(c & 255);
+}
 
 const CONTAINERS = [0x9b3a2e, 0x2c5f8e, 0xc9822f, 0x2f6b4a, 0xdfe4ec, 0x6a4a8e, 0x2f8c8a, 0x7a4a36];
 
@@ -276,6 +294,7 @@ export function buildHarborSide(seed: number): SideGeo {
   const w = new GeoBuilder();
   w.uvScale = 1 / WALL_TILE;
   const pl = new GeoBuilder();
+  const placed: Placement[] = [];
   curbSide(b, g, rng);
   // The quay: a wide slab with a snowy top, bollards and rubber bumpers along its edge
   const x0 = LAYOUT.sidewalkOut;
@@ -288,27 +307,50 @@ export function buildHarborSide(seed: number): SideGeo {
   }
   // Container stacks near the road, a warehouse behind them; sometimes a crane
   const kind = rng.int(0, 2);
+  const boxModel = glbModel('prop-container') ? modelSize('prop-container') : undefined;
   let z = -rng.range(1.5, 4);
   while (z > -L + 7) {
     const stack = rng.int(1, 3);
     const len = rng.pick([6, 6, 4.5]);
-    for (let k = 0; k < stack; k++) container(b, w, 14 + rng.range(-0.1, 0.1), 0.7 + k * 2.55, z - len / 2, rng.pick(CONTAINERS), len);
+    for (let k = 0; k < stack; k++) {
+      const colour = rng.pick(CONTAINERS);
+      if (boxModel) {
+        const sc = len / 5.2;
+        placed.push({ key: 'prop-container', x: 14 + rng.range(-0.1, 0.1), z: z - len / 2, y: 0.64 + k * boxModel.h * sc, scale: sc, color: tintOf(colour) });
+      } else container(b, w, 14 + rng.range(-0.1, 0.1), 0.7 + k * 2.55, z - len / 2, colour, len);
+    }
     z -= len + rng.range(0.5, 3);
   }
-  if (kind === 0) warehouse(b, g, w, rng, 21, -rng.range(10, L - 10), rng.range(12, 18));
-  else if (kind === 1) b.place(18.5, 0.6, -L / 2 + rng.range(-6, 6), 0, 1, () => gantryCrane(b, g, 0, 0));
+  if (kind === 0) {
+    const hall = glbModel('street-warehouse') && glbModel('street-office');
+    if (hall) {
+      // a warehouse or the harbour office, its front towards the road
+      const key = rng.chance(0.55) ? 'street-warehouse' : 'street-office';
+      const sz = modelSize(key) ?? { w: 11, d: 8, h: 6 };
+      const sc = rng.range(0.9, 1.1);
+      placed.push({ key, x: 15.9 + (sz.d * sc) / 2, z: -rng.range(10, L - 10), y: 0.6, scale: sc, facade: true });
+    } else warehouse(b, g, w, rng, 21, -rng.range(10, L - 10), rng.range(12, 18));
+  } else if (kind === 1) {
+    if (glbModel('prop-crane')) placed.push({ key: 'prop-crane', x: 19.5, z: -L / 2 + rng.range(-6, 6), y: 0.6 });
+    else b.place(18.5, 0.6, -L / 2 + rng.range(-6, 6), 0, 1, () => gantryCrane(b, g, 0, 0));
+  }
   else {
     // a Christmas tree on the quay and a pile of presents for the ships
     b.place(18, 0.6, -rng.range(8, L - 8), 0, 1.7, () => pineTree(b, g, 1, true, rng.next()));
     for (let i = 0; i < 3; i++) giftBox(b, 16.5 + rng.range(-1, 1), -rng.range(4, L - 4), rng.range(0.7, 1.1), rng.pick([PAL.red, 0x2f8fd0, 0xf0a030]), PAL.frame);
   }
   // Out on the water: a ship or a few ice floes and buoys
-  if (rng.chance(0.65)) ship(b, g, w, rng, rng.range(33, 38), -L / 2 + rng.range(-8, 8));
+  if (rng.chance(0.65)) {
+    if (glbModel('prop-ship')) placed.push({ key: 'prop-ship', x: rng.range(33, 38), z: -L / 2 + rng.range(-8, 8), y: -0.2, yaw: rng.chance(0.5) ? 0 : Math.PI });
+    else ship(b, g, w, rng, rng.range(33, 38), -L / 2 + rng.range(-8, 8));
+  }
   else {
     // no ship: a jetty with a rowing boat tied up beside it
     const jz = -rng.range(8, L - 8);
     jetty(b, g, 25, 38, jz, 0.55);
-    rowBoat(b, 31, 0.0, jz + 2.8, Math.PI / 2 + rng.range(-0.15, 0.15), rng.pick([0x2c5f8e, 0x9b3a2e, 0x2f6b4a]));
+    const by = Math.PI / 2 + rng.range(-0.15, 0.15);
+    if (glbModel('prop-boat')) placed.push({ key: 'prop-boat', x: 31, z: jz + 2.8, y: 0, yaw: by });
+    else rowBoat(b, 31, 0.0, jz + 2.8, by, rng.pick([0x2c5f8e, 0x9b3a2e, 0x2f6b4a]));
   }
   // lamp light on the quay at night
   for (const lz of [-6, -26]) pl.pool(x0 + 1.2, lz, 3.4, 4, 0xffe3a0, 0.26);
@@ -328,7 +370,7 @@ export function buildHarborSide(seed: number): SideGeo {
     for (let k = 0; k < 3; k++) b.cyl(0.3, 0.3, 0.9, 11.4 + (k % 2) * 0.62, 0.6 + 0.45, dz + k * 0.5, [0xb5483f, 0x2f6b8e, 0x3a4050][(i + k) % 3], { seg: 8, ao: 0.15, noGround: true });
     b.box(0.5, 0.06, 0.5, 11.7, 1.55, dz + 0.5, SNOW, flat);
   }
-  return { std: b.build(), glow: g.build(), decal: d.build(), wall: w.build(), pool: pl.build() };
+  return { std: b.build(), glow: g.build(), decal: d.build(), wall: w.build(), pool: pl.build(), placed };
 }
 
 // ---------------------------------------------------------------------------
