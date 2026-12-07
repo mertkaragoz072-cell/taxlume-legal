@@ -38,7 +38,7 @@ not knowingly collect personal data from children.
 will be posted with a new "Last updated" date.
 
 **Contact.** Questions about this policy can be sent to:
-mertkaragoz072@gmail.com
+support@karagozstudios.com
 
 ---
 
@@ -80,4 +80,4 @@ iletmediği için hiçbir veriyi üçüncü taraflarla paylaşmaz.
 sürüm yeni bir "Son güncelleme" tarihiyle yayınlanır.
 
 **İletişim.** Bu politikayla ilgili sorular için:
-mertkaragoz072@gmail.com
+support@karagozstudios.com

@@ -1,12 +1,12 @@
 # Zoomdrop — Support
 
-Contact: **mertkaragoz072@gmail.com** · [Privacy Policy](PRIVACY.md)
+Contact: **support@karagozstudios.com** · [Privacy Policy](PRIVACY.md)
 
 [English](#english) · [Türkçe](#türkçe)
 
 ## English
 
-**Getting help.** Email mertkaragoz072@gmail.com. Please tell us your device, iOS version, and what you were doing when the problem happened.
+**Getting help.** Email support@karagozstudios.com. Please tell us your device, iOS version, and what you were doing when the problem happened.
 
 **I lost my progress.** Progress is saved on your device only. Deleting the game removes it, and we have no copy to restore from.
 
@@ -16,7 +16,7 @@ Contact: **mertkaragoz072@gmail.com** · [Privacy Policy](PRIVACY.md)
 
 ## Türkçe
 
-**Yardım.** mertkaragoz072@gmail.com adresine yaz. Cihazını, iOS sürümünü ve sorun olduğunda ne yaptığını belirt.
+**Yardım.** support@karagozstudios.com adresine yaz. Cihazını, iOS sürümünü ve sorun olduğunda ne yaptığını belirt.
 
 **İlerlemem kayboldu.** İlerlemen yalnızca cihazında saklanır. Oyunu silmek bunu siler; bizde yedeği yoktur.
 

@@ -1,12 +1,12 @@
 # Lucky Shovel — Support
 
-Contact: **mertkaragoz072@gmail.com** · [Privacy Policy](PRIVACY.md)
+Contact: **support@karagozstudios.com** · [Privacy Policy](PRIVACY.md)
 
 [English](#english) · [Türkçe](#türkçe)
 
 ## English
 
-**Getting help.** Email mertkaragoz072@gmail.com. Please tell us your device, iOS version, and what you were doing when the problem happened.
+**Getting help.** Email support@karagozstudios.com. Please tell us your device, iOS version, and what you were doing when the problem happened.
 
 **How do I play?** Walk with the left joystick, look around by dragging on the right side and hold DIG to dig. Follow the metal detector at the top of the screen: the bars fill up as you get closer to a buried treasure. Tap TAKE to pick up a find, then sell it at the Desert Tent. Look at a sand pile and tap COLLECT to gather the sand you dug up and sell it by the ton.
 
@@ -20,7 +20,7 @@ Contact: **mertkaragoz072@gmail.com** · [Privacy Policy](PRIVACY.md)
 
 ## Türkçe
 
-**Yardım.** mertkaragoz072@gmail.com adresine yaz. Cihazını, iOS sürümünü ve sorun olduğunda ne yaptığını belirtirsen hızlı yardımcı oluruz.
+**Yardım.** support@karagozstudios.com adresine yaz. Cihazını, iOS sürümünü ve sorun olduğunda ne yaptığını belirtirsen hızlı yardımcı oluruz.
 
 **Nasıl oynanır?** Sol joystick ile yürü, sağ tarafı kaydırarak etrafına bak, kazmak için KAZ'a basılı tut. Ekranın üstündeki dedektörü izle: gömülü hazineye yaklaştıkça çubuk dolar. Buluntuyu AL ile topla, Sahra Çadırı'nda sat. Bir kum yığınına bakıp TOPLA'ya basarak kazdığın kumu toplayabilir, tonla satabilirsin.
 

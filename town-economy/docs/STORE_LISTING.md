@@ -327,7 +327,7 @@ repository, not a URL, so the policy is also published as a page:
 | ------------------ | ------------------------------------------------------------------------------ |
 | Privacy policy URL | `https://mertkaragoz072-cell.github.io/taxlume-legal/golden-town-privacy.html` |
 | Support URL        | `https://mertkaragoz072-cell.github.io/taxlume-legal/golden-town-support.html` |
-| Support email      | `mertkaragoz072@gmail.com`                                                     |
+| Support email      | `support@karagozstudios.com`                                                     |
 
 Those two pages live at the repository root as `golden-town-privacy.html` and
 `golden-town-support.html`, in the same flat layout and house style as the

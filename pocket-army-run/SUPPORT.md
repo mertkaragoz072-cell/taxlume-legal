@@ -1,12 +1,12 @@
 # Pocket Army Run — Support
 
-Contact: **mertkaragoz072@gmail.com** · [Privacy Policy](PRIVACY.md)
+Contact: **support@karagozstudios.com** · [Privacy Policy](PRIVACY.md)
 
 [English](#english) · [Türkçe](#türkçe)
 
 ## English
 
-**Getting help.** Email mertkaragoz072@gmail.com. Please tell us your device, iOS version, and what you were doing when the problem happened.
+**Getting help.** Email support@karagozstudios.com. Please tell us your device, iOS version, and what you were doing when the problem happened.
 
 **I lost my progress.** Progress (level, coins, costumes, rank) is saved on your device only. Uninstalling the app or clearing its data deletes it, and we have no copy to restore from.
 
@@ -18,7 +18,7 @@ Contact: **mertkaragoz072@gmail.com** · [Privacy Policy](PRIVACY.md)
 
 ## Türkçe
 
-**Yardım.** mertkaragoz072@gmail.com adresine yaz. Cihazını, iOS sürümünü ve sorun olduğunda ne yaptığını belirt.
+**Yardım.** support@karagozstudios.com adresine yaz. Cihazını, iOS sürümünü ve sorun olduğunda ne yaptığını belirt.
 
 **İlerlemem kayboldu.** İlerlemen (seviye, coin, kostüm, rütbe) yalnızca cihazında saklanır. Uygulamayı silmek ya da verilerini temizlemek bunları siler; bizde yedeği yoktur.
 

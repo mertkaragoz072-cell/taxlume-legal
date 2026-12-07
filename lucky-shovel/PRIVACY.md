@@ -1,6 +1,6 @@
 # Lucky Shovel — Privacy Policy
 
-Effective date: 2026-12-04 · Developer: Karagöz Studios · Contact: mertkaragoz072@gmail.com
+Effective date: 2026-12-04 · Developer: Karagöz Studios · Contact: support@karagozstudios.com
 
 [English](#english) · [Türkçe](#türkçe)
 
@@ -20,7 +20,7 @@ Effective date: 2026-12-04 · Developer: Karagöz Studios · Contact: mertkarago
 
 **Changes.** If this policy changes, the new version will be posted on this page with a new effective date.
 
-**Contact.** mertkaragoz072@gmail.com
+**Contact.** support@karagozstudios.com
 
 ## Türkçe
 
@@ -38,4 +38,4 @@ Effective date: 2026-12-04 · Developer: Karagöz Studios · Contact: mertkarago
 
 **Değişiklikler.** Bu politika değişirse yeni hali yeni yürürlük tarihiyle bu sayfada yayınlanır.
 
-**İletişim.** mertkaragoz072@gmail.com
+**İletişim.** support@karagozstudios.com
