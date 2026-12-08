@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState, Modal, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../components/AppText";
 import { useEconomyContext } from "../economy/EconomyContext";
+import { usePurchases } from "../iap/PurchasesContext";
 import { FONT } from "../theme";
 import { createAdmobProvider } from "./admobProvider";
 import { interstitialDue } from "./interstitialSchedule";
@@ -16,6 +17,9 @@ export interface RewardedAdProvider {
   /** a full-screen ad between two moments of play; resolves true if one was shown.
    * Absent when the build has no interstitial ad unit, so none is ever shown. */
   showInterstitial?(): Promise<boolean>;
+  /** whether the law wants the player to be able to reopen the consent form */
+  privacyOptionsRequired?(): Promise<boolean>;
+  showPrivacyOptions?(): Promise<void>;
 }
 
 interface AdsValue {
@@ -26,12 +30,15 @@ interface AdsValue {
    * the last ad of any kind) and the build has one. The caller decides whether
    * this is a good moment (see isNaturalBreak). Resolves true if one was shown. */
   maybeShowInterstitial: () => Promise<boolean>;
+  /** reopens the ad consent form; null where there is nothing to choose */
+  showPrivacyOptions: (() => void) | null;
 }
 
 const AdsContext = createContext<AdsValue>({
   available: false,
   showRewarded: async () => false,
   maybeShowInterstitial: async () => false,
+  showPrivacyOptions: null,
 });
 
 /** No real network yet. EXPO_PUBLIC_ADS_MOCK=1 turns on a pretend ad (a few
@@ -70,6 +77,25 @@ export function AdsProvider({
     return () => sub.remove();
   }, []);
 
+  // A player who bought "remove ads" sees no full-screen ad; the "watch an ad"
+  // offers stay, since the player asks for those.
+  const { noAds } = usePurchases();
+
+  const [privacyRequired, setPrivacyRequired] = useState(false);
+  useEffect(() => {
+    if (!provider || provider === "mock") return;
+    let cancelled = false;
+    provider
+      .privacyOptionsRequired?.()
+      .then((required) => {
+        if (!cancelled) setPrivacyRequired(required);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [provider]);
+
   const showRewarded = useCallback(async (): Promise<boolean> => {
     if (!provider) return false;
     let ok: boolean;
@@ -88,7 +114,7 @@ export function AdsProvider({
   }, [provider]);
 
   const maybeShowInterstitial = useCallback(async (): Promise<boolean> => {
-    if (!provider) return false;
+    if (!provider || noAds) return false;
     if (provider !== "mock" && !provider.showInterstitial) return false;
     if (!interstitialDue(Date.now(), lastAdAt.current)) return false;
     // Claim the slot first so two triggers in a row cannot both show one.
@@ -106,11 +132,16 @@ export function AdsProvider({
     // Restart the clock when it ended, so the next one is a full interval away.
     if (shown) lastAdAt.current = Date.now();
     return shown;
-  }, [provider]);
+  }, [provider, noAds]);
+
+  const showPrivacyOptions = useMemo(() => {
+    if (!privacyRequired || !provider || provider === "mock") return null;
+    return () => void provider.showPrivacyOptions?.().catch(() => {});
+  }, [privacyRequired, provider]);
 
   const value = useMemo<AdsValue>(
-    () => ({ available: provider !== null, showRewarded, maybeShowInterstitial }),
-    [provider, showRewarded, maybeShowInterstitial]
+    () => ({ available: provider !== null, showRewarded, maybeShowInterstitial, showPrivacyOptions }),
+    [provider, showRewarded, maybeShowInterstitial, showPrivacyOptions]
   );
 
   return (

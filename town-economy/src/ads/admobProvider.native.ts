@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import {
   AdEventType,
   AdsConsent,
+  AdsConsentPrivacyOptionsRequirementStatus,
   InterstitialAd,
   MobileAds,
   RewardedAd,
@@ -71,6 +72,14 @@ export function createAdmobProvider(): RewardedAdProvider | null {
   if (interstitialId) void preloadInterstitial();
 
   const provider: RewardedAdProvider = {
+    privacyOptionsRequired: async () => {
+      await start();
+      const info = await AdsConsent.getConsentInfo();
+      return info.privacyOptionsRequirementStatus === AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
+    },
+    showPrivacyOptions: async () => {
+      await AdsConsent.showPrivacyOptionsForm();
+    },
     showRewarded: () => {
       if (!rewardedId) return Promise.resolve(false);
       return start().then((ok) => {

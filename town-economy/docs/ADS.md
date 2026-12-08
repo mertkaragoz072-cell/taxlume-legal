@@ -23,7 +23,8 @@ Never on the title screen, during the tutorial or Merve's guide, while a decisio
 request, offer, summary, reward or rank-up is up, or after the game is over
 (`src/ads/interstitialSchedule.ts`, `maybeShowInterstitial` in `AdsContext.tsx`). The ad is
 loaded ahead of time; when none is ready nothing is shown. Without an interstitial ad unit
-id in the build, none is ever shown.
+id in the build, none is ever shown. A player who bought "remove ads" or the starter
+pack sees none either (see `IAP.md`); the rewarded ads stay available to them.
 
 ## Which ad network answers
 

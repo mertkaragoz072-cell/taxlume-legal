@@ -10,16 +10,19 @@ import {
   PendingImprovement,
 } from "../economy/construction";
 import { useClock } from "../hooks/useClock";
+import { usePurchases } from "../iap/PurchasesContext";
 import { FONT } from "../theme";
 import { Text } from "./AppText";
 import { GoldButton } from "./PanelKit";
 
 /** What an improvement under construction looks like in its card: a countdown,
- * a thin progress bar, and (when an ad can be shown) the button that takes five
- * minutes off, or finishes it outright when five minutes or less are left. */
+ * a thin progress bar, and the buttons that take five minutes off (or finish it
+ * outright when five minutes or less are left): watching an ad, when one can be
+ * shown, or spending a bought time skip. With no skips left, a way to the shop. */
 export function BuildStatus({ item, kind }: { item: PendingImprovement; kind: ImprovementKind }) {
   const { t, skipImprovement } = useEconomyContext();
   const ads = useAds();
+  const shop = usePurchases();
   const now = useClock(1000);
   const remaining = Math.max(0, item.readyAt - now);
   const finishes = remaining <= AD_SKIP_MS;
@@ -36,6 +39,19 @@ export function BuildStatus({ item, kind }: { item: PendingImprovement; kind: Im
           height={30}
           onPress={() => void ads.showRewarded().then((ok) => ok && skipImprovement(kind))}
         />
+      )}
+      {remaining > 0 && shop.skips > 0 && (
+        <GoldButton
+          label={t(finishes ? "build.useSkipFinish" : "build.useSkip", { n: shop.skips })}
+          height={30}
+          onPress={() => {
+            // Not for something that finished since the last redraw.
+            if (item.readyAt > Date.now() && shop.spendSkip()) skipImprovement(kind);
+          }}
+        />
+      )}
+      {remaining > 0 && shop.skips === 0 && shop.available && (
+        <GoldButton label={t("build.getSkips")} height={30} onPress={shop.openShop} />
       )}
     </View>
   );

@@ -37,6 +37,8 @@ import { MerchantOfferModal } from "./src/components/MerchantOfferModal";
 import { ONBOARDING_STEPS } from "./src/economy/onboarding";
 import { useAds } from "./src/ads/AdsContext";
 import { isNaturalBreak } from "./src/ads/interstitialSchedule";
+import { PurchasesProvider, usePurchases } from "./src/iap/PurchasesContext";
+import { ShopModal } from "./src/components/ShopModal";
 import { modalQueue } from "./src/economy/modalQueue";
 import { MiniQuestStrip } from "./src/components/MiniQuestStrip";
 import { NextGoalStrip } from "./src/components/NextGoalStrip";
@@ -129,6 +131,7 @@ function Game() {
     hydrated,
   } = useEconomyContext();
   const { maybeShowInterstitial } = useAds();
+  const { shopOpen } = usePurchases();
   const sounds = useSoundEffects();
   const [screen, setScreen] = useState<ScreenId>("market");
   const [questHubOpen, setQuestHubOpen] = useState(false);
@@ -368,6 +371,7 @@ function Game() {
     nameModalVisible ||
     speedBoostModalVisible ||
     doctrineModalVisible ||
+    shopOpen ||
     caravanTutorialActive ||
     Boolean(
       state.pendingDecision ||
@@ -649,6 +653,7 @@ function Game() {
               onCancel={() => setNameModalVisible(false)}
             />
 
+            <ShopModal />
             <DoctrineModal visible={doctrineModalVisible} onClose={() => setDoctrineModalVisible(false)} />
             <SpeedBoostModal
               visible={speedBoostModalVisible}
@@ -713,9 +718,11 @@ export default function App() {
     <ErrorBoundary>
       <EconomyProvider>
         <GuildProvider>
-          <AdsProvider>
-            <Game />
-          </AdsProvider>
+          <PurchasesProvider>
+            <AdsProvider>
+              <Game />
+            </AdsProvider>
+          </PurchasesProvider>
         </GuildProvider>
       </EconomyProvider>
     </ErrorBoundary>

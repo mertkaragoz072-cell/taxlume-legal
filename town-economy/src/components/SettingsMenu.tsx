@@ -8,6 +8,9 @@ import icGlobe from "../../assets/ui/modal/ic_globe.webp";
 import icHelp from "../../assets/ui/modal/ic_help.webp";
 import icPad from "../../assets/ui/modal/ic_pad.webp";
 import medGear from "../../assets/ui/modal/med_gear.webp";
+import icStore from "../../assets/ui/goals/ic_store.webp";
+import { useAds } from "../ads/AdsContext";
+import { usePurchases } from "../iap/PurchasesContext";
 import { ModalShell, RowBar } from "./ModalKit";
 import { useEconomyContext } from "../economy/EconomyContext";
 import { FONT, TYPE } from "../theme";
@@ -34,6 +37,8 @@ export function SettingsMenu(props: Props) {
   const { size, language, muted, paused } = props;
   const { state, t } = useEconomyContext();
   const [open, setOpen] = useState(false);
+  const { showPrivacyOptions } = useAds();
+  const shop = usePurchases();
   const boostActive = state.speedBoostExpiresAt !== null;
 
   const run = (fn: () => void) => () => {
@@ -41,7 +46,7 @@ export function SettingsMenu(props: Props) {
     fn();
   };
 
-  const rows: { icon: number; label: string; right?: string; onPress: () => void; toggle?: boolean }[] = [
+  const rows: { icon?: number; emoji?: string; label: string; right?: string; onPress: () => void }[] = [
     {
       icon: icPause,
       label: paused ? t("a11y.resume") : t("a11y.pause"),
@@ -67,6 +72,12 @@ export function SettingsMenu(props: Props) {
     { icon: icHelp, label: t("a11y.help"), onPress: run(props.onHelp) },
     { icon: icPad, label: t("a11y.newGame"), onPress: run(props.onReset) },
   ];
+  if (shop.available) {
+    rows.unshift({ icon: icStore, label: t("settings.shop"), onPress: run(shop.openShop) });
+  }
+  if (showPrivacyOptions) {
+    rows.push({ emoji: "🔒", label: t("settings.privacyChoices"), onPress: run(showPrivacyOptions) });
+  }
 
   return (
     <>
@@ -88,6 +99,7 @@ export function SettingsMenu(props: Props) {
                 key={row.label}
                 label={row.label}
                 icon={row.icon}
+                emoji={row.emoji}
                 right={row.right}
                 onPress={row.onPress}
               />
