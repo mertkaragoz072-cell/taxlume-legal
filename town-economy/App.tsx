@@ -511,6 +511,7 @@ function Game() {
                   rankIcon={townRankIcon(state.townRankIndex)}
                   rankTitle={rankTitle}
                   cash={state.cash}
+                  cashFeedback={hydrated}
                   netWorth={netWorth}
                   inflationIndex={state.inflationIndex}
                   inflationRate={state.inflationRate}

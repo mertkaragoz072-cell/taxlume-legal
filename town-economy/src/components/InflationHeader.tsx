@@ -33,6 +33,7 @@ import {
 } from "../theme";
 import { formatCompactNumber, formatNumber, formatPercent } from "../utils/formatNumber";
 import { AnimatedNumber } from "./AnimatedNumber";
+import { CashNumber } from "./CashNumber";
 import { GradientFill } from "./GradientFill";
 import { PriceChart } from "./PriceChart";
 import { seasonFromTick } from "../economy/seasons";
@@ -48,6 +49,8 @@ interface Props {
   rankIcon: string;
   rankTitle: string;
   cash: number;
+  /** false while the saved town loads, so that jump gets no "+" label */
+  cashFeedback?: boolean;
   netWorth: number;
   inflationIndex: number;
   inflationRate: number;
@@ -126,6 +129,7 @@ export function InflationHeader({
   rankIcon,
   rankTitle,
   cash,
+  cashFeedback = true,
   netWorth,
   inflationIndex,
   inflationRate,
@@ -415,8 +419,9 @@ export function InflationHeader({
                 {t("header.cash")}
               </Text>
               <View style={styles.statValueRow}>
-                <AnimatedNumber
+                <CashNumber
                   value={cash}
+                  enabled={cashFeedback}
                   formatter={formatCash}
                   style={[
                     styles.statValue,
