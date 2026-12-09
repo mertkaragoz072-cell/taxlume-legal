@@ -1291,6 +1291,15 @@ export const fr = {
     comeBack3Body: "Tu es parti trois jours. Le marché a bougé et des récompenses t'attendent.",
     comeBack7Title: "🏘️ Ta ville te manque",
     comeBack7Body: "Une semaine a passé. Viens voir tes caravanes et le thème de marché de la semaine.",
+    festivalOpenTitle: "🎪 La fête a commencé !",
+    festivalOpenBody:
+      "Elle dure trois jours. Atteins l'objectif pour un emblème permanent et une récompense.",
+    festivalLastTitle: "🎪 La fête se termine ce soir",
+    festivalLastBody: "Ton objectif est encore ouvert. Ne rate pas l'emblème, fais un dernier effort.",
+    weeklyNewTitle: "📅 Un nouvel objectif de la semaine",
+    weeklyNewBody: "Nouvelle semaine, nouvel objectif. Viens gagner la récompense.",
+    weeklyLastTitle: "📅 La semaine se termine ce soir",
+    weeklyLastBody: "Ton objectif de la semaine n'est pas atteint. Il te reste du temps.",
   },
   good: {
     bread: { name: "Pain", producer: "Boulangerie" },
