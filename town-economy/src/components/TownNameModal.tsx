@@ -3,6 +3,8 @@ import { Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Text } from "./AppText";
 import { useEconomyContext } from "../economy/EconomyContext";
 import { EMBLEM_COLORS, isEmblemUnlocked, TOWN_EMBLEMS } from "../economy/emblems";
+import { EMBLEM_IMAGES } from "../economy/medalImages";
+import { MedalIcon } from "./MedalIcon";
 import { TOWN_NAME_MAX_LENGTH } from "../economy/useEconomy";
 import { cardShadow, COLORS, FONT, RADIUS, SPACING, TYPE, WEIGHT, withAlpha } from "../theme";
 import icCastle from "../../assets/ui/modal/ic_castle.webp";
@@ -75,7 +77,12 @@ export function TownNameModal({ visible, currentName, onSave, onCancel }: Props)
                     !unlocked && styles.emblemChipLocked,
                   ]}
                 >
-                  <Text style={[styles.emblemIcon, !unlocked && styles.emblemIconLocked]}>{emblem.icon}</Text>
+                  <MedalIcon
+                    source={EMBLEM_IMAGES[emblem.id]}
+                    fallback={emblem.icon}
+                    size={34}
+                    style={!unlocked ? styles.emblemIconLocked : undefined}
+                  />
                 </Pressable>
               );
             })}
@@ -156,7 +163,7 @@ const styles = StyleSheet.create({
   },
   emblemChipLocked: { opacity: 0.35 },
   emblemIcon: { fontSize: TYPE.heading },
-  emblemIconLocked: { opacity: 0.7 },
+  emblemIconLocked: { opacity: 0.55 },
   emblemFocusHint: { color: COLORS.textMuted, fontSize: TYPE.caption, marginBottom: 14 },
   colorRow: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm, marginBottom: 14 },
   colorSwatch: {

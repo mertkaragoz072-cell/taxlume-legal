@@ -21,7 +21,9 @@ import { TownMapView } from "../components/TownMapView";
 import { TradingHousesCard } from "../components/TradingHousesCard";
 import { useEconomyContext } from "../economy/EconomyContext";
 import { GOODS, GOODS_BY_ID } from "../economy/goods";
+import { TOWN_IMAGES } from "../economy/medalImages";
 import { ForeignTown, TOWNS, TOWNS_BY_ID, TownId } from "../economy/towns";
+import { MedalIcon } from "../components/MedalIcon";
 import { CaravanDirection, ContractDirection, EconomyState, GoodId } from "../economy/types";
 import {
   BULK_CONTRACT_BONUS_PCT,
@@ -94,7 +96,7 @@ function TownPill({ town, selected, onPress, state, t }: TownPillProps) {
       style={[styles.townPill, selected && styles.townPillActive]}
     >
       <View style={[styles.townIconWrap, selected && styles.townIconWrapActive]}>
-        <Text style={styles.townIcon}>{town.icon}</Text>
+        <MedalIcon source={TOWN_IMAGES[town.id]} fallback={town.icon} size={36} />
       </View>
       <Text style={styles.townName} numberOfLines={1}>
         {name}

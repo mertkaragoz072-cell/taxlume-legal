@@ -5,6 +5,7 @@ import { collectionCategories, collectionPercent } from "../economy/collection";
 import { isEmblemUnlocked, TOWN_EMBLEMS } from "../economy/emblems";
 import { isGoodUnlocked } from "../economy/formulas";
 import { GOODS } from "../economy/goods";
+import { EMBLEM_IMAGES, TOWN_IMAGES } from "../economy/medalImages";
 import { PROPERTIES } from "../economy/properties";
 import { TOWNS } from "../economy/towns";
 import { townRankNameKey, townRankTitle } from "../economy/townRanks";
@@ -13,7 +14,9 @@ import { Text } from "./AppText";
 import { GoalFrame, GoalProgress } from "./GoalPanels";
 import { GoodIcon } from "./GoodIcon";
 import { GradientFill } from "./GradientFill";
+import { MedalIcon } from "./MedalIcon";
 import { ScalePressable } from "./ScalePressable";
+import { BuildingPic } from "./TownCards";
 
 const READ = "#dccfae";
 
@@ -22,6 +25,10 @@ interface Chip {
   icon: string;
   /** a painted good icon instead of an emoji */
   goodId?: string;
+  /** a property: its painting instead of an emoji */
+  propertyId?: string;
+  /** a painted medallion (towns, emblems) instead of an emoji */
+  medal?: number | { uri: string };
   have: boolean;
   hint: string;
 }
@@ -63,6 +70,7 @@ export function CollectionPanel() {
         return {
           key: tn.id,
           icon: tn.icon,
+          medal: TOWN_IMAGES[tn.id] as number,
           have,
           hint: have ? t(tn.nameKey) : t("collection.townHint"),
         };
@@ -76,6 +84,7 @@ export function CollectionPanel() {
         return {
           key: p.id,
           icon: p.icon,
+          propertyId: p.id,
           have,
           hint: have
             ? t(p.nameKey)
@@ -89,6 +98,7 @@ export function CollectionPanel() {
       chips: TOWN_EMBLEMS.map((e) => ({
         key: e.id,
         icon: e.icon,
+        medal: EMBLEM_IMAGES[e.id] as number,
         have: isEmblemUnlocked(e.id, state),
         hint: t(e.hintKey),
       })),
@@ -149,7 +159,15 @@ export function CollectionPanel() {
                 accessibilityLabel={c.hint}
                 style={[styles.chip, !c.have && styles.chipLocked]}
               >
-                {c.goodId ? (
+                {c.propertyId ? (
+                  <BuildingPic
+                    id={c.propertyId}
+                    icon={c.icon}
+                    style={[styles.pic, !c.have && styles.picLocked]}
+                  />
+                ) : c.medal ? (
+                  <MedalIcon source={c.medal} fallback={c.icon} size={34} locked={!c.have} />
+                ) : c.goodId ? (
                   <GoodIcon
                     id={c.goodId as never}
                     fallback={c.have ? c.icon : "🔒"}
@@ -205,6 +223,8 @@ const styles = StyleSheet.create({
   },
   chipLocked: { backgroundColor: "#1a1410", opacity: 0.55 },
   chipIcon: { fontSize: TYPE.title },
+  pic: { width: 34, height: 34 },
+  picLocked: { opacity: 0.35 },
   hint: {
     marginTop: SPACING.md,
     minHeight: 34,

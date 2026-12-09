@@ -3,6 +3,8 @@ import { Image, StyleSheet, useWindowDimensions, View } from "react-native";
 import mapArt from "../../assets/ui/tradesheet/map.webp";
 import { Text } from "./AppText";
 import { TOWN_EMBLEMS_BY_ID } from "../economy/emblems";
+import { EMBLEM_IMAGES, TOWN_IMAGES } from "../economy/medalImages";
+import { MedalIcon } from "./MedalIcon";
 import { ForeignTown, TownId } from "../economy/towns";
 import { Caravan } from "../economy/types";
 import { FONT, PANEL_GAP, SCREEN_PADDING } from "../theme";
@@ -133,9 +135,7 @@ export function TownMapView({
                     },
                   ]}
                 >
-                  <Text aria-hidden style={{ fontSize: 26 * s }}>
-                    {tn.icon}
-                  </Text>
+                  <MedalIcon source={TOWN_IMAGES[tn.id]} fallback={tn.icon} size={34 * s} />
                 </View>
               )}
               {selected && (
@@ -228,9 +228,7 @@ export function TownMapView({
             },
           ]}
         >
-          <Text aria-hidden style={{ fontSize: 34 * s }}>
-            {homeIcon}
-          </Text>
+          <MedalIcon source={EMBLEM_IMAGES[selectedEmblem]} fallback={homeIcon} size={40 * s} />
         </View>
         <View
           pointerEvents="none"
