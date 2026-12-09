@@ -189,6 +189,7 @@ function Game() {
   const prevAchievementCount = useRef(state.unlockedAchievements.length);
   const prevPrestigeLevel = useRef(state.prestigeLevel);
   const prevPropertyCount = useRef(state.ownedProperties.length);
+  const prevOnboardingStep = useRef(state.onboardingStep);
   const prevRecordBroken = useRef(state.recordBrokenThisRun);
 
   // A trade streak crossing a milestone earns a brief, self-dismissing
@@ -227,6 +228,7 @@ function Game() {
       prevAchievementCount.current = state.unlockedAchievements.length;
       prevPrestigeLevel.current = state.prestigeLevel;
       prevPropertyCount.current = state.ownedProperties.length;
+      prevOnboardingStep.current = state.onboardingStep;
       prevRecordBroken.current = state.recordBrokenThisRun;
       return;
     }
@@ -239,7 +241,10 @@ function Game() {
     prevAchievementCount.current = state.unlockedAchievements.length;
     prevPrestigeLevel.current = state.prestigeLevel;
     prevRecordBroken.current = state.recordBrokenThisRun;
-    if (grewAchievements || prestiged || recordBroken || boughtProperty) {
+    // a finished first-steps task is a small win too
+    const finishedStep = state.onboardingStep > prevOnboardingStep.current;
+    prevOnboardingStep.current = state.onboardingStep;
+    if (grewAchievements || prestiged || recordBroken || boughtProperty || finishedStep) {
       setConfettiBig(prestiged);
       setConfettiTrigger((n) => n + 1);
       sounds.playSuccess();
@@ -257,6 +262,7 @@ function Game() {
     state.prestigeLevel,
     state.recordBrokenThisRun,
     state.ownedProperties.length,
+    state.onboardingStep,
   ]);
   // After the effect above, so the hydrating run still counts as loading.
   useEffect(() => {
