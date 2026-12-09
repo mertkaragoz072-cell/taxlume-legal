@@ -40,9 +40,6 @@ import { isNaturalBreak } from "./src/ads/interstitialSchedule";
 import { PurchasesProvider, usePurchases } from "./src/iap/PurchasesContext";
 import { ShopModal } from "./src/components/ShopModal";
 import { modalQueue } from "./src/economy/modalQueue";
-import { MiniQuestStrip } from "./src/components/MiniQuestStrip";
-import { NextGoalStrip } from "./src/components/NextGoalStrip";
-import { OnboardingStrip } from "./src/components/OnboardingStrip";
 import { GradientFill } from "./src/components/GradientFill";
 import { InflationHeader } from "./src/components/InflationHeader";
 import { MerveRankUpModal } from "./src/components/MerveRankUpModal";
@@ -539,27 +536,6 @@ function Game() {
             they are preparing — market, trade or town hall. */}
             <CrisisWarningBanner crisis={state.pendingCrisis} tick={state.tick} />
             <FlashDealBanner deal={state.activeFlashDeal} tick={state.tick} />
-            {screen !== "achievements" && !mentorActive && (
-              <MiniQuestStrip onOpen={() => setScreen("achievements")} />
-            )}
-            {/* A flash quest has the strip's place while it runs; otherwise the
-                next thing worth buying (or the rank about to be won) does. */}
-            {screen !== "achievements" &&
-              !mentorActive &&
-              !state.activeMiniQuest &&
-              state.onboardingStep >= ONBOARDING_STEPS.length && (
-                <NextGoalStrip onOpen={(target) => setScreen(target)} />
-              )}
-            {/* The guided first session has the same slot until it is finished:
-                one task, its reward and how far along the chain the player is. */}
-            {screen !== "achievements" &&
-              !mentorActive &&
-              !state.activeMiniQuest &&
-              state.onboardingStep < ONBOARDING_STEPS.length && (
-                <OnboardingStrip
-                  onOpen={(target) => (target === screen ? setQuestHubOpen(true) : setScreen(target))}
-                />
-              )}
             <EventBanner event={state.lastEvent} language={state.language} />
             <ComboBanner event={comboEvent} />
             <ConfettiBurst trigger={confettiTrigger} big={confettiBig} />
