@@ -109,7 +109,11 @@ export function MarketScreen({ sounds }: Props) {
   // a few trades, or has a rule already (an older save), or the town has grown.
   const showAutoRules =
     state.stats.totalTrades >= 6 || state.townRankIndex >= 1 || state.autoTradeRules.length > 0;
-  const lockedGoods = GOODS.filter((g) => !isGoodUnlocked(g, state));
+  // The first two guided steps (buy, sell at a profit) are about the goods
+  // alone; the previews, season, weekly theme and demand forecast wait until
+  // the player has made a first profit, so the screen is not a wall of numbers.
+  const calm = state.onboardingStep < 2;
+  const lockedGoods = calm ? [] : GOODS.filter((g) => !isGoodUnlocked(g, state));
   const selected = GOODS.find((g) => g.id === state.selectedGood)!;
   const selectedState = state.goods[selected.id];
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -275,10 +279,10 @@ export function MarketScreen({ sounds }: Props) {
         </>
       )}
 
-      <SeasonStrip />
-      <WeeklyThemeStrip />
+      {!calm && <SeasonStrip />}
+      {!calm && <WeeklyThemeStrip />}
 
-      {state.demandCycle && (
+      {!calm && state.demandCycle && (
         <DemandForecastCard cycle={state.demandCycle} next={state.nextDemandCycle} tick={state.tick} />
       )}
 
