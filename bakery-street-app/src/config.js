@@ -27,13 +27,13 @@ export const PLAYER = {
 };
 
 /**
- * Rewarded ads (AdMob). Only Google's TEST units until the real ones are set: test ads show "Test Ad" and pay nobody.
- * Replace with the ad unit ids from the AdMob console (Apps › Cats & Bakery › Ad units › Rewarded) before the release build,
- * and the app ids in app.json (react-native-google-mobile-ads plugin).
+ * Rewarded ads (AdMob). Real ad units of the Cats & Bakery apps (iOS and Android), created in the AdMob console.
+ * App ids live in app.json (react-native-google-mobile-ads plugin). Never tap your own live ads while testing:
+ * for development use Google's test units (ca-app-pub-3940256099942544/1712485313 iOS, .../5224354917 Android).
  */
 export const ADS = {
-  rewardedIos: 'ca-app-pub-3940256099942544/1712485313',
-  rewardedAndroid: 'ca-app-pub-3940256099942544/5224354917',
+  rewardedIos: 'ca-app-pub-8053543499343532/3514646007',
+  rewardedAndroid: 'ca-app-pub-8053543499343532/3102361278',
 };
 
 export const NAV = [
