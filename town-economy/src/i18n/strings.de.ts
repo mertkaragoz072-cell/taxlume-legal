@@ -1,4 +1,19 @@
 export const de = {
+  collection: {
+    overall: "deiner Sammlung vollständig",
+    goods: "Waren",
+    towns: "Städte",
+    research: "Forschung",
+    properties: "Besitztümer",
+    emblems: "Embleme",
+    achievements: "Erfolge",
+    tapHint: "Tippe auf ein Symbol: was es ist und wie du es freischaltest.",
+    goodHint: "Wird mit dem Rang {rank} freigeschaltet.",
+    townHint: "Handle per Karawane mit dieser Stadt.",
+    propertyHint: "{name}: im Stadt-Tab für {cost} zu kaufen.",
+    share: "Meine Stadt teilen",
+    shareMessage: "{town} — {rank}. Vermögen {worth}, Sammlung {pct} %. Ich führe eine Stadt in Golden Town!",
+  },
   nextGoal: {
     title: "NÄCHSTES ZIEL",
     buyNow: "{name} jetzt kaufbar!",

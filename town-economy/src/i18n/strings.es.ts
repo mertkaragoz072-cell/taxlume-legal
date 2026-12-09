@@ -1,4 +1,20 @@
 export const es = {
+  collection: {
+    overall: "de tu colección completa",
+    goods: "Bienes",
+    towns: "Ciudades",
+    research: "Investigación",
+    properties: "Propiedades",
+    emblems: "Emblemas",
+    achievements: "Logros",
+    tapHint: "Toca un icono para ver qué es y cómo desbloquearlo.",
+    goodHint: "Se desbloquea con el rango {rank}.",
+    townHint: "Comercia con esta ciudad por caravana.",
+    propertyHint: "{name}: se compra en la pestaña Ciudad por {cost}.",
+    share: "Compartir mi ciudad",
+    shareMessage:
+      "{town} — {rank}. Patrimonio {worth}, colección {pct} %. ¡Dirijo una ciudad en Golden Town!",
+  },
   nextGoal: {
     title: "PRÓXIMA META",
     buyNow: "¡Compra {name} ya!",

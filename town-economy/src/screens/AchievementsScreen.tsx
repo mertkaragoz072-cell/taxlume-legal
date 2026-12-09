@@ -12,7 +12,7 @@ import {
 import { Text } from "../components/AppText";
 import * as Clipboard from "expo-clipboard";
 import { AchievementIcon } from "../components/AchievementIcon";
-import { GoodIcon } from "../components/GoodIcon";
+import { CollectionPanel } from "../components/CollectionPanel";
 import { GradientFill } from "../components/GradientFill";
 import { PriceChart } from "../components/PriceChart";
 import { ScalePressable } from "../components/ScalePressable";
@@ -27,14 +27,11 @@ import { rankGainLines } from "../economy/rankPerks";
 import { rankTheme } from "../economy/rankTheme";
 import { GUILD_UNLOCK_RANK } from "../economy/constants";
 import { townRankIcon, townRankNameKey, townRankThreshold, townRankTitle } from "../economy/townRanks";
-import { GOODS } from "../economy/goods";
 import { MINI_QUEST_TEMPLATES_BY_ID } from "../economy/miniQuests";
 import { QUEST_TEMPLATES_BY_ID } from "../economy/quests";
-import { RESEARCH_NODES } from "../economy/research";
 import { decodeSaveCode, encodeSaveCode } from "../economy/saveCode";
-import { TOWNS } from "../economy/towns";
 import { festivalMetric } from "../economy/townFestival";
-import { gameDayFromTick, isGoodUnlocked, RIVAL_TOWN_GRACE_DAYS, TICK_MS } from "../economy/useEconomy";
+import { gameDayFromTick, RIVAL_TOWN_GRACE_DAYS, TICK_MS } from "../economy/useEconomy";
 import { WEEKLY_CHALLENGE_TEMPLATES_BY_ID } from "../economy/weeklyChallenges";
 import {
   cardShadow,
@@ -284,6 +281,9 @@ export function AchievementsScreen() {
           </View>
         </>
       )}
+
+      <GoalRibbon text={t("achievements.compendiumSectionLabel")} />
+      <CollectionPanel />
 
       <GoalRibbon text={t("achievements.statsSectionLabel")} />
       <GoalFrame contentStyle={styles.statsBody}>
@@ -567,56 +567,6 @@ export function AchievementsScreen() {
           </GoalFrame>
         );
       })}
-
-      <GoalRibbon text={t("achievements.compendiumSectionLabel")} />
-      <GoalFrame>
-        <Text style={styles.compendiumGroupLabel}>
-          {t("achievements.compendiumGoods", {
-            count: GOODS.filter((g) => isGoodUnlocked(g, state)).length,
-            total: GOODS.length,
-          })}
-        </Text>
-        <View style={styles.compendiumGrid}>
-          {GOODS.map((g) => {
-            const unlocked = isGoodUnlocked(g, state);
-            return (
-              <View key={g.id} style={[styles.compendiumChip, !unlocked && styles.compendiumChipLocked]}>
-                <GoodIcon
-                  id={g.id}
-                  fallback={unlocked ? g.icon : "🔒"}
-                  size={TYPE.title}
-                  locked={!unlocked}
-                />
-              </View>
-            );
-          })}
-        </View>
-
-        <Text style={[styles.compendiumGroupLabel, styles.compendiumGroupLabelSpaced]}>
-          {t("achievements.compendiumTowns", {
-            count: state.stats.townsTradedWith.length,
-            total: TOWNS.length,
-          })}
-        </Text>
-        <View style={styles.compendiumGrid}>
-          {TOWNS.map((tn) => {
-            const visited = state.stats.townsTradedWith.includes(tn.id);
-            return (
-              <View key={tn.id} style={[styles.compendiumChip, !visited && styles.compendiumChipLocked]}>
-                <Text style={styles.compendiumIcon}>{visited ? tn.icon : "🔒"}</Text>
-              </View>
-            );
-          })}
-        </View>
-
-        <Text style={[styles.compendiumGroupLabel, styles.compendiumGroupLabelSpaced]}>
-          {t("achievements.compendiumResearch", {
-            count: state.researched.length,
-            total: RESEARCH_NODES.length,
-          })}
-        </Text>
-        <GoalProgress pct={state.researched.length / RESEARCH_NODES.length} />
-      </GoalFrame>
 
       <GoalRibbon text={t("backup.sectionLabel")} />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"}>

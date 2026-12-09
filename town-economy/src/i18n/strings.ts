@@ -4,6 +4,22 @@ import { fr } from "./strings.fr";
 
 export const STRINGS = {
   tr: {
+    collection: {
+      overall: "Koleksiyonun tamamlandı",
+      goods: "Mallar",
+      towns: "Kasabalar",
+      research: "Araştırmalar",
+      properties: "Mülkler",
+      emblems: "Amblemler",
+      achievements: "Başarımlar",
+      tapHint: "Bir simgeye dokun: ne olduğunu ve nasıl açılacağını gör.",
+      goodHint: "{rank} rütbesinde açılır.",
+      townHint: "Bu kasabayla bir kervanla ticaret yap.",
+      propertyHint: "{name}: Kasaba sekmesinden {cost} karşılığında alınır.",
+      share: "Kasabamı paylaş",
+      shareMessage:
+        "{town} — {rank}. Net servet {worth}, koleksiyon %{pct}. Golden Town'da bir kasaba yönetiyorum!",
+    },
     nextGoal: {
       title: "SIRADAKİ HEDEF",
       buyNow: "{name} şimdi alınabilir!",
@@ -2054,6 +2070,21 @@ export const STRINGS = {
     },
   },
   en: {
+    collection: {
+      overall: "of your collection complete",
+      goods: "Goods",
+      towns: "Towns",
+      research: "Research",
+      properties: "Properties",
+      emblems: "Emblems",
+      achievements: "Achievements",
+      tapHint: "Tap an icon to see what it is and how to unlock it.",
+      goodHint: "Unlocks at the rank of {rank}.",
+      townHint: "Trade with this town by caravan.",
+      propertyHint: "{name}: bought in the Town tab for {cost}.",
+      share: "Share my town",
+      shareMessage: "{town} — {rank}. Net worth {worth}, collection {pct}%. I run a town in Golden Town!",
+    },
     nextGoal: {
       title: "NEXT GOAL",
       buyNow: "You can buy {name} now!",
