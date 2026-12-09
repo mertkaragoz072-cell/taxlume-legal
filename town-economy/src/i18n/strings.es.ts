@@ -1056,6 +1056,8 @@ export const es = {
     mockBreak: "Pausa publicitaria (prueba)",
     mockNote: "No hay ninguna red de anuncios real conectada; este es un anuncio de prueba.",
     mockClose: "Cerrar (sin recompensa)",
+    doubleWheel: "📺 Duplicar (+{amount})",
+    doubleOffline: "📺 Duplicar lo ganado ({amount})",
   },
   eraChapter: {
     label: "CAPÍTULO {n}",
@@ -2051,6 +2053,7 @@ export const es = {
     guildCaravanReward: "🐪 Ganancias de la caravana del gremio: ¡{amount} fueron al tesoro!",
     improvementDone: "✅ ¡{name} está terminado!",
     merchantGift: "🧳 El regalo del mercader ambulante: +{reward} 🪙",
+    adBonus: "📺 Premio del anuncio: ¡{amount} fueron al tesoro!",
     storeCoins: "🛍️ ¡{amount} 🪙 de la tienda fueron al tesoro!",
     guildReward: "🏆 Cofre del gremio abierto: ¡{amount} fueron al tesoro!",
     eraDecreeUpgrade: "📜 Decreto aprobado: ¡{icon} {upgrade} subió un nivel!",

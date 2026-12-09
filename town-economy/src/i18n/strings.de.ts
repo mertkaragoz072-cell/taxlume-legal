@@ -1059,6 +1059,8 @@ export const de = {
     mockBreak: "Werbepause (Test)",
     mockNote: "Es ist kein echtes Werbenetzwerk verbunden; das ist eine Testwerbung.",
     mockClose: "Schließen (keine Belohnung)",
+    doubleWheel: "📺 Verdoppeln (+{amount})",
+    doubleOffline: "📺 Gewinn verdoppeln ({amount})",
   },
   eraChapter: {
     label: "KAPITEL {n}",
@@ -2040,6 +2042,7 @@ export const de = {
     guildCaravanReward: "🐪 Gewinn der Gildenkarawane: {amount} gingen in die Kasse!",
     improvementDone: "✅ {name} ist fertig!",
     merchantGift: "🧳 Das Geschenk des fahrenden Händlers: +{reward} 🪙",
+    adBonus: "📺 Werbe-Belohnung: {amount} gingen in die Kasse!",
     storeCoins: "🛍️ {amount} 🪙 aus dem Shop gingen in die Kasse!",
     guildReward: "🏆 Gildentruhe geöffnet: {amount} gingen in die Kasse!",
     eraDecreeUpgrade: "📜 Erlass in Kraft: {icon} {upgrade} ist um eine Stufe gestiegen!",

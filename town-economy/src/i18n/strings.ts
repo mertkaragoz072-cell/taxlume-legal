@@ -1059,6 +1059,8 @@ export const STRINGS = {
       mockBreak: "Reklam arası (deneme)",
       mockNote: "Gerçek bir reklam ağı bağlı değil; bu bir deneme reklamıdır.",
       mockClose: "Kapat (ödül yok)",
+      doubleWheel: "📺 İkiye katla (+{amount})",
+      doubleOffline: "📺 Kazancı ikiye katla ({amount})",
     },
     eraChapter: {
       label: "BÖLÜM {n}",
@@ -1995,6 +1997,7 @@ export const STRINGS = {
       guildCaravanReward: "🐪 Lonca kervanı kazancı: hazineye {amount} girdi!",
       improvementDone: "✅ {name} tamamlandı!",
       merchantGift: "🧳 Gezgin tüccarın hediyesi: +{reward} 🪙",
+      adBonus: "📺 Reklam ödülü: hazineye {amount} girdi!",
       storeCoins: "🛍️ Mağazadan {amount} 🪙 hazineye girdi!",
       guildReward: "🏆 Lonca sandığı açıldı: hazineye {amount} girdi!",
       eraDecreeUpgrade: "📜 Ferman uygulandı: {icon} {upgrade} bir seviye yükseldi!",
@@ -3097,6 +3100,8 @@ export const STRINGS = {
       mockBreak: "Ad break (test)",
       mockNote: "No real ad network is connected; this is a test ad.",
       mockClose: "Close (no reward)",
+      doubleWheel: "📺 Double it (+{amount})",
+      doubleOffline: "📺 Double what you earned ({amount})",
     },
     eraChapter: {
       label: "CHAPTER {n}",
@@ -4014,6 +4019,7 @@ export const STRINGS = {
       guildCaravanReward: "🐪 Guild caravan earnings: {amount} went to the treasury!",
       improvementDone: "✅ {name} is finished!",
       merchantGift: "🧳 The travelling merchant's gift: +{reward} 🪙",
+      adBonus: "📺 Ad reward: {amount} went to the treasury!",
       storeCoins: "🛍️ {amount} 🪙 from the shop went to the treasury!",
       guildReward: "🏆 Guild chest opened: {amount} went to the treasury!",
       eraDecreeUpgrade: "📜 Decree enacted: {icon} {upgrade} rose one level!",

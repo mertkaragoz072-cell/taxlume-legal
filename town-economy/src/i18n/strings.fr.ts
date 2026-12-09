@@ -1059,6 +1059,8 @@ export const fr = {
     mockBreak: "Pause pub (test)",
     mockNote: "Aucun vrai réseau publicitaire n'est connecté ; ceci est une pub de test.",
     mockClose: "Fermer (sans récompense)",
+    doubleWheel: "📺 Doubler (+{amount})",
+    doubleOffline: "📺 Doubler les gains ({amount})",
   },
   eraChapter: {
     label: "CHAPITRE {n}",
@@ -2072,6 +2074,7 @@ export const fr = {
     guildCaravanReward: "🐪 Gains de la caravane de la guilde : {amount} sont allés au trésor !",
     improvementDone: "✅ {name} est terminé !",
     merchantGift: "🧳 Le cadeau du marchand ambulant : +{reward} 🪙",
+    adBonus: "📺 Récompense de la pub : {amount} sont allés au trésor !",
     storeCoins: "🛍️ {amount} 🪙 de la boutique sont allés au trésor !",
     guildReward: "🏆 Coffre de la guilde ouvert : {amount} sont allés au trésor !",
     eraDecreeUpgrade: "📜 Décret promulgué : {icon} {upgrade} a gagné un niveau !",

@@ -273,6 +273,7 @@ type Action =
   | { type: "CLAIM_SPEED_BOOST" }
   | { type: "GUILD_REWARD"; amount: number; source?: "chest" | "draw" | "duel" | "caravan" }
   | { type: "STORE_COINS"; amount: number }
+  | { type: "AD_BONUS"; amount: number }
   | { type: "GUILD_CASH_OUT"; amount: number }
   | { type: "SET_GUILD_PROJECTS"; built: number }
   | { type: "SET_GUILD_LEVEL"; level: number }
@@ -1159,6 +1160,25 @@ function offlineAdvance(state: EconomyState, ticks: number, elapsedMs: number): 
 
   return { ...s, offlineSummary: summary };
 }
+/** The extra a player earns by choosing to watch an ad (doubling the daily wheel
+ * prize or what the town made while the app was closed). The ad is the player's own
+ * choice and has already been watched through; here it only lands in the treasury
+ * and the log. */
+export function grantAdBonus(state: EconomyState, amount: number): EconomyState {
+  if (!(amount > 0)) return state;
+  const event: EconomyEvent = {
+    id: state.nextId,
+    ...eventFields(state.language, "msg.adBonus", { amount: Math.round(amount) }),
+    tone: "good",
+  };
+  return {
+    ...state,
+    cash: state.cash + amount,
+    nextId: state.nextId + 1,
+    lastEvent: event,
+    eventLog: [event, ...state.eventLog].slice(0, EVENT_LOG_CAP),
+  };
+}
 function dismissOfflineSummary(state: EconomyState): EconomyState {
   return { ...state, offlineSummary: null };
 }
@@ -1448,6 +1468,8 @@ function baseReducer(state: EconomyState, action: Action): EconomyState {
       return applyGuildGoodsOut(state, action.goodId, action.qty, action.to);
     case "GUILD_GOODS_IN":
       return applyGuildGoodsIn(state, action.goodId, action.qty, action.from);
+    case "AD_BONUS":
+      return grantAdBonus(state, action.amount);
     case "STORE_COINS": {
       // Money bought in the shop (see iap/): the purchase was already checked
       // and paid out there, here it only lands in the treasury and the log.
@@ -1763,6 +1785,7 @@ export function useEconomy() {
     (kind: ImprovementKind) => dispatch({ type: "SKIP_IMPROVEMENT", kind, now: Date.now() }),
     []
   );
+  const grantAdBonus_ = useCallback((amount: number) => dispatch({ type: "AD_BONUS", amount }), []);
   const grantStoreCoins = useCallback((amount: number) => dispatch({ type: "STORE_COINS", amount }), []);
   const research_ = useCallback(
     (nodeId: string) => dispatch({ type: "RESEARCH", nodeId, now: Date.now() }),
@@ -1892,6 +1915,7 @@ export function useEconomy() {
     claimSpeedBoost: claimSpeedBoost_,
     grantGuildReward,
     grantStoreCoins,
+    grantAdBonus: grantAdBonus_,
     setGuildLevel,
     guildCashOut,
     setGuildProjects,

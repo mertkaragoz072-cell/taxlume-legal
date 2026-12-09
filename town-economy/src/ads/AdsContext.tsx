@@ -96,17 +96,25 @@ export function AdsProvider({
     };
   }, [provider]);
 
+  // One "watch an ad" at a time: a second tap while an ad is loading or playing
+  // would otherwise queue a second ad (and a second reward) behind the first.
+  const rewardedBusy = useRef(false);
   const showRewarded = useCallback(async (): Promise<boolean> => {
-    if (!provider) return false;
+    if (!provider || rewardedBusy.current) return false;
+    rewardedBusy.current = true;
     let ok: boolean;
-    if (provider === "mock") {
-      ok = await new Promise<boolean>((resolve) => setPending({ done: resolve, kind: "rewarded" }));
-    } else {
-      try {
-        ok = await provider.showRewarded();
-      } catch {
-        ok = false;
+    try {
+      if (provider === "mock") {
+        ok = await new Promise<boolean>((resolve) => setPending({ done: resolve, kind: "rewarded" }));
+      } else {
+        try {
+          ok = await provider.showRewarded();
+        } catch {
+          ok = false;
+        }
       }
+    } finally {
+      rewardedBusy.current = false;
     }
     // Having just chosen to watch one, the player gets a full interval of peace.
     if (ok) lastAdAt.current = Date.now();
@@ -114,7 +122,7 @@ export function AdsProvider({
   }, [provider]);
 
   const maybeShowInterstitial = useCallback(async (): Promise<boolean> => {
-    if (!provider || noAds) return false;
+    if (!provider || noAds || rewardedBusy.current) return false;
     if (provider !== "mock" && !provider.showInterstitial) return false;
     if (!interstitialDue(Date.now(), lastAdAt.current)) return false;
     // Claim the slot first so two triggers in a row cannot both show one.

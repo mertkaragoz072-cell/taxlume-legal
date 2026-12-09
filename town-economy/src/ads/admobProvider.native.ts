@@ -10,6 +10,10 @@ import {
   TestIds,
 } from "react-native-google-mobile-ads";
 import type { RewardedAdProvider } from "./AdsContext";
+import { retryDelayMs } from "./loadRetry";
+
+/** How long a rewarded ad that was not ready gets to load before the tap gives up. */
+const REWARDED_LOAD_TIMEOUT_MS = 15000;
 
 /** AdMob. The ad unit ids come from the build (EXPO_PUBLIC_ADMOB_REWARDED_IOS /
  * _ANDROID for the "watch an ad" offers, EXPO_PUBLIC_ADMOB_INTERSTITIAL_IOS /
@@ -46,30 +50,72 @@ export function createAdmobProvider(): RewardedAdProvider | null {
         return true;
       })();
     }
-    return ready;
+    // A failed start is not remembered: the next ask tries again.
+    return ready.catch(() => {
+      ready = null;
+      return false;
+    });
   };
 
-  // The full-screen ad is loaded ahead of time, so when a natural break comes it
-  // appears at once instead of leaving the player waiting, and when none is
-  // ready nothing is shown at all.
+  // Both kinds are loaded ahead of time. The full-screen ad then appears at once at
+  // a calm moment instead of leaving the player waiting; the "watch an ad" button
+  // plays straight away instead of waiting on a request, which is also when most
+  // players watch to the end. A load that fails (no fill, no network) is tried again
+  // after a growing pause, so the next ask usually finds one ready.
   let interstitial: InterstitialAd | null = null;
   let interstitialLoaded = false;
+  let interstitialFailures = 0;
+  let interstitialRetry: ReturnType<typeof setTimeout> | null = null;
   const preloadInterstitial = async () => {
     if (!interstitialId || interstitial) return;
     if (!(await start())) return;
+    if (interstitial) return;
     const ad = InterstitialAd.createForAdRequest(interstitialId, { requestNonPersonalizedAdsOnly: true });
     interstitial = ad;
     interstitialLoaded = false;
     ad.addAdEventListener(AdEventType.LOADED, () => {
       interstitialLoaded = true;
+      interstitialFailures = 0;
     });
     ad.addAdEventListener(AdEventType.ERROR, () => {
       interstitial = null;
       interstitialLoaded = false;
+      interstitialFailures += 1;
+      if (interstitialRetry) clearTimeout(interstitialRetry);
+      interstitialRetry = setTimeout(() => void preloadInterstitial(), retryDelayMs(interstitialFailures));
     });
     ad.load();
   };
   if (interstitialId) void preloadInterstitial();
+
+  let rewarded: RewardedAd | null = null;
+  let rewardedLoaded = false;
+  let rewardedFailures = 0;
+  let rewardedRetry: ReturnType<typeof setTimeout> | null = null;
+  const preloadRewarded = async () => {
+    if (!rewardedId || rewarded) return;
+    if (!(await start())) return;
+    if (rewarded) return;
+    // Non-personalised ads only: no tracking prompt is needed.
+    const ad = RewardedAd.createForAdRequest(rewardedId, { requestNonPersonalizedAdsOnly: true });
+    rewarded = ad;
+    rewardedLoaded = false;
+    ad.addAdEventListener(RewardedAdEventType.LOADED, () => {
+      rewardedLoaded = true;
+      rewardedFailures = 0;
+    });
+    ad.addAdEventListener(AdEventType.ERROR, () => {
+      if (rewarded === ad) {
+        rewarded = null;
+        rewardedLoaded = false;
+      }
+      rewardedFailures += 1;
+      if (rewardedRetry) clearTimeout(rewardedRetry);
+      rewardedRetry = setTimeout(() => void preloadRewarded(), retryDelayMs(rewardedFailures));
+    });
+    ad.load();
+  };
+  if (rewardedId) void preloadRewarded();
 
   const provider: RewardedAdProvider = {
     privacyOptionsRequired: async () => {
@@ -80,36 +126,45 @@ export function createAdmobProvider(): RewardedAdProvider | null {
     showPrivacyOptions: async () => {
       await AdsConsent.showPrivacyOptionsForm();
     },
-    showRewarded: () => {
-      if (!rewardedId) return Promise.resolve(false);
-      return start().then((ok) => {
-        if (!ok) return false;
-        return new Promise<boolean>((resolve) => {
-          // Non-personalised ads only: no tracking prompt is needed.
-          const ad = RewardedAd.createForAdRequest(rewardedId, { requestNonPersonalizedAdsOnly: true });
-          let earned = false;
-          let settled = false;
-          const finish = (done: boolean) => {
-            if (settled) return;
-            settled = true;
-            unsubs.forEach((u) => u());
-            resolve(done);
-          };
-          const unsubs = [
-            ad.addAdEventListener(
-              RewardedAdEventType.LOADED,
-              () => void ad.show().catch(() => finish(false))
-            ),
-            ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
-              earned = true;
-            }),
-            ad.addAdEventListener(AdEventType.CLOSED, () => finish(earned)),
-            ad.addAdEventListener(AdEventType.ERROR, () => finish(false)),
-          ];
-          // No fill or a stuck load: give up after 15 s rather than leave the button hanging.
-          setTimeout(() => finish(false), 15000);
-          ad.load();
-        });
+    showRewarded: async () => {
+      if (!rewardedId) return false;
+      if (!(await start())) return false;
+      // The ad loaded ahead of time, or the one still loading; otherwise ask for one now.
+      if (!rewarded) await preloadRewarded();
+      const ad = rewarded;
+      if (!ad) return false;
+      const loaded = rewardedLoaded;
+      rewarded = null;
+      rewardedLoaded = false;
+      return new Promise<boolean>((resolve) => {
+        let earned = false;
+        let settled = false;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const finish = (done: boolean) => {
+          if (settled) return;
+          settled = true;
+          if (timer) clearTimeout(timer);
+          unsubs.forEach((u) => u());
+          void preloadRewarded();
+          resolve(done);
+        };
+        const present = () => {
+          // Once it is on screen the wait is over: a video can run longer than the load
+          // limit, and giving up in the middle of one would lose a reward that was earned.
+          if (timer) clearTimeout(timer);
+          timer = null;
+          void ad.show().catch(() => finish(false));
+        };
+        const unsubs = [
+          ad.addAdEventListener(RewardedAdEventType.LOADED, present),
+          ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
+            earned = true;
+          }),
+          ad.addAdEventListener(AdEventType.CLOSED, () => finish(earned)),
+          ad.addAdEventListener(AdEventType.ERROR, () => finish(false)),
+        ];
+        if (loaded) present();
+        else timer = setTimeout(() => finish(false), REWARDED_LOAD_TIMEOUT_MS);
       });
     },
   };

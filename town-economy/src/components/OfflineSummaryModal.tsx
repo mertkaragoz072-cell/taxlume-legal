@@ -1,11 +1,13 @@
-import React from "react";
+import React, { useState } from "react";
 import { Image, Modal, StyleSheet, useWindowDimensions, View } from "react-native";
 import panelArt from "../../assets/ui/offline/panel.webp";
 import { Text } from "./AppText";
+import { useAds } from "../ads/AdsContext";
 import { useEconomyContext } from "../economy/EconomyContext";
 import { OfflineSummary } from "../economy/types";
 import { resolveEventMessage } from "../i18n/t";
 import { FONT } from "../theme";
+import { GoldButton } from "./PanelKit";
 import { ScalePressable } from "./ScalePressable";
 
 interface Props {
@@ -52,9 +54,14 @@ const SLOTS = [
 ];
 
 export function OfflineSummaryModal({ summary, onDismiss }: Props) {
-  const { state, t, formatCoins } = useEconomyContext();
+  const { state, t, formatCoins, grantAdBonus } = useEconomyContext();
+  const ads = useAds();
   const { width: windowWidth } = useWindowDimensions();
+  // What the town made while the app was closed can be doubled once, by watching an
+  // ad the player chooses.
+  const [doubled, setDoubled] = useState(false);
   if (!summary) return null;
+  const bonus = Math.round(summary.cashDelta);
 
   const w = Math.min(windowWidth - 16, 410);
   const f = (px: number) => (px / ART_W) * w;
@@ -198,7 +205,10 @@ export function OfflineSummaryModal({ summary, onDismiss }: Props) {
           ))}
 
           <ScalePressable
-            onPress={onDismiss}
+            onPress={() => {
+              setDoubled(false);
+              onDismiss();
+            }}
             style={[
               styles.confirm,
               { left: pctX(175), width: pctW(670), top: pctY(1243), height: pctH(114) },
@@ -209,6 +219,21 @@ export function OfflineSummaryModal({ summary, onDismiss }: Props) {
             <Text style={[styles.confirmText, { fontSize: f(46) }]}>{t("offline.confirmBtn")}</Text>
           </ScalePressable>
         </View>
+        {ads.available && !doubled && bonus > 0 && (
+          <View style={styles.bonus}>
+            <GoldButton
+              label={t("ads.doubleOffline", { amount: formatCoins(bonus) })}
+              height={38}
+              onPress={() =>
+                void ads.showRewarded().then((ok) => {
+                  if (!ok) return;
+                  grantAdBonus(bonus);
+                  setDoubled(true);
+                })
+              }
+            />
+          </View>
+        )}
       </View>
     </Modal>
   );
@@ -246,5 +271,6 @@ const styles = StyleSheet.create({
   slotIcon: { textAlign: "center" },
   slotText: { flex: 1, color: "#3d2415", fontFamily: FONT.serif },
   confirm: { position: "absolute", alignItems: "center", justifyContent: "center" },
+  bonus: { marginTop: 10, alignItems: "center" },
   confirmText: { color: "#3d2415", fontFamily: FONT.serif },
 });
