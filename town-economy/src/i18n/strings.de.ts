@@ -1,4 +1,26 @@
 export const de = {
+  collection: {
+    overall: "deiner Sammlung vollständig",
+    goods: "Waren",
+    towns: "Städte",
+    research: "Forschung",
+    properties: "Besitztümer",
+    emblems: "Embleme",
+    achievements: "Erfolge",
+    tapHint: "Tippe auf ein Symbol: was es ist und wie du es freischaltest.",
+    goodHint: "Wird mit dem Rang {rank} freigeschaltet.",
+    townHint: "Handle per Karawane mit dieser Stadt.",
+    propertyHint: "{name}: im Stadt-Tab für {cost} zu kaufen.",
+    share: "Meine Stadt teilen",
+    shareMessage: "{town} — {rank}. Vermögen {worth}, Sammlung {pct} %. Ich führe eine Stadt in Golden Town!",
+  },
+  nextGoal: {
+    title: "NÄCHSTES ZIEL",
+    buyNow: "{name} jetzt kaufbar!",
+    saveFor: "Noch {amount} bis {name}",
+    rank: "Noch {amount} bis {rank}",
+    go: "KAUF ›",
+  },
   season: {
     spring: "Frühling",
     summer: "Sommer",
@@ -15,7 +37,7 @@ export const de = {
   app: {
     defaultTownName: "Golden Town",
   },
-  settings: { title: "Einstellungen" },
+  settings: { title: "Einstellungen", shop: "Shop", privacyChoices: "Werbe-Datenschutz" },
   common: {
     save: "Speichern",
     cancel: "Abbrechen",
@@ -1017,7 +1039,28 @@ export const de = {
       network: "Verbindung fehlgeschlagen. Versuche es gleich noch einmal.",
     },
   },
-  build: { adSkip: "📺 −5 Min.", adFinish: "📺 Fertig" },
+  build: {
+    adSkip: "📺 −5 Min.",
+    adFinish: "📺 Fertig",
+    useSkip: "⏩ −5 Min. ({n})",
+    useSkipFinish: "⏩ Fertig ({n})",
+    getSkips: "⏩ Sprünge holen",
+  },
+  shop: {
+    title: "Shop",
+    skipsLeft: "Zeitsprünge: {n}",
+    starterpack: { name: "Starterpaket", desc: "Keine Vollbildwerbung, 10 Sprünge und {coins} 🪙" },
+    removeads: { name: "Werbung entfernen", desc: "Keine Vollbildwerbung mehr" },
+    skip5: { name: "5 Zeitsprünge", desc: "Jeder Sprung kürzt eine Wartezeit um 5 Min." },
+    skip20: { name: "20 Zeitsprünge", desc: "Jeder Sprung kürzt eine Wartezeit um 5 Min." },
+    owned: "Gekauft",
+    restore: "Käufe wiederherstellen",
+    success: "Danke, der Kauf ist abgeschlossen!",
+    failed: "Der Kauf hat nicht geklappt. Versuche es gleich noch einmal.",
+    pending: "Dein Kauf wartet auf Freigabe.",
+    restored: "Deine Käufe wurden wiederhergestellt.",
+    nothing: "Es gibt keinen Kauf wiederherzustellen.",
+  },
   merchant: {
     title: "Fahrender Händler",
     headline: "Ein Geschenk für dich!",
@@ -1028,8 +1071,11 @@ export const de = {
   },
   ads: {
     mockTitle: "Werbung (Test)",
+    mockBreak: "Werbepause (Test)",
     mockNote: "Es ist kein echtes Werbenetzwerk verbunden; das ist eine Testwerbung.",
     mockClose: "Schließen (keine Belohnung)",
+    doubleWheel: "📺 Verdoppeln (+{amount})",
+    doubleOffline: "📺 Gewinn verdoppeln ({amount})",
   },
   eraChapter: {
     label: "KAPITEL {n}",
@@ -1260,6 +1306,14 @@ export const de = {
     comeBack3Body: "Du warst drei Tage weg. Der Markt hat sich bewegt und Belohnungen warten.",
     comeBack7Title: "🏘️ Deine Stadt vermisst dich",
     comeBack7Body: "Es ist eine Woche her. Sieh nach deinen Karawanen und dem Marktthema dieser Woche.",
+    festivalOpenTitle: "🎪 Das Fest hat begonnen!",
+    festivalOpenBody: "Es dauert drei Tage. Erreiche das Ziel für ein dauerhaftes Emblem und eine Belohnung.",
+    festivalLastTitle: "🎪 Das Fest endet heute Nacht",
+    festivalLastBody: "Dein Ziel ist noch offen. Verpasse das Emblem nicht, gib noch einmal alles.",
+    weeklyNewTitle: "📅 Ein neues Wochenziel",
+    weeklyNewBody: "Neue Woche, neues Ziel. Komm und hol dir die Belohnung.",
+    weeklyLastTitle: "📅 Die Woche endet heute Nacht",
+    weeklyLastBody: "Dein Wochenziel ist noch nicht geschafft. Du hast noch Zeit.",
   },
   good: {
     bread: { name: "Brot", producer: "Bäckerei" },
@@ -1641,7 +1695,8 @@ export const de = {
   },
   invest: {
     sectionNote:
-      "Investiere in Gold, Anleihen, Immobilien, Öl, Getreide, Aktien und Krypto. Die Preise bewegen sich unabhängig vom Angebot – du kannst gewinnen, aber auch verlieren.",
+      "Die Preise der Anlagen bewegen sich unabhängig vom Angebot – du kannst gewinnen, aber auch verlieren. Mit deiner Stadt wachsen auch die Möglichkeiten: neue Anlagen öffnen sich.",
+    lockedTitle: "SPÄTER VERFÜGBAR",
     portfolioLabel: "Anlagewert",
     holdingLabel: "Du besitzt: {qty}",
     avgCostLabel: "Ø Kosten {price} 🪙",
@@ -1760,7 +1815,7 @@ export const de = {
     },
     invest: {
       title: "Eine Anlage kaufen",
-      description: "Kaufe im Anlagen-Tab Gold, Öl oder eine Aktie. Ein eigener Markt, ein eigener Vorteil.",
+      description: "Kaufe im Anlagen-Tab Gold. Ein eigener Markt, ein eigener Vorteil.",
     },
     quest: {
       title: "Ein Tagesziel erreichen",
@@ -1961,6 +2016,10 @@ export const de = {
     rivalTownOvertookYou: "🏘️ Die Rivalenstadt hat dich überholt! Ihr Vermögen hat {amount} 🪙 erreicht.",
     rivalTownOvertaken: "🎉 Du hast die Rivalenstadt überholt! Dein Vermögen hat {amount} 🪙 erreicht.",
     lostTreasureFound: "💰 Du hast einen verlorenen Schatz gefunden! +{amount} 🪙.",
+    inflationDanger1:
+      "⚠️ Die Inflation steigt in den Gefahrenbereich ({index}/{limit}). Senke die Steuern und stecke brachliegendes Bargeld in Waren oder Immobilien.",
+    inflationDanger2:
+      "🚨 Letzte Warnung! Inflation {index}/{limit}: Die Stadt steht kurz vor dem Zusammenbruch. Setze die Steuern auf null und gib Bargeld jetzt aus.",
     hyperinflationGameOver:
       "Hyperinflation! Die Wirtschaft der Stadt ist zusammengebrochen. Beginne von vorn.",
     dailyCheckInReturning: "🌅 Willkommen zurück! Tag {count} deiner Serie. +{bonus} 🪙 Tagesbonus.",
@@ -2006,6 +2065,8 @@ export const de = {
     guildCaravanReward: "🐪 Gewinn der Gildenkarawane: {amount} gingen in die Kasse!",
     improvementDone: "✅ {name} ist fertig!",
     merchantGift: "🧳 Das Geschenk des fahrenden Händlers: +{reward} 🪙",
+    adBonus: "📺 Werbe-Belohnung: {amount} gingen in die Kasse!",
+    storeCoins: "🛍️ {amount} 🪙 aus dem Shop gingen in die Kasse!",
     guildReward: "🏆 Gildentruhe geöffnet: {amount} gingen in die Kasse!",
     eraDecreeUpgrade: "📜 Erlass in Kraft: {icon} {upgrade} ist um eine Stufe gestiegen!",
     eraDecreeUpgradeMaxed: "📜 {icon} {upgrade} ist bereits auf dem Höhepunkt; {amount} gingen in die Kasse.",

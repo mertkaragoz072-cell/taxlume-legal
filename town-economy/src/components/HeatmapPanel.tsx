@@ -6,7 +6,9 @@ import midArt from "../../assets/ui/heatmap/mid.webp";
 import topArt from "../../assets/ui/heatmap/top.webp";
 import { FONT, PANEL_GAP } from "../theme";
 import { Text } from "./AppText";
+import { TOWN_IMAGES } from "../economy/medalImages";
 import { GoodIcon } from "./GoodIcon";
+import { MedalIcon } from "./MedalIcon";
 import { ScalePressable } from "./ScalePressable";
 import type { GoodId } from "../economy/types";
 
@@ -105,9 +107,7 @@ export function HeatmapPanel({ towns, rows, selectedTownId, best, onPickGood, on
 
       {towns.map((tn, i) => (
         <View key={tn.id} style={[place(COL_X[i], HEADER_Y, 80, 70), styles.center]} pointerEvents="none">
-          <Text aria-hidden style={{ fontSize: 46 * s }}>
-            {tn.icon}
-          </Text>
+          <MedalIcon source={TOWN_IMAGES[tn.id]} fallback={tn.icon} size={52 * s} />
         </View>
       ))}
 

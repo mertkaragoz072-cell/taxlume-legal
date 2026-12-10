@@ -4,6 +4,29 @@ import { fr } from "./strings.fr";
 
 export const STRINGS = {
   tr: {
+    collection: {
+      overall: "Koleksiyonun tamamlandı",
+      goods: "Mallar",
+      towns: "Kasabalar",
+      research: "Araştırmalar",
+      properties: "Mülkler",
+      emblems: "Amblemler",
+      achievements: "Başarımlar",
+      tapHint: "Bir simgeye dokun: ne olduğunu ve nasıl açılacağını gör.",
+      goodHint: "{rank} rütbesinde açılır.",
+      townHint: "Bu kasabayla bir kervanla ticaret yap.",
+      propertyHint: "{name}: Kasaba sekmesinden {cost} karşılığında alınır.",
+      share: "Kasabamı paylaş",
+      shareMessage:
+        "{town} — {rank}. Net servet {worth}, koleksiyon %{pct}. Golden Town'da bir kasaba yönetiyorum!",
+    },
+    nextGoal: {
+      title: "SIRADAKİ HEDEF",
+      buyNow: "{name} şimdi alınabilir!",
+      saveFor: "{name} için {amount} kaldı",
+      rank: "{rank} rütbesine {amount} kaldı",
+      go: "AL ›",
+    },
     season: {
       spring: "İlkbahar",
       summer: "Yaz",
@@ -20,7 +43,7 @@ export const STRINGS = {
     app: {
       defaultTownName: "Golden Town",
     },
-    settings: { title: "Ayarlar" },
+    settings: { title: "Ayarlar", shop: "Mağaza", privacyChoices: "Reklam gizlilik seçenekleri" },
     common: {
       save: "Kaydet",
       cancel: "Vazgeç",
@@ -1017,7 +1040,28 @@ export const STRINGS = {
         network: "Bağlantı kurulamadı. Biraz sonra tekrar dene.",
       },
     },
-    build: { adSkip: "📺 −5 dk", adFinish: "📺 Bitir" },
+    build: {
+      adSkip: "📺 −5 dk",
+      adFinish: "📺 Bitir",
+      useSkip: "⏩ −5 dk ({n})",
+      useSkipFinish: "⏩ Bitir ({n})",
+      getSkips: "⏩ Atlama al",
+    },
+    shop: {
+      title: "Mağaza",
+      skipsLeft: "Atlama hakkın: {n}",
+      starterpack: { name: "Başlangıç Paketi", desc: "Tam ekran reklam yok, 10 atlama ve {coins} 🪙" },
+      removeads: { name: "Reklamları Kaldır", desc: "Tam ekran reklamlar kalkar" },
+      skip5: { name: "5 Atlama Hakkı", desc: "Her hak beklemeyi 5 dk kısaltır" },
+      skip20: { name: "20 Atlama Hakkı", desc: "Her hak beklemeyi 5 dk kısaltır" },
+      owned: "Alındı",
+      restore: "Satın alımları geri yükle",
+      success: "Teşekkürler, satın alma tamamlandı!",
+      failed: "Satın alma tamamlanamadı. Biraz sonra tekrar dene.",
+      pending: "Satın alma onay bekliyor.",
+      restored: "Satın alımların geri yüklendi.",
+      nothing: "Geri yüklenecek bir satın alım bulunamadı.",
+    },
     merchant: {
       title: "Gezgin Tüccar",
       headline: "Hediye Var!",
@@ -1028,8 +1072,11 @@ export const STRINGS = {
     },
     ads: {
       mockTitle: "Reklam (deneme)",
+      mockBreak: "Reklam arası (deneme)",
       mockNote: "Gerçek bir reklam ağı bağlı değil; bu bir deneme reklamıdır.",
       mockClose: "Kapat (ödül yok)",
+      doubleWheel: "📺 İkiye katla (+{amount})",
+      doubleOffline: "📺 Kazancı ikiye katla ({amount})",
     },
     eraChapter: {
       label: "BÖLÜM {n}",
@@ -1259,6 +1306,14 @@ export const STRINGS = {
       comeBack3Body: "Üç gündür yoksun. Piyasa değişti, bekleyen ödüllerin var.",
       comeBack7Title: "🏘️ Kasaban seni özledi",
       comeBack7Body: "Bir haftadır uğramadın. Gel, kervanlarını ve yeni haftanın temasını gör.",
+      festivalOpenTitle: "🎪 Şenlik başladı!",
+      festivalOpenBody: "Üç gün sürecek. Hedefi tamamla, kalıcı rozeti ve ödülü kap.",
+      festivalLastTitle: "🎪 Şenlik bu gece bitiyor",
+      festivalLastBody: "Hedefin hâlâ açık. Rozeti kaçırma, son bir hamle yap.",
+      weeklyNewTitle: "📅 Yeni haftalık hedef",
+      weeklyNewBody: "Yeni hafta, yeni hedef. Gel ve ödülü kazan.",
+      weeklyLastTitle: "📅 Hafta bu gece bitiyor",
+      weeklyLastBody: "Haftalık hedefin tamamlanmadı. Bitirmek için hâlâ vaktin var.",
     },
     good: {
       bread: { name: "Ekmek", producer: "Fırın" },
@@ -1633,7 +1688,8 @@ export const STRINGS = {
     },
     invest: {
       sectionNote:
-        "Altın, tahvil, gayrimenkul, petrol, tahıl, hisse ve kriptoya yatırım yap. Fiyatlar arzdan bağımsız dalgalanır — kâr da edebilirsin, zarar da.",
+        "Yatırım araçlarının fiyatı arzdan bağımsız dalgalanır — kâr da edebilirsin, zarar da. Kasaban büyüdükçe yeni araçlar açılır.",
+      lockedTitle: "SONRA AÇILACAK",
       portfolioLabel: "Yatırım Değeri",
       holdingLabel: "Elinde: {qty}",
       avgCostLabel: "Ort. maliyet {price} 🪙",
@@ -1743,7 +1799,7 @@ export const STRINGS = {
       },
       invest: {
         title: "Bir yatırım al",
-        description: "Yatırım sekmesinden altın, petrol ya da hisse al. Ayrı bir piyasa, ayrı bir fırsat.",
+        description: "Yatırım sekmesinden altın al. Ayrı bir piyasa, ayrı bir fırsat.",
       },
       quest: {
         title: "Bir günlük hedefi tamamla",
@@ -1921,6 +1977,10 @@ export const STRINGS = {
       rivalTownOvertookYou: "🏘️ Rakip kasaba seni geçti! Onların net serveti {amount} 🪙'e ulaştı.",
       rivalTownOvertaken: "🎉 Rakip kasabayı geçtin! Net servetin {amount} 🪙'e ulaştı.",
       lostTreasureFound: "💰 Kayıp bir hazine buldun! +{amount} 🪙 kazandın.",
+      inflationDanger1:
+        "⚠️ Enflasyon tehlikeli seviyeye yükseliyor ({index}/{limit}). Vergiyi düşür, elindeki nakdi mala ya da mülke çevir.",
+      inflationDanger2:
+        "🚨 Son uyarı! Enflasyon {index}/{limit}: kasaba çökmek üzere. Hemen vergiyi sıfırla ve nakdi harca.",
       hyperinflationGameOver: "Hiperenflasyon! Kasaba ekonomisi çöktü. Yeniden başlat.",
       dailyCheckInReturning: "🌅 Hoş geldin! {count}. gün üst üste giriş serisi. +{bonus} 🪙 günlük bonus.",
       achievementUnlocked: "🏆 Başarım kazanıldı: {icon} {title} (+{reward} 🪙)",
@@ -1961,6 +2021,8 @@ export const STRINGS = {
       guildCaravanReward: "🐪 Lonca kervanı kazancı: hazineye {amount} girdi!",
       improvementDone: "✅ {name} tamamlandı!",
       merchantGift: "🧳 Gezgin tüccarın hediyesi: +{reward} 🪙",
+      adBonus: "📺 Reklam ödülü: hazineye {amount} girdi!",
+      storeCoins: "🛍️ Mağazadan {amount} 🪙 hazineye girdi!",
       guildReward: "🏆 Lonca sandığı açıldı: hazineye {amount} girdi!",
       eraDecreeUpgrade: "📜 Ferman uygulandı: {icon} {upgrade} bir seviye yükseldi!",
       eraDecreeUpgradeMaxed: "📜 {icon} {upgrade} zaten en üst seviyede; hazineye {amount} girdi.",
@@ -2008,6 +2070,28 @@ export const STRINGS = {
     },
   },
   en: {
+    collection: {
+      overall: "of your collection complete",
+      goods: "Goods",
+      towns: "Towns",
+      research: "Research",
+      properties: "Properties",
+      emblems: "Emblems",
+      achievements: "Achievements",
+      tapHint: "Tap an icon to see what it is and how to unlock it.",
+      goodHint: "Unlocks at the rank of {rank}.",
+      townHint: "Trade with this town by caravan.",
+      propertyHint: "{name}: bought in the Town tab for {cost}.",
+      share: "Share my town",
+      shareMessage: "{town} — {rank}. Net worth {worth}, collection {pct}%. I run a town in Golden Town!",
+    },
+    nextGoal: {
+      title: "NEXT GOAL",
+      buyNow: "You can buy {name} now!",
+      saveFor: "{amount} to go for {name}",
+      rank: "{amount} to reach {rank}",
+      go: "BUY ›",
+    },
     season: {
       spring: "Spring",
       summer: "Summer",
@@ -2024,7 +2108,7 @@ export const STRINGS = {
     app: {
       defaultTownName: "Golden Town",
     },
-    settings: { title: "Settings" },
+    settings: { title: "Settings", shop: "Shop", privacyChoices: "Ad privacy choices" },
     common: {
       save: "Save",
       cancel: "Cancel",
@@ -3020,7 +3104,28 @@ export const STRINGS = {
         network: "Couldn't connect. Try again in a moment.",
       },
     },
-    build: { adSkip: "📺 −5 min", adFinish: "📺 Finish" },
+    build: {
+      adSkip: "📺 −5 min",
+      adFinish: "📺 Finish",
+      useSkip: "⏩ −5 min ({n})",
+      useSkipFinish: "⏩ Finish ({n})",
+      getSkips: "⏩ Get skips",
+    },
+    shop: {
+      title: "Shop",
+      skipsLeft: "Time skips: {n}",
+      starterpack: { name: "Starter Pack", desc: "No full-screen ads, 10 skips and {coins} 🪙" },
+      removeads: { name: "Remove Ads", desc: "No more full-screen ads" },
+      skip5: { name: "5 Time Skips", desc: "Each skip takes 5 min off a wait" },
+      skip20: { name: "20 Time Skips", desc: "Each skip takes 5 min off a wait" },
+      owned: "Owned",
+      restore: "Restore purchases",
+      success: "Thank you, your purchase is done!",
+      failed: "The purchase did not go through. Try again in a moment.",
+      pending: "Your purchase is waiting for approval.",
+      restored: "Your purchases are restored.",
+      nothing: "There is no purchase to restore.",
+    },
     merchant: {
       title: "Travelling Merchant",
       headline: "A Gift for You!",
@@ -3031,8 +3136,11 @@ export const STRINGS = {
     },
     ads: {
       mockTitle: "Ad (test)",
+      mockBreak: "Ad break (test)",
       mockNote: "No real ad network is connected; this is a test ad.",
       mockClose: "Close (no reward)",
+      doubleWheel: "📺 Double it (+{amount})",
+      doubleOffline: "📺 Double what you earned ({amount})",
     },
     eraChapter: {
       label: "CHAPTER {n}",
@@ -3261,6 +3369,14 @@ export const STRINGS = {
       comeBack3Body: "You have been away three days. The market has moved and rewards are waiting.",
       comeBack7Title: "🏘️ Your town misses you",
       comeBack7Body: "It has been a week. Come see your caravans and this week's market theme.",
+      festivalOpenTitle: "🎪 The festival has begun!",
+      festivalOpenBody: "It lasts three days. Reach the goal for a permanent emblem and a reward.",
+      festivalLastTitle: "🎪 The festival ends tonight",
+      festivalLastBody: "Your goal is still open. Do not miss the emblem, make one last push.",
+      weeklyNewTitle: "📅 A new weekly goal",
+      weeklyNewBody: "New week, new goal. Come and earn the reward.",
+      weeklyLastTitle: "📅 The week ends tonight",
+      weeklyLastBody: "Your weekly goal is unfinished. There is still time to complete it.",
     },
     good: {
       bread: { name: "Bread", producer: "Bakery" },
@@ -3612,7 +3728,8 @@ export const STRINGS = {
     },
     invest: {
       sectionNote:
-        "Invest in gold, bonds, real estate, oil, grain, stocks and crypto. Prices move independently of supply — you can profit, or you can lose.",
+        "Investment prices move independently of supply — you can profit, or you can lose. New instruments open as your town grows.",
+      lockedTitle: "OPENS LATER",
       portfolioLabel: "Investment Value",
       holdingLabel: "You own: {qty}",
       avgCostLabel: "Avg. cost {price} 🪙",
@@ -3722,7 +3839,7 @@ export const STRINGS = {
       },
       invest: {
         title: "Make an investment",
-        description: "Buy gold, oil or a stock on the Invest tab. A separate market, a separate edge.",
+        description: "Buy gold on the Invest tab. A separate market, a separate edge.",
       },
       quest: {
         title: "Finish a daily goal",
@@ -3904,6 +4021,10 @@ export const STRINGS = {
       rivalTownOvertookYou: "🏘️ The rival town overtook you! Their net worth reached {amount} 🪙.",
       rivalTownOvertaken: "🎉 You overtook the rival town! Your net worth reached {amount} 🪙.",
       lostTreasureFound: "💰 You found a lost treasure! +{amount} 🪙.",
+      inflationDanger1:
+        "⚠️ Inflation is climbing into the danger zone ({index}/{limit}). Cut taxes and turn idle cash into goods or property.",
+      inflationDanger2:
+        "🚨 Last warning! Inflation is {index}/{limit}: the town is about to collapse. Drop taxes to zero and spend cash now.",
       hyperinflationGameOver: "Hyperinflation! The town's economy collapsed. Start over.",
       dailyCheckInReturning: "🌅 Welcome back! Day {count} of your streak. +{bonus} 🪙 daily bonus.",
       achievementUnlocked: "🏆 Achievement unlocked: {icon} {title} (+{reward} 🪙)",
@@ -3945,6 +4066,8 @@ export const STRINGS = {
       guildCaravanReward: "🐪 Guild caravan earnings: {amount} went to the treasury!",
       improvementDone: "✅ {name} is finished!",
       merchantGift: "🧳 The travelling merchant's gift: +{reward} 🪙",
+      adBonus: "📺 Ad reward: {amount} went to the treasury!",
+      storeCoins: "🛍️ {amount} 🪙 from the shop went to the treasury!",
       guildReward: "🏆 Guild chest opened: {amount} went to the treasury!",
       eraDecreeUpgrade: "📜 Decree enacted: {icon} {upgrade} rose one level!",
       eraDecreeUpgradeMaxed: "📜 {icon} {upgrade} is already at its peak; {amount} went to the treasury.",

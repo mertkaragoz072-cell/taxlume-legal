@@ -6,6 +6,7 @@ import { computeNetWorth, PRESTIGE_UNLOCK_NET_WORTH, TICK_MS } from "../economy/
 import { EconomyState } from "../economy/types";
 import { TOWNS_BY_ID } from "../economy/towns";
 import { t } from "../i18n/t";
+import { upcomingEventReminders } from "./eventReminders";
 
 const CHANNEL_ID = "town-economy-default";
 const UNHAPPY_HAPPINESS_THRESHOLD = 30;
@@ -198,6 +199,18 @@ export async function scheduleBackgroundNotifications(state: EconomyState): Prom
       },
     });
     await scheduleWinBack(state);
+    await scheduleEventReminders(state);
+  }
+}
+
+/** The monthly festival and the weekly goal: a message on the morning each one
+ * opens, and one on the last evening if the goal is still unfinished. */
+async function scheduleEventReminders(state: EconomyState): Promise<void> {
+  for (const r of upcomingEventReminders(state, new Date())) {
+    await scheduleSafely({
+      content: { title: t(state.language, r.titleKey), body: t(state.language, r.bodyKey) },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at },
+    });
   }
 }
 

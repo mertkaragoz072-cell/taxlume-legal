@@ -32,6 +32,14 @@ Squarespace site is wanted later, `app-ads.txt` has to be served from there inst
 - AdMob **app id** for iOS and for Android: `ca-app-pub-XXXXXXXXXXXXXXXX~NNNNNNNNNN`
 - **Rewarded ad unit id** for iOS and Android: `ca-app-pub-XXXXXXXXXXXXXXXX/NNNNNNNNNN`
 
+- **Interstitial ad unit id** (the full-screen ad shown about every ten minutes) for iOS and
+  Android. In AdMob: Apps → Golden Town → Ad units → Add ad unit → **Interstitial**. It goes
+  into Codemagic as `EXPO_PUBLIC_ADMOB_INTERSTITIAL_IOS` / `EXPO_PUBLIC_ADMOB_INTERSTITIAL_ANDROID`;
+  until it is set, no full-screen ad is shown.
+- **Consent message** (needed for players in the EEA and the UK): AdMob → Privacy &
+  messaging → European regulations → create the message and publish it. The game asks for
+  consent through Google's UMP form before any ad is requested.
+
 App ids go into `app.json` (replacing Google's sample ids); the unit ids go into Codemagic
 as `EXPO_PUBLIC_ADMOB_REWARDED_IOS` / `EXPO_PUBLIC_ADMOB_REWARDED_ANDROID`.
 

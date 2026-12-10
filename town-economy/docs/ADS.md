@@ -13,6 +13,42 @@ A **rewarded ad** takes 5 minutes off a waiting improvement, or finishes it when
 5 minutes or less are left (`skipImprovement`). The buttons ("📺 −5 min",
 "📺 Finish") appear in the card only when an ad can be shown.
 
+## Where a rewarded ad is offered
+
+All are the player's own choice, and nothing is paid unless the ad is watched to the end:
+
+- **Building, research, upgrades:** −5 min / finish (above).
+- **Travelling merchant:** a gift of coins.
+- **Daily wheel:** after the spin, "double it" adds the prize a second time (`AD_BONUS`).
+- **Welcome-back summary:** "double what you earned" adds what the town made while the
+  app was closed, once per summary (`AD_BONUS`).
+
+## How ads are loaded (`src/ads/admobProvider.native.ts`)
+
+Both kinds are loaded ahead of time and again right after each is used, so a tap plays an
+ad straight away and a calm moment finds the full-screen ad ready. A load that fails is
+tried again after 5 s, 10 s, 20 s ... up to a minute (`loadRetry.ts`). A rewarded ad
+that was not ready gets 15 s to load; once it is on screen that limit no longer applies,
+so a long video cannot lose its reward. Only one rewarded ad plays at a time (a second tap
+is ignored), and no full-screen ad appears while one is on.
+
+Ads stay **non-personalised** (`requestNonPersonalizedAdsOnly`): the privacy policy and
+the App Store answers say so. Personalised ads would pay more but need the tracking
+prompt (ATT) and new policy text; that is a separate decision.
+
+## Full-screen ads (interstitials)
+
+A full-screen ad can appear at most **once in ten minutes**, counted from the last ad of
+any kind (watching a rewarded ad, or coming back to the app, restarts the clock; nobody
+sees one in their first ten minutes). It only appears at a calm moment: when the player
+changes tab, starts a purchase, or has just closed something that was waiting for them.
+Never on the title screen, during the tutorial or Merve's guide, while a decision,
+request, offer, summary, reward or rank-up is up, or after the game is over
+(`src/ads/interstitialSchedule.ts`, `maybeShowInterstitial` in `AdsContext.tsx`). The ad is
+loaded ahead of time; when none is ready nothing is shown. Without an interstitial ad unit
+id in the build, none is ever shown. A player who bought "remove ads" or the starter
+pack sees none either (see `IAP.md`); the rewarded ads stay available to them.
+
 ## Which ad network answers
 
 `getAdProvider()` in `src/ads/AdsContext.tsx` decides:

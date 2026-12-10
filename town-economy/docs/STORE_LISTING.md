@@ -75,10 +75,17 @@ BUILD A LEGACY
   daily boost that runs your town at double speed
 • Back up your progress any time with a simple save code
 
-Golden Town is completely free to play — no in-app purchases and no account
-required. Optional ads you choose to watch can shorten waiting times. Playing
-alone happens locally on your device. Play in
-Turkish or English, switch anytime.
+Golden Town is free to play and needs no account. A short ad appears from
+time to time, and optional ads you choose to watch can speed up building.
+
+OPTIONAL IN-APP PURCHASES
+• Remove Ads: no more full-screen ads
+• Time skips (5 or 20): each takes five minutes off a building, research or
+  upgrade wait
+• Starter Pack (one time): no full-screen ads, 10 time skips and in-game coins
+
+Playing alone happens locally on your device. Play in Turkish, English,
+German, Spanish or French, and switch anytime.
 
 Can you out-manage inflation and build the richest town around?
 ```
@@ -178,15 +185,68 @@ BİR MİRAS BIRAK
   kasabanı iki kat hızlandıran ücretsiz günlük hızlandırma seni bekliyor
 • İlerlemeni istediğin an basit bir kodla yedekle
 
-Golden Town tamamen ücretsizdir — uygulama içi satın alma yok, hesap
-gerektirmez. İzlemeyi seçtiğin isteğe bağlı reklamlar bekleme sürelerini
-kısaltabilir. Tek başına oynarken her şey cihazında yerel olarak gerçekleşir.
-Türkçe ya da İngilizce oyna, istediğin zaman değiştir.
+Golden Town ücretsiz oynanır, hesap gerektirmez. Arada bir kısa bir reklam
+çıkar; izlemeyi seçtiğin isteğe bağlı reklamlar inşaatları hızlandırabilir.
+
+İSTEĞE BAĞLI UYGULAMA İÇİ SATIN ALMALAR
+• Reklamları Kaldır: tam ekran reklamlar kalkar
+• Atlama hakları (5 ya da 20): her biri inşaat, araştırma ya da yükseltme
+  beklemesini beş dakika kısaltır
+• Başlangıç Paketi (tek sefer): tam ekran reklamsız, 10 atlama ve oyun parası
+
+Tek başına oynarken her şey cihazında yerel olarak gerçekleşir. Türkçe,
+İngilizce, Almanca, İspanyolca ya da Fransızca oyna, istediğin zaman değiştir.
 
 Enflasyonu yönetip en zengin kasabayı sen mi kuracaksın?
 ```
 
 ---
+
+## What's New (1.5.0)
+
+**English:**
+
+```
+• Painted medallions for town emblems and neighbouring towns
+• Collection page: track everything you have unlocked
+• Number and sale animations, reminders for events and weekly goals
+• A calmer top of the screen, with no task banners in the way
+• Many improvements
+```
+
+**Türkçe:**
+
+```
+• Kasaba amblemleri ve komşu kasabalar için el boyaması madalyonlar
+• Koleksiyon sayfası: açtığın her şeyi takip et
+• Sayı ve satış animasyonları, etkinlik ve haftalık hedef hatırlatmaları
+• Üstte görev şeridi yok, ekran daha sakin
+• Birçok iyileştirme
+```
+
+---
+
+## What's New (1.4.0)
+
+**English:**
+
+```
+• New shop: remove full-screen ads, get time skips, or take the starter pack
+• New languages: German, Spanish, French
+• Town plan: place your buildings
+• New properties and investments (bonds, property fund, grain, crypto)
+• Many improvements
+```
+
+**Türkçe:**
+
+```
+• Yeni mağaza: tam ekran reklamları kaldır, atlama hakkı ya da başlangıç paketi al
+• Yeni diller: Almanca, İspanyolca, Fransızca
+• Kasaba planı: binalarını yerleştir
+• Yeni mülk ve yatırımlar (tahvil, gayrimenkul fonu, tahıl, kripto)
+• Birçok iyileştirme
+```
 
 ## Screenshots
 
@@ -380,17 +440,13 @@ test names the overlay rather than printing a Playwright timeout.
 
 ## Notes
 
-- Both stores' descriptions claim "no ads, no in-app purchases, no account
-  required" and "everything happens locally on your device". This is true
-  as of this writing, and `PRIVACY.md` (alongside this file) says the same.
-  It was briefly untrue in a way worth remembering: the app shipped two
-  "watch an ad" buttons that ran a fake timer with no ad SDK behind them,
-  which contradicted both documents until they were removed. If ads, IAP
-  or a backend are ever genuinely added, this copy and `PRIVACY.md` have
-  to change in the same commit as the code. **Guilds (anonymous account and
-  server calls) and rewarded ads now exist in the code but are off in a build
-  without their variables** (see `RELEASE.md`, "App Privacy"): this copy stays
-  true only for such a build.
+- The descriptions above say what the shipped iOS build does: ads, optional
+  in-app purchases (see `IAP.md`), no account. `PRIVACY.md` and the published
+  privacy page have to say the same; change them in the same commit as the code.
+  The app once shipped "watch an ad" buttons with no ad SDK behind them, which
+  contradicted both documents — worth remembering.
+- Android has no shop (no products in Google Play yet): drop the in-app
+  purchase paragraph from the Play listing until it does.
 - Category suggestion: Games → Simulation (App Store) / Simulation (Play
   Store).
 - Age rating: no violence, gambling-style mechanics are limited to a

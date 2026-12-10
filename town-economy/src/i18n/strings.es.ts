@@ -1,4 +1,27 @@
 export const es = {
+  collection: {
+    overall: "de tu colección completa",
+    goods: "Bienes",
+    towns: "Ciudades",
+    research: "Investigación",
+    properties: "Propiedades",
+    emblems: "Emblemas",
+    achievements: "Logros",
+    tapHint: "Toca un icono para ver qué es y cómo desbloquearlo.",
+    goodHint: "Se desbloquea con el rango {rank}.",
+    townHint: "Comercia con esta ciudad por caravana.",
+    propertyHint: "{name}: se compra en la pestaña Ciudad por {cost}.",
+    share: "Compartir mi ciudad",
+    shareMessage:
+      "{town} — {rank}. Patrimonio {worth}, colección {pct} %. ¡Dirijo una ciudad en Golden Town!",
+  },
+  nextGoal: {
+    title: "PRÓXIMA META",
+    buyNow: "¡Compra {name} ya!",
+    saveFor: "Faltan {amount} para {name}",
+    rank: "Faltan {amount} para {rank}",
+    go: "COMPRA ›",
+  },
   season: {
     spring: "Primavera",
     summer: "Verano",
@@ -15,7 +38,7 @@ export const es = {
   app: {
     defaultTownName: "Golden Town",
   },
-  settings: { title: "Ajustes" },
+  settings: { title: "Ajustes", shop: "Tienda", privacyChoices: "Privacidad de anuncios" },
   common: {
     save: "Guardar",
     cancel: "Cancelar",
@@ -1014,7 +1037,28 @@ export const es = {
       network: "No se pudo conectar. Inténtalo de nuevo en un momento.",
     },
   },
-  build: { adSkip: "📺 −5 min", adFinish: "📺 Terminar" },
+  build: {
+    adSkip: "📺 −5 min",
+    adFinish: "📺 Terminar",
+    useSkip: "⏩ −5 min ({n})",
+    useSkipFinish: "⏩ Terminar ({n})",
+    getSkips: "⏩ Conseguir saltos",
+  },
+  shop: {
+    title: "Tienda",
+    skipsLeft: "Saltos de tiempo: {n}",
+    starterpack: { name: "Pack inicial", desc: "Sin anuncios a pantalla completa, 10 saltos y {coins} 🪙" },
+    removeads: { name: "Quitar anuncios", desc: "Se acabaron los anuncios a pantalla completa" },
+    skip5: { name: "5 saltos de tiempo", desc: "Cada salto quita 5 min a una espera" },
+    skip20: { name: "20 saltos de tiempo", desc: "Cada salto quita 5 min a una espera" },
+    owned: "Comprado",
+    restore: "Restaurar compras",
+    success: "¡Gracias, la compra está hecha!",
+    failed: "La compra no se completó. Inténtalo de nuevo en un momento.",
+    pending: "Tu compra está pendiente de aprobación.",
+    restored: "Tus compras se han restaurado.",
+    nothing: "No hay ninguna compra que restaurar.",
+  },
   merchant: {
     title: "Mercader ambulante",
     headline: "¡Un regalo para ti!",
@@ -1025,8 +1069,11 @@ export const es = {
   },
   ads: {
     mockTitle: "Anuncio (prueba)",
+    mockBreak: "Pausa publicitaria (prueba)",
     mockNote: "No hay ninguna red de anuncios real conectada; este es un anuncio de prueba.",
     mockClose: "Cerrar (sin recompensa)",
+    doubleWheel: "📺 Duplicar (+{amount})",
+    doubleOffline: "📺 Duplicar lo ganado ({amount})",
   },
   eraChapter: {
     label: "CAPÍTULO {n}",
@@ -1257,6 +1304,14 @@ export const es = {
     comeBack3Body: "Llevas tres días fuera. El mercado se ha movido y te esperan recompensas.",
     comeBack7Title: "🏘️ Tu ciudad te echa de menos",
     comeBack7Body: "Ha pasado una semana. Ven a ver tus caravanas y el tema de mercado de esta semana.",
+    festivalOpenTitle: "🎪 ¡Ha empezado la fiesta!",
+    festivalOpenBody: "Dura tres días. Cumple el objetivo y gana un emblema permanente y una recompensa.",
+    festivalLastTitle: "🎪 La fiesta termina esta noche",
+    festivalLastBody: "Tu objetivo sigue abierto. No pierdas el emblema, haz un último esfuerzo.",
+    weeklyNewTitle: "📅 Nuevo objetivo semanal",
+    weeklyNewBody: "Nueva semana, nuevo objetivo. Ven a ganar la recompensa.",
+    weeklyLastTitle: "📅 La semana termina esta noche",
+    weeklyLastBody: "Tu objetivo semanal sigue sin cumplirse. Aún tienes tiempo.",
   },
   good: {
     bread: { name: "Pan", producer: "Panadería" },
@@ -1659,7 +1714,8 @@ export const es = {
   },
   invest: {
     sectionNote:
-      "Invierte en oro, bonos, inmuebles, petróleo, grano, acciones y cripto. Los precios se mueven independientemente de la oferta: puedes ganar, pero también perder.",
+      "Los precios de las inversiones se mueven independientemente de la oferta: puedes ganar, pero también perder. Se abren inversiones nuevas a medida que crece tu ciudad.",
+    lockedTitle: "SE ABRIRÁN MÁS ADELANTE",
     portfolioLabel: "Valor de inversión",
     holdingLabel: "Tienes: {qty}",
     avgCostLabel: "Coste medio {price} 🪙",
@@ -1778,7 +1834,7 @@ export const es = {
     },
     invest: {
       title: "Haz una inversión",
-      description: "Compra oro, petróleo o una acción en la pestaña Inversión. Otro mercado, otra ventaja.",
+      description: "Compra oro en la pestaña Inversión. Otro mercado, otra ventaja.",
     },
     quest: {
       title: "Termina una meta diaria",
@@ -1976,6 +2032,10 @@ export const es = {
     rivalTownOvertookYou: "🏘️ ¡La ciudad rival te adelantó! Su patrimonio llegó a {amount} 🪙.",
     rivalTownOvertaken: "🎉 ¡Adelantaste a la ciudad rival! Tu patrimonio llegó a {amount} 🪙.",
     lostTreasureFound: "💰 ¡Encontraste un tesoro perdido! +{amount} 🪙.",
+    inflationDanger1:
+      "⚠️ La inflación entra en zona de peligro ({index}/{limit}). Baja los impuestos y convierte el efectivo parado en mercancías o propiedades.",
+    inflationDanger2:
+      "🚨 ¡Último aviso! Inflación {index}/{limit}: la ciudad está a punto de hundirse. Pon los impuestos a cero y gasta el efectivo ya.",
     hyperinflationGameOver: "¡Hiperinflación! La economía de la ciudad se hundió. Empieza de nuevo.",
     dailyCheckInReturning: "🌅 ¡Bienvenido de nuevo! Día {count} de tu racha. +{bonus} 🪙 de bonus diario.",
     achievementUnlocked: "🏆 Logro desbloqueado: {icon} {title} (+{reward} 🪙)",
@@ -2017,6 +2077,8 @@ export const es = {
     guildCaravanReward: "🐪 Ganancias de la caravana del gremio: ¡{amount} fueron al tesoro!",
     improvementDone: "✅ ¡{name} está terminado!",
     merchantGift: "🧳 El regalo del mercader ambulante: +{reward} 🪙",
+    adBonus: "📺 Premio del anuncio: ¡{amount} fueron al tesoro!",
+    storeCoins: "🛍️ ¡{amount} 🪙 de la tienda fueron al tesoro!",
     guildReward: "🏆 Cofre del gremio abierto: ¡{amount} fueron al tesoro!",
     eraDecreeUpgrade: "📜 Decreto aprobado: ¡{icon} {upgrade} subió un nivel!",
     eraDecreeUpgradeMaxed: "📜 {icon} {upgrade} ya está al máximo; {amount} fueron al tesoro.",

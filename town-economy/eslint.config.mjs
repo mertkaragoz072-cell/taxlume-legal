@@ -86,6 +86,7 @@ export default tseslint.config(
       "src/economy/goodImages.ts",
       "src/economy/achievementImages.ts",
       "src/economy/upgradeImages.ts",
+      "src/economy/medalImages.ts",
     ],
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },

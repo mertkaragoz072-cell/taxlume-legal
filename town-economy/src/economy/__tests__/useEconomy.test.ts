@@ -25,6 +25,7 @@ import {
   LOAN_TERM_MONTHS_STEPS,
   MYTHIC_UNLOCK_LEGENDARY_POINTS,
   PRESTIGE_POINTS_PER_PRESTIGE,
+  DOCTRINE_UNLOCK_NET_WORTH,
   PRESTIGE_UNLOCK_NET_WORTH,
   RIVAL_TOWN_GRACE_DAYS,
   RIVAL_TOWN_GROWTH_RATE,
@@ -1268,7 +1269,7 @@ function statsWithMetricAtValue(base: EconomyStats, templateId: string, value: n
 }
 
 describe("chooseDoctrine", () => {
-  const rich = () => ({ ...initialState(), cash: 5000 });
+  const rich = () => ({ ...initialState(), cash: DOCTRINE_UNLOCK_NET_WORTH * 2 });
 
   it("refuses before the town is worth enough", () => {
     const poor = { ...initialState(), cash: 10 };

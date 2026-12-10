@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Modal, StyleSheet, View } from "react-native";
 import { Text } from "./AppText";
 import { useSoundEffects } from "../audio/useSoundEffects";
+import { useAds } from "../ads/AdsContext";
 import { useEconomyContext } from "../economy/EconomyContext";
 import { dailyBonusForStreak } from "../economy/formulas";
 import { cardShadow, COLORS, FONT, glowShadow, RADIUS, SPACING, TYPE, WEIGHT, withAlpha } from "../theme";
@@ -88,7 +89,10 @@ export function DailyRewardWheelModal({
   onRevealed,
   sounds,
 }: Props) {
-  const { t } = useEconomyContext();
+  const { t, grantAdBonus } = useEconomyContext();
+  const ads = useAds();
+  // The prize can be doubled once, by watching an ad the player chooses.
+  const [doubled, setDoubled] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [confettiTrigger, setConfettiTrigger] = useState(0);
@@ -103,6 +107,7 @@ export function DailyRewardWheelModal({
     if (visible) {
       setSpinning(false);
       setRevealed(false);
+      setDoubled(false);
       rotateAnim.setValue(0);
       lastDegRef.current = 0;
     }
@@ -185,6 +190,18 @@ export function DailyRewardWheelModal({
                 <Text style={styles.wonTitle}>{t("dailyWheel.wonTitle")}</Text>
                 <Text style={styles.wonAmount}>{t("dailyWheel.wonAmount", { amount })}</Text>
                 <StreakCalendar streakCount={streakCount} />
+                {ads.available && !doubled && amount > 0 && (
+                  <BigButton
+                    label={t("ads.doubleWheel", { amount })}
+                    onPress={() =>
+                      void ads.showRewarded().then((ok) => {
+                        if (!ok) return;
+                        grantAdBonus(amount);
+                        setDoubled(true);
+                      })
+                    }
+                  />
+                )}
                 <BigButton label={t("dailyWheel.claimBtn")} onPress={onDismiss} />
               </>
             ) : (

@@ -18,12 +18,12 @@ Kaufe und verkaufe Brot, Milch, Holz, Eisen, Stoff und mehr auf einem lebendigen
 • Nimm Kredite auf, setze Steuern, handle mit Gold, Anleihen, Immobilien, Öl, Getreide, Aktien und Krypto
 • Wähle eine Gilde, mache Prestige und meistere Wochenherausforderungen
 
-Komplett kostenlos, keine In-App-Käufe, kein Konto nötig. Optionale Werbung, die du dir ansiehst, kann Wartezeiten verkürzen. Spiele auf Deutsch, Englisch, Türkisch, Spanisch oder Französisch.
+Kostenlos spielbar, kein Konto nötig. Hin und wieder erscheint eine kurze Werbung, und optionale Werbung, die du dir ansiehst, beschleunigt den Bau. Optionale In-App-Käufe: Vollbildwerbung entfernen, 5 oder 20 Zeitsprünge (jeder kürzt eine Wartezeit um fünf Minuten) oder einmalig das Starterpaket (keine Vollbildwerbung, 10 Zeitsprünge und Spielgeld). Spiele auf Deutsch, Englisch, Türkisch, Spanisch oder Französisch.
 
 Wirst du die reichste Stadt aufbauen?
 ```
 
-**Neuigkeiten (1.4.0):** `• Neue Sprachen: Deutsch, Spanisch, Französisch • Stadtplan: platziere deine Gebäude • Neue Immobilien und Anlagen (Anleihen, Immobilienfonds, Getreide, Krypto) • Viele Verbesserungen`
+**Neuigkeiten (1.4.0):** `• Neuer Shop: Werbung entfernen, Zeitsprünge, Starterpaket • Neue Sprachen: Deutsch, Spanisch, Französisch • Stadtplan: platziere deine Gebäude • Neue Immobilien und Anlagen (Anleihen, Immobilienfonds, Getreide, Krypto) • Viele Verbesserungen`
 
 ## Español
 
@@ -41,12 +41,12 @@ Compra y vende pan, leche, madera, hierro, tela y más en un mercado vivo donde 
 • Pide préstamos, fija impuestos, invierte en oro, bonos, inmuebles, petróleo, grano, acciones y cripto
 • Elige un gremio, haz prestigio y supera los retos semanales
 
-Totalmente gratis, sin compras dentro de la app y sin cuenta. Los anuncios opcionales que decidas ver pueden acortar esperas. Juega en español, inglés, turco, alemán o francés.
+Gratis para jugar y sin cuenta. De vez en cuando aparece un anuncio breve, y los anuncios opcionales que decidas ver aceleran las obras. Compras opcionales dentro de la app: quitar los anuncios a pantalla completa, 5 o 20 saltos de tiempo (cada uno quita cinco minutos a una espera) o, una sola vez, el pack inicial (sin anuncios a pantalla completa, 10 saltos y monedas del juego). Juega en español, inglés, turco, alemán o francés.
 
 ¿Construirás la ciudad más rica?
 ```
 
-**Novedades (1.4.0):** `• Nuevos idiomas: alemán, español y francés • Plano de la ciudad: coloca tus edificios • Nuevas propiedades e inversiones (bonos, fondo inmobiliario, grano, cripto) • Muchas mejoras`
+**Novedades (1.4.0):** `• Nueva tienda: quitar anuncios, saltos de tiempo, pack inicial • Nuevos idiomas: alemán, español y francés • Plano de la ciudad: coloca tus edificios • Nuevas propiedades e inversiones (bonos, fondo inmobiliario, grano, cripto) • Muchas mejoras`
 
 ## Français
 
@@ -64,11 +64,11 @@ Achète et vends pain, lait, bois, fer, tissu et bien plus sur un marché vivant
 • Emprunte, fixe les impôts, investis dans l'or, les obligations, l'immobilier, le pétrole, le grain, les actions et la crypto
 • Choisis une guilde, fais un prestige et relève les défis de la semaine
 
-Entièrement gratuit, sans achats intégrés, sans compte. Les pubs facultatives que tu choisis de regarder peuvent raccourcir les attentes. Joue en français, anglais, turc, allemand ou espagnol.
+Gratuit et sans compte. Une courte pub apparaît de temps en temps, et les pubs facultatives que tu choisis de regarder accélèrent les chantiers. Achats intégrés facultatifs : supprimer les pubs plein écran, 5 ou 20 sauts de temps (chacun retire cinq minutes à une attente) ou, une seule fois, le pack de départ (sans pubs plein écran, 10 sauts et des pièces du jeu). Joue en français, anglais, turc, allemand ou espagnol.
 
 Sauras-tu bâtir la ville la plus riche ?
 ```
 
-**Nouveautés (1.4.0) :** `• Nouvelles langues : allemand, espagnol, français • Plan de la ville : place tes bâtiments • Nouveaux biens et placements (obligations, fonds immobilier, grain, crypto) • Nombreuses améliorations`
+**Nouveautés (1.4.0) :** `• Nouvelle boutique : supprimer les pubs, sauts de temps, pack de départ • Nouvelles langues : allemand, espagnol, français • Plan de la ville : place tes bâtiments • Nouveaux biens et placements (obligations, fonds immobilier, grain, crypto) • Nombreuses améliorations`
 
 Ce document ne remplace pas les captures d'écran : les captures TR/EN existantes sont réutilisables, les captures traduites peuvent être faites plus tard.
