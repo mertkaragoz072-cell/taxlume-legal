@@ -5,7 +5,9 @@
 //
 //     release {
 //       // Caution! In production, you need to generate your own keystore
-//       signingConfig signingConfigs.debug
+//       signingConfig = signingConfigs.debug
+//
+// (older templates wrote it without the "="; both are handled)
 //
 // A debug-signed bundle is rejected by Play, and nothing about the file says
 // why — so this runs in CI after prebuild and before gradle, and refuses to
@@ -71,10 +73,10 @@ function main() {
   //    specifically: the debug buildType has the same line and must keep it.
   const before = gradle;
   gradle = gradle.replace(
-    /(buildTypes \{[\s\S]*?release \{[\s\S]*?)signingConfig signingConfigs\.debug/,
-    "$1signingConfig signingConfigs.release"
+    /(buildTypes \{[\s\S]*?release \{[\s\S]*?)signingConfig( = | )signingConfigs\.debug/,
+    "$1signingConfig$2signingConfigs.release"
   );
-  if (gradle === before && !before.includes("signingConfig signingConfigs.release")) {
+  if (gradle === before && !/signingConfig( = | )signingConfigs\.release/.test(before)) {
     throw new Error("could not repoint the release buildType — the prebuild template changed");
   }
 
@@ -82,7 +84,7 @@ function main() {
 
   // 3. Prove it, rather than trusting the regex.
   const out = fs.readFileSync(GRADLE, "utf8");
-  const releaseBlock = /release \{[\s\S]*?signingConfig signingConfigs\.(\w+)/.exec(
+  const releaseBlock = /release \{[\s\S]*?signingConfig(?: = | )signingConfigs\.(\w+)/.exec(
     out.slice(out.indexOf("buildTypes {"))
   );
   if (!releaseBlock || releaseBlock[1] !== "release") {
