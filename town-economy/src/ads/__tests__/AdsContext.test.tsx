@@ -1,6 +1,8 @@
 import React from "react";
 import { act, create } from "react-test-renderer";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AdsProvider, RewardedAdProvider, useAds } from "../AdsContext";
+import { FIRST_OPEN_KEY } from "../interstitialSchedule";
 
 let mockNoAds = false;
 jest.mock("../../iap/PurchasesContext", () => ({ usePurchases: () => ({ noAds: mockNoAds }) }));
@@ -102,7 +104,18 @@ it("shows no full-screen ad to someone who bought remove ads, but still offers r
   expect(await watched).toBe(true);
 });
 
+it("shows no full-screen ad in a new player's first days", async () => {
+  await AsyncStorage.removeItem(FIRST_OPEN_KEY);
+  const { provider, calls } = fakeProvider();
+  await mount(provider);
+  await new Promise((r) => setTimeout(r, 5));
+  expect(await ads.maybeShowInterstitial()).toBe(false);
+  expect(calls.interstitial).toBe(0);
+  expect(Number(await AsyncStorage.getItem(FIRST_OPEN_KEY))).toBeGreaterThan(0);
+});
+
 it("shows a full-screen ad when one is due and nothing else is going on", async () => {
+  await AsyncStorage.setItem(FIRST_OPEN_KEY, "1");
   const { provider, calls } = fakeProvider();
   await mount(provider);
   await new Promise((r) => setTimeout(r, 5));

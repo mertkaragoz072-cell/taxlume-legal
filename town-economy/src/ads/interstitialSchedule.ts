@@ -9,6 +9,20 @@ export function interstitialIntervalMs(): number {
   return Number.isFinite(override) && override > 0 ? override : INTERSTITIAL_INTERVAL_MS;
 }
 
+/** A new player sees no full-screen ad in their first two days: the first sessions
+ * decide whether someone keeps the game, and an interruption then costs more than
+ * it earns. The "watch an ad" offers stay, since the player asks for those. */
+export const NEW_PLAYER_GRACE_MS = 2 * 24 * 60 * 60 * 1000;
+
+/** Where the time of the very first launch is kept (on the device only). */
+export const FIRST_OPEN_KEY = "golden-town-first-open-at";
+
+/** True while the player is still within the ad-free first days. Unknown (not
+ * read yet) counts as new, so nobody meets an ad before the check has run. */
+export function inNewPlayerGrace(now: number, firstOpenAt: number | null): boolean {
+  return firstOpenAt === null || now - firstOpenAt < NEW_PLAYER_GRACE_MS;
+}
+
 /** True when enough time has passed since the last ad of any kind. */
 export function interstitialDue(
   now: number,

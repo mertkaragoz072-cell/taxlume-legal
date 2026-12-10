@@ -1,11 +1,13 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, View } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 import { useEconomyContext } from "../economy/EconomyContext";
 import { currentOnboardingStep, ONBOARDING_STEPS } from "../economy/onboarding";
 import { FONT, GOLD_GRADIENT, SCREEN_PADDING } from "../theme";
 import { Text } from "./AppText";
 import { GradientFill } from "./GradientFill";
 import { ScalePressable } from "./ScalePressable";
+import { ICON_ART } from "../economy/iconArt";
+import { MedalIcon } from "./MedalIcon";
 
 /** The guided first session, always in sight: one task, what it pays and how
  * far along the chain the player is. The steps used to live only behind
@@ -20,8 +22,11 @@ import { ScalePressable } from "./ScalePressable";
  * feels like something happened rather than a number quietly changing. */
 export function OnboardingStrip({
   onOpen,
+  onClose,
 }: {
   onOpen: (screen: (typeof ONBOARDING_STEPS)[number]["screen"]) => void;
+  /** hides it for this session; Merve's badge still leads to the same task */
+  onClose: () => void;
 }) {
   const { state, t, formatCoins } = useEconomyContext();
   const step = currentOnboardingStep(state);
@@ -101,9 +106,7 @@ export function OnboardingStrip({
           />
           <View style={styles.medal}>
             <GradientFill colors={["#6b4a2a", "#3a2412"]} x1="0" y1="0" x2="0" y2="1" />
-            <Text aria-hidden style={styles.icon}>
-              {step.icon}
-            </Text>
+            <MedalIcon source={ICON_ART[step.icon]} fallback={step.icon} size={34} />
           </View>
         </View>
 
@@ -114,9 +117,6 @@ export function OnboardingStrip({
           </View>
           <Text style={styles.title} numberOfLines={1}>
             {t(step.titleKey)}
-          </Text>
-          <Text style={styles.description} numberOfLines={2}>
-            {t(step.descriptionKey)}
           </Text>
           <View style={styles.dots}>
             {ONBOARDING_STEPS.map((s, i) => (
@@ -132,6 +132,15 @@ export function OnboardingStrip({
           <GradientFill colors={GOLD_GRADIENT} />
           <Text style={styles.rewardPlus}>+{formatCoins(step.reward)}</Text>
         </View>
+        <Pressable
+          onPress={onClose}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={t("common.close")}
+          style={styles.close}
+        >
+          <Text style={styles.closeText}>✕</Text>
+        </Pressable>
 
         <Animated.View
           pointerEvents="none"
@@ -154,7 +163,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingLeft: 10,
     paddingRight: 8,
-    paddingVertical: 9,
+    paddingVertical: 6,
     borderRadius: 16,
     borderWidth: 2,
     borderColor: "#d9a94f",
@@ -177,31 +186,32 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,226,150,0.28)",
   },
-  medalWrap: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  medalWrap: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   halo: {
     position: "absolute",
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: "#ffd75e",
   },
   medal: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 2.5,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 2,
     borderColor: "#8a5a22",
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
   },
-  icon: { fontSize: 24 },
+  icon: { fontSize: 19 },
   body: { flex: 1, minWidth: 0, gap: 2 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   kicker: { color: "#e8c777", fontFamily: FONT.black, fontSize: 10, letterSpacing: 1.2 },
   count: { color: "#e8c777", fontFamily: FONT.bold, fontSize: 10 },
   title: { color: "#fff4d6", fontFamily: FONT.black, fontSize: 14 },
-  description: { color: "#d9c7a0", fontFamily: FONT.medium, fontSize: 11, lineHeight: 14 },
+  close: { width: 22, height: 22, alignItems: "center", justifyContent: "center" },
+  closeText: { color: "#d9c7a0", fontFamily: FONT.bold, fontSize: 13 },
   dots: { flexDirection: "row", gap: 4, marginTop: 3 },
   dot: { flex: 1, maxWidth: 22, height: 5, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.55)" },
   dotDone: { backgroundColor: "#f0b72e" },

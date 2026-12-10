@@ -7,6 +7,8 @@ import { QUEST_TEMPLATES_BY_ID } from "../economy/quests";
 import { FONT, GOLD_GRADIENT, TYPE } from "../theme";
 import { GradientFill } from "./GradientFill";
 import { ParchmentBackground } from "./ParchmentBackground";
+import { ICON_ART } from "../economy/iconArt";
+import { MedalIcon } from "./MedalIcon";
 
 interface Props {
   visible: boolean;
@@ -104,9 +106,11 @@ export function QuestHub({ visible, onClose }: Props) {
             {rows.map((r) => (
               <View key={r.key} style={[styles.row, styles[r.state]]}>
                 <View style={styles.slot}>
-                  <Text style={styles.slotIcon}>
-                    {r.state === "done" ? "✅" : r.state === "locked" ? "🔒" : r.icon}
-                  </Text>
+                  {r.state === "done" || r.state === "locked" ? (
+                    <Text style={styles.slotIcon}>{r.state === "done" ? "✅" : "🔒"}</Text>
+                  ) : (
+                    <MedalIcon source={ICON_ART[r.icon]} fallback={r.icon} size={34} />
+                  )}
                 </View>
                 <View style={styles.rowMain}>
                   <Text style={[styles.rowTitle, r.state === "locked" && styles.dim]} numberOfLines={1}>

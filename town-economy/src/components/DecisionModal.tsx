@@ -8,6 +8,8 @@ import { PendingDecision } from "../economy/types";
 import { FONT } from "../theme";
 import { ModalBackdrop } from "./ModalBackdrop";
 import { ScalePressable } from "./ScalePressable";
+import { ICON_ART } from "../economy/iconArt";
+import { MedalIcon } from "./MedalIcon";
 
 // The sent decision card, trimmed to 976 x 1164: a gold-framed leather sheet
 // with an empty round plaque on top (the event's icon goes in it) and two
@@ -70,9 +72,7 @@ export function DecisionModal({ decision, onResolve }: Props) {
             ]}
             pointerEvents="none"
           >
-            <Text aria-hidden style={{ fontSize: PLAQUE.d * 0.5 * s }}>
-              {template.icon}
-            </Text>
+            <MedalIcon source={ICON_ART[template.icon]} fallback={template.icon} size={PLAQUE.d * 0.78 * s} />
           </View>
 
           <View style={[box(TITLE.x, TITLE.y, TITLE.w, TITLE.h), styles.center]} pointerEvents="none">

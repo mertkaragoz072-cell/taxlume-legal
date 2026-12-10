@@ -76,6 +76,8 @@ const METROPOLISES = TOWNS.filter((tn) => tn.tier === "metropol");
 const LEGENDARY_TOWNS = TOWNS.filter((tn) => tn.tier === "legendary");
 const MYTHIC_TOWNS = TOWNS.filter((tn) => tn.tier === "mythic");
 const ALL_TOWNS = [...REGULAR_TOWNS, ...METROPOLISES, ...LEGENDARY_TOWNS, ...MYTHIC_TOWNS];
+/** goods shown on the opportunity map before "show all" */
+const HEAT_TOP_ROWS = 6;
 
 interface TownPillProps {
   town: ForeignTown;
@@ -115,6 +117,8 @@ export function TradeScreen({ sounds, compactMap }: Props) {
   const [goodId, setGoodId] = useState<GoodId>(GOODS[0].id);
   const [direction, setDirection] = useState<CaravanDirection>("export");
   const [qtyOption, setQtyOption] = useState<QtyOption>(5);
+  // the opportunity map shows the best few goods; the whole table on request
+  const [heatAll, setHeatAll] = useState(false);
   const [insureCaravan, setInsureCaravan] = useState(false);
   const [contractDirection, setContractDirection] = useState<ContractDirection>("long");
   const [contractQty, setContractQty] = useState<1 | 5 | 10>(1);
@@ -414,25 +418,48 @@ export function TradeScreen({ sounds, compactMap }: Props) {
               }
             }
           }
+          // On a phone the full table (every good x every town) is too small to
+          // read, so by default only the goods with the best deal anywhere are
+          // shown, best first, plus the one currently picked.
+          const rowBest = (g: (typeof unlockedGoods)[number]) =>
+            Math.max(-Infinity, ...ALL_TOWNS.map((tn) => cellPct(g, tn) ?? -Infinity));
+          const ranked = [...unlockedGoods].sort((a, b) => rowBest(b) - rowBest(a));
+          const shown = heatAll
+            ? unlockedGoods
+            : ranked.filter((g, i) => i < HEAT_TOP_ROWS || g.id === goodId);
+          const hidden = unlockedGoods.length - shown.length;
           return (
-            <HeatmapPanel
-              towns={ALL_TOWNS.map((tn) => ({ id: tn.id, icon: tn.icon }))}
-              rows={unlockedGoods.map((g) => ({
-                goodId: g.id,
-                fallbackIcon: g.icon,
-                color: g.color,
-                selected: g.id === goodId,
-                cells: ALL_TOWNS.map((tn) => cellPct(g, tn)),
-              }))}
-              selectedTownId={townId}
-              best={bestGoodId && bestTownId ? { goodId: bestGoodId, townId: bestTownId } : null}
-              onPickGood={setGoodId}
-              onPickCell={(gid, tid) => {
-                setGoodId(gid);
-                setTownId(tid as TownId);
-                setDirection("export");
-              }}
-            />
+            <>
+              <HeatmapPanel
+                towns={ALL_TOWNS.map((tn) => ({ id: tn.id, icon: tn.icon }))}
+                rows={shown.map((g) => ({
+                  goodId: g.id,
+                  fallbackIcon: g.icon,
+                  color: g.color,
+                  selected: g.id === goodId,
+                  cells: ALL_TOWNS.map((tn) => cellPct(g, tn)),
+                }))}
+                selectedTownId={townId}
+                best={bestGoodId && bestTownId ? { goodId: bestGoodId, townId: bestTownId } : null}
+                onPickGood={setGoodId}
+                onPickCell={(gid, tid) => {
+                  setGoodId(gid);
+                  setTownId(tid as TownId);
+                  setDirection("export");
+                }}
+              />
+              {(heatAll || hidden > 0) && (
+                <ScalePressable
+                  onPress={() => setHeatAll((v) => !v)}
+                  accessibilityRole="button"
+                  style={styles.heatToggle}
+                >
+                  <Text style={styles.heatToggleText}>
+                    {heatAll ? t("trade.heatmapLess") : t("trade.heatmapAll", { count: hidden })}
+                  </Text>
+                </ScalePressable>
+              )}
+            </>
           );
         })()}
 
@@ -733,6 +760,18 @@ const styles = StyleSheet.create({
   townIcon: { fontSize: 24 },
   townName: { color: "#fbeccb", fontFamily: FONT.serif, fontSize: 14, textAlign: "center" },
   townMeta: { color: "#d8c394", fontFamily: FONT.medium, fontSize: TYPE.micro, marginTop: 2 },
+  heatToggle: {
+    alignSelf: "center",
+    marginTop: -6,
+    marginBottom: SPACING.md,
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: "rgba(217,169,79,0.6)",
+    backgroundColor: "rgba(0,0,0,0.3)",
+  },
+  heatToggleText: { color: "#f3dfae", fontFamily: FONT.bold, fontSize: TYPE.label },
   heatmapHint: { color: COLORS.textMuted, fontSize: TYPE.caption, marginBottom: SPACING.sm, lineHeight: 15 },
   emptyText: { color: COLORS.textMuted, fontSize: TYPE.label, marginBottom: SPACING.sm + 2 },
   contractDesc: { color: COLORS.textMuted, fontSize: TYPE.label, marginBottom: SPACING.md, lineHeight: 17 },

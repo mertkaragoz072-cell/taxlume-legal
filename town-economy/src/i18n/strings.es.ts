@@ -294,6 +294,8 @@ export const es = {
     townMeta: "a {days} d · {tariff} % de arancel",
     heatmapSectionLabel: "MAPA DE OPORTUNIDADES",
     heatmapHint: "Toca un producto y una ciudad: el mejor trato está marcado con ⭐.",
+    heatmapAll: "Ver todos los productos (+{count})",
+    heatmapLess: "Ver solo los mejores",
     export: "EXPORTAR (Vender)",
     import: "IMPORTAR (Comprar)",
     summaryLine: "{qty} x {good} @ {price} ({town})",

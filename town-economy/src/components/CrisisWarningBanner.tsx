@@ -5,6 +5,8 @@ import { CRISIS_TEMPLATES_BY_ID, ScheduledCrisis } from "../economy/crises";
 import { useEconomyContext } from "../economy/EconomyContext";
 import { TICKS_PER_GAME_DAY } from "../economy/useEconomy";
 import { COLORS, FONT, RADIUS, SCREEN_PADDING, SPACING, TYPE, WEIGHT, withAlpha } from "../theme";
+import { ICON_ART } from "../economy/iconArt";
+import { MedalIcon } from "./MedalIcon";
 
 const ALERT = "#f0776a";
 
@@ -58,9 +60,7 @@ export function CrisisWarningBanner({ crisis, tick }: Props) {
 
   return (
     <Animated.View style={[styles.wrap, { opacity }]}>
-      <Text aria-hidden style={styles.icon}>
-        {template.icon}
-      </Text>
+      <MedalIcon source={ICON_ART[template.icon]} fallback={template.icon} size={34} style={styles.icon} />
       <View style={styles.body}>
         <Text style={styles.title} numberOfLines={1}>
           {t("crisis.warningPrefix")} {t(template.warningTitleKey)}
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
     borderColor: withAlpha(ALERT, 0.55),
     backgroundColor: withAlpha(ALERT, 0.13),
   },
-  icon: { fontSize: 20, marginRight: SPACING.sm },
+  icon: { marginRight: SPACING.sm },
   body: { flex: 1 },
   title: { color: ALERT, fontSize: TYPE.caption, fontWeight: WEIGHT.black, fontFamily: FONT.black },
   advice: { color: COLORS.textMuted, fontSize: TYPE.micro, marginTop: 1 },

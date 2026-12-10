@@ -297,6 +297,8 @@ export const fr = {
     townMeta: "à {days} j · {tariff} % de droits",
     heatmapSectionLabel: "CARTE DES OPPORTUNITÉS",
     heatmapHint: "Touche une marchandise et une ville : la meilleure affaire est marquée ⭐.",
+    heatmapAll: "Voir toutes les marchandises (+{count})",
+    heatmapLess: "Voir seulement les meilleures",
     export: "EXPORT (Vendre)",
     import: "IMPORT (Acheter)",
     summaryLine: "{qty} x {good} @ {price} ({town})",

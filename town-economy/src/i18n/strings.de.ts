@@ -292,6 +292,8 @@ export const de = {
     townMeta: "{days} T entfernt · {tariff} % Zoll",
     heatmapSectionLabel: "CHANCENKARTE",
     heatmapHint: "Tippe auf eine Ware und eine Stadt – das beste Geschäft ist mit ⭐ markiert.",
+    heatmapAll: "Alle Waren zeigen (+{count})",
+    heatmapLess: "Nur die besten zeigen",
     export: "EXPORT (Verkaufen)",
     import: "IMPORT (Kaufen)",
     summaryLine: "{qty} x {good} @ {price} ({town})",

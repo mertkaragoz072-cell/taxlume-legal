@@ -13,7 +13,9 @@ interface Props {
   hidden?: boolean;
 }
 
-const BUBBLE_MS = 7000;
+// short, and once per task: the bubble sat over prices and buttons when it
+// lingered or came back every time a modal closed
+const BUBBLE_MS = 3500;
 
 /** Merve's face, parked just above the tab bar on every screen: the standing
  * way into the quest panel. When the current task changes (a step finished,
@@ -33,13 +35,15 @@ export function QuestBadge({ onOpen, hidden }: Props) {
 
   const [seenKey, setSeenKey] = useState<string | null>(null);
   const [bubbleKey, setBubbleKey] = useState<string | null>(null);
+  const bubbleShown = useRef<string | null>(null);
   const bob = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(0)).current;
   const unseen = task !== null && task.key !== seenKey;
 
   // A new task pops the bubble open for a few seconds.
   useEffect(() => {
-    if (!task || hidden || task.key === seenKey) return;
+    if (!task || hidden || task.key === seenKey || bubbleShown.current === task.key) return;
+    bubbleShown.current = task.key;
     setBubbleKey(task.key);
     Animated.timing(fade, { toValue: 1, duration: 250, useNativeDriver: true }).start();
     const timer = setTimeout(() => {
@@ -115,9 +119,9 @@ export function QuestBadge({ onOpen, hidden }: Props) {
 const styles = StyleSheet.create({
   anchor: { position: "absolute", right: 10, bottom: 8, alignItems: "flex-end", zIndex: 6 },
   face: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     borderWidth: 3,
     borderColor: "#d9a94f",
     backgroundColor: "#f6e2be",
@@ -144,11 +148,11 @@ const styles = StyleSheet.create({
   },
   markText: { color: "#3d2415", fontFamily: FONT.black, fontSize: TYPE.label, lineHeight: 16 },
   bubble: {
-    maxWidth: 190,
+    maxWidth: 160,
     marginBottom: 8,
     marginRight: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 14,
     backgroundColor: "#f6e7c4",
     borderWidth: 2,

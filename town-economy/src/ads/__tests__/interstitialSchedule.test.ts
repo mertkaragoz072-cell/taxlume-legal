@@ -2,8 +2,22 @@ import {
   INTERSTITIAL_INTERVAL_MS,
   interstitialDue,
   interstitialIntervalMs,
+  inNewPlayerGrace,
   isNaturalBreak,
+  NEW_PLAYER_GRACE_MS,
 } from "../interstitialSchedule";
+
+describe("inNewPlayerGrace", () => {
+  it("keeps the first two days free of full-screen ads", () => {
+    expect(NEW_PLAYER_GRACE_MS).toBe(2 * 24 * 60 * 60 * 1000);
+    expect(inNewPlayerGrace(1_000 + NEW_PLAYER_GRACE_MS - 1, 1_000)).toBe(true);
+    expect(inNewPlayerGrace(1_000 + NEW_PLAYER_GRACE_MS, 1_000)).toBe(false);
+  });
+
+  it("counts a launch time not read yet as new", () => {
+    expect(inNewPlayerGrace(Date.now(), null)).toBe(true);
+  });
+});
 
 describe("interstitialDue", () => {
   it("is ten minutes", () => {

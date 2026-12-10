@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Animated, Image, LayoutChangeEvent, StyleSheet, View } from "react-native";
 import newsArt from "../../assets/ui/bars/news.webp";
 import { Text } from "./AppText";
+import { MedalIcon } from "./MedalIcon";
+import { ICON_ART } from "../economy/iconArt";
 import { EconomyEvent } from "../economy/types";
 import { Language, resolveEventMessage } from "../i18n/t";
 import { FONT, SCREEN_PADDING } from "../theme";
@@ -34,7 +36,7 @@ const TEXT_RIGHT = 0.04;
 // permanently pushing everything below it down and, stacked underneath an
 // active crisis warning and flash deal, shoving the market content itself
 // off the first screen.
-const VISIBLE_MS = 5000;
+const VISIBLE_MS = 3500;
 
 export function EventBanner({ event, language }: Props) {
   const translateY = useRef(new Animated.Value(-16)).current;
@@ -83,9 +85,7 @@ export function EventBanner({ event, language }: Props) {
         <Image source={newsArt} style={styles.art} resizeMode="stretch" />
         {tint ? <View pointerEvents="none" style={[styles.tint, { backgroundColor: tint }]} /> : null}
         <View style={[styles.icon, { width: width * TEXT_X }]}>
-          <Text aria-hidden style={{ fontSize: Math.max(16, width * 0.06) }}>
-            📰
-          </Text>
+          <MedalIcon source={ICON_ART["📰"]} fallback="📰" size={Math.max(22, width * 0.085)} />
         </View>
         <View style={[styles.textBox, { left: width * TEXT_X, right: width * TEXT_RIGHT }]}>
           <Text style={[styles.text, { fontSize: size, lineHeight: size * 1.2 }]} numberOfLines={2}>

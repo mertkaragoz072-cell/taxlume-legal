@@ -35,6 +35,7 @@ import { EventBanner } from "./src/components/EventBanner";
 import { FlashDealBanner } from "./src/components/FlashDealBanner";
 import { MerchantOfferModal } from "./src/components/MerchantOfferModal";
 import { ONBOARDING_STEPS } from "./src/economy/onboarding";
+import { OnboardingStrip } from "./src/components/OnboardingStrip";
 import { useAds } from "./src/ads/AdsContext";
 import { isNaturalBreak } from "./src/ads/interstitialSchedule";
 import { PurchasesProvider, usePurchases } from "./src/iap/PurchasesContext";
@@ -133,6 +134,8 @@ function Game() {
   const sounds = useSoundEffects();
   const [screen, setScreen] = useState<ScreenId>("market");
   const [questHubOpen, setQuestHubOpen] = useState(false);
+  // the guided first session's strip, closed for this session by its ✕
+  const [guideClosed, setGuideClosed] = useState(false);
   // The title screen stands in front of the game until the player taps
   // through it. It is Game's own state rather than App's so the economy
   // is already mounted and hydrating behind it — by the time the button is
@@ -536,6 +539,17 @@ function Game() {
             they are preparing — market, trade or town hall. */}
             <CrisisWarningBanner crisis={state.pendingCrisis} tick={state.tick} />
             <FlashDealBanner deal={state.activeFlashDeal} tick={state.tick} />
+            {/* Only during the guided first session (8 short steps), and the player
+                can close it; after that nothing sits pinned above the screens. */}
+            {screen !== "achievements" &&
+              !mentorActive &&
+              !guideClosed &&
+              state.onboardingStep < ONBOARDING_STEPS.length && (
+                <OnboardingStrip
+                  onOpen={(target) => (target === screen ? setQuestHubOpen(true) : setScreen(target))}
+                  onClose={() => setGuideClosed(true)}
+                />
+              )}
             <EventBanner event={state.lastEvent} language={state.language} />
             <ComboBanner event={comboEvent} />
             <ConfettiBurst trigger={confettiTrigger} big={confettiBig} />

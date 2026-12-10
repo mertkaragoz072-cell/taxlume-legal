@@ -5,7 +5,8 @@ import { useEconomyContext } from "../economy/EconomyContext";
 import { usePurchases } from "../iap/PurchasesContext";
 import { FONT } from "../theme";
 import { createAdmobProvider } from "./admobProvider";
-import { interstitialDue } from "./interstitialSchedule";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { FIRST_OPEN_KEY, inNewPlayerGrace, interstitialDue } from "./interstitialSchedule";
 
 /** Rewarded ads, as the game needs them: ask for one, find out whether the
  * player watched it to the end. Which ad network answers is decided in one
@@ -77,6 +78,25 @@ export function AdsProvider({
     return () => sub.remove();
   }, []);
 
+  // When the game was first opened on this device: the first days are ad-free.
+  const firstOpenAt = useRef<number | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(FIRST_OPEN_KEY)
+      .then(async (stored) => {
+        let at = Number(stored);
+        if (!stored || !Number.isFinite(at)) {
+          at = Date.now();
+          await AsyncStorage.setItem(FIRST_OPEN_KEY, String(at));
+        }
+        if (!cancelled) firstOpenAt.current = at;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // A player who bought "remove ads" sees no full-screen ad; the "watch an ad"
   // offers stay, since the player asks for those.
   const { noAds } = usePurchases();
@@ -124,6 +144,7 @@ export function AdsProvider({
   const maybeShowInterstitial = useCallback(async (): Promise<boolean> => {
     if (!provider || noAds || rewardedBusy.current) return false;
     if (provider !== "mock" && !provider.showInterstitial) return false;
+    if (inNewPlayerGrace(Date.now(), firstOpenAt.current)) return false;
     if (!interstitialDue(Date.now(), lastAdAt.current)) return false;
     // Claim the slot first so two triggers in a row cannot both show one.
     lastAdAt.current = Date.now();
