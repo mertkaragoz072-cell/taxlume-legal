@@ -5,7 +5,8 @@
 - Kasaba amblemleri ve komşu kasabalar için el boyaması madalyonlar
 - Koleksiyon sayfası: açtığın her şeyi takip et
 - Sayı ve satış animasyonları, etkinlik ve haftalık hedef hatırlatmaları
-- Üstte görev şeridi yok, ekran daha sakin
+- Daha sakin ekran: üstte görev şeridi yok, sade fırsat haritası
+- Görevler, krizler ve kararlar için el boyaması ikonlar
 - Birçok iyileştirme
 
 ## EN
@@ -13,5 +14,6 @@
 - Painted medallions for town emblems and neighbouring towns
 - Collection page: track everything you have unlocked
 - Number and sale animations, reminders for events and weekly goals
-- A calmer top of the screen, with no task banners in the way
+- A calmer screen: no task banners in the way, a simpler opportunity map
+- Painted icons for tasks, crises and decisions
 - Many improvements
